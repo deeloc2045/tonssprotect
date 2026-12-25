@@ -232,3 +232,37 @@ CREATE POLICY "banned_ips_admin_all"
 -- Après avoir créé votre premier compte admin dans TonssBase Auth, exécutez :
 -- UPDATE public.profiles SET role = 'admin' WHERE email = 'admin@tonssproduction.com';
 -- ============================================================================
+
+-- ============================================================================
+-- 8. TABLE : known_threats (Base de signatures SHA-256 pour Takkit Antivirus)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.known_threats (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sha256_hash TEXT NOT NULL UNIQUE,
+  threat_name TEXT NOT NULL,
+  severity TEXT NOT NULL DEFAULT 'high' CHECK (severity IN ('critical', 'high', 'medium', 'low')),
+  category TEXT NOT NULL DEFAULT 'malware',
+  source TEXT NOT NULL DEFAULT 'tonssprotect',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_known_threats_sha256 ON public.known_threats(sha256_hash);
+
+ALTER TABLE public.known_threats ENABLE ROW LEVEL SECURITY;
+
+-- Lecture publique autorisée (ou via service_role dans /api/takkit/check-hash), écriture réservée aux admins
+CREATE POLICY "known_threats_admin_write"
+  ON public.known_threats FOR ALL
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- Signature de test standard EICAR (fichier test antivirus inoffensif)
+INSERT INTO public.known_threats (sha256_hash, threat_name, severity, category, source)
+VALUES (
+  '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f',
+  'EICAR-Test-File (Signature de test)',
+  'medium',
+  'test-signature',
+  'eicar.org'
+)
+ON CONFLICT (sha256_hash) DO NOTHING;

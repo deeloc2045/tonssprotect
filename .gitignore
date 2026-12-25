@@ -7,3 +7,10 @@ agent/.env
 agent/quarantine/
 agent/fail2ban/data/
 .DS_Store
+
+tsconfig.tsbuildinfo
+takkit-desktop/node_modules/
+takkit-desktop/dist/
+takkit-desktop/src-tauri/target/
+takkit-android/.gradle/
+takkit-android/app/build/
