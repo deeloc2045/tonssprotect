@@ -95,10 +95,13 @@ async function inspectSslCertificate(hostname: string): Promise<{
         const daysRemaining = Math.floor(
           (expiresDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)
         );
-        const issuer =
+        const rawIssuer =
           typeof cert.issuer === 'object'
             ? cert.issuer.O || cert.issuer.CN || null
             : null;
+        const issuer = Array.isArray(rawIssuer)
+          ? (rawIssuer[0] ?? null)
+          : rawIssuer;
 
         resolve({
           valid: authorized && daysRemaining > 0,

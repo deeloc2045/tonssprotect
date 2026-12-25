@@ -1,17 +1,17 @@
-import { createServerClient } from '@supabase/ssr';
-import { createClient } from '@supabase/supabase-js';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { createTonssbaseClient } from '@tonssbase/tonssbase-js';
 import { cookies } from 'next/headers';
 
 function getTonssBaseConfig() {
   const url =
-    process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.NEXT_PUBLIC_TONSSBASE_URL;
+    process.env.NEXT_PUBLIC_TONSSBASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_TONSSBASE_ANON_KEY;
+    process.env.NEXT_PUBLIC_TONSSBASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !anonKey) {
     throw new Error(
-      'Variables TonssBase manquantes : NEXT_PUBLIC_SUPABASE_URL et NEXT_PUBLIC_SUPABASE_ANON_KEY.'
+      'Variables TonssBase manquantes : NEXT_PUBLIC_TONSSBASE_URL et NEXT_PUBLIC_TONSSBASE_ANON_KEY.'
     );
   }
 
@@ -20,18 +20,23 @@ function getTonssBaseConfig() {
 
 /**
  * Client TonssBase côté serveur (Server Components & Route Handlers).
- * Utilise l'instance TonssBase auto-hébergée et respecte les politiques RLS.
+ * Utilise l'instance TonssBase (https://api.tonssbase.lunetonss.com) et respecte les politiques RLS.
  */
 export async function createTonssBaseServerClient() {
   const cookieStore = await cookies();
   const { url, anonKey } = getTonssBaseConfig();
 
   return createServerClient(url, anonKey, {
+    global: {
+      headers: {
+        'x-client-info': 'tonssbase-js/1.0.0',
+      },
+    },
     cookies: {
       getAll() {
         return cookieStore.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) {
         try {
           cookiesToSet.forEach(({ name, value, options }) =>
             cookieStore.set(name, value, options)
@@ -45,21 +50,21 @@ export async function createTonssBaseServerClient() {
 }
 
 /**
- * Client Service Role TonssBase (uniquement côté serveur pour les agents VPS
- * /api/agent/heartbeat et /api/agent/alert après validation de clé API).
+ * Client Service Role TonssBase via @tonssbase/tonssbase-js
+ * (uniquement côté serveur pour /api/agent/* et /api/takkit/check-hash).
  */
 export function createTonssBaseAdminClient() {
   const { url } = getTonssBaseConfig();
   const serviceKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.TONSSBASE_SERVICE_ROLE_KEY;
+    process.env.TONSSBASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!serviceKey) {
     throw new Error(
-      'Clé service_role TonssBase manquante (SUPABASE_SERVICE_ROLE_KEY).'
+      'Clé service_role TonssBase manquante (TONSSBASE_SERVICE_ROLE_KEY).'
     );
   }
 
-  return createClient(url, serviceKey, {
+  return createTonssbaseClient(url, serviceKey, {
     auth: {
       autoRefreshToken: false,
       persistSession: false,
