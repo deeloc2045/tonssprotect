@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-void: #07080a;
+    --bg-surface: #0f1116;
+    --bg-elevated: #161922;
+    --border-subtle: #232834;
+    --accent-alert: #ef4444;
+    --accent-gold: #f59e0b;
+    --accent-emerald: #10b981;
+  }
+
+  html,
+  body {
+    background-color: #07080a;
+    color: #f3f4f6;
+    color-scheme: dark;
+  }
+}
+
+/* Grille tactique SOC en arrière-plan */
+.soc-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+}

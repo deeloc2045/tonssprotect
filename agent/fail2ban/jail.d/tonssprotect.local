@@ -1,0 +1,38 @@
+# ============================================================================
+# TonssProtect — Configuration Fail2Ban pour VPS Ubuntu + Coolify
+# Port SSH personnalisé : 22022
+# ============================================================================
+
+[DEFAULT]
+bantime  = 1h
+findtime = 10m
+maxretry = 5
+ignoreip = 127.0.0.1/8 ::1
+
+# Protection SSH sur le port personnalisé 22022
+[sshd]
+enabled  = true
+port     = 22022
+filter   = sshd
+logpath  = /var/log/auth.log
+maxretry = 4
+bantime  = 24h
+
+# Protection contre les scans agressifs / 404 / bots sur Nginx/Traefik
+[nginx-botsearch]
+enabled  = true
+port     = http,https
+logpath  = /var/log/proxy/*.log
+           /var/log/nginx/*access.log
+maxretry = 15
+findtime = 2m
+bantime  = 6h
+
+# Protection brute-force HTTP Basic / endpoints d'administration
+[nginx-http-auth]
+enabled  = true
+port     = http,https
+logpath  = /var/log/proxy/*.log
+           /var/log/nginx/*error.log
+maxretry = 5
+bantime  = 12h

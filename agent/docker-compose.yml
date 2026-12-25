@@ -1,0 +1,71 @@
+services:
+  # 1. Antivirus ClamAV (Daemon TCP 3310 + mise à jour signatures freshclam)
+  clamav:
+    image: clamav/clamav:stable
+    container_name: tonss-clamav
+    restart: unless-stopped
+    environment:
+      - CLAMAV_NO_CLAMD=false
+      - CLAMAV_NO_FRESHCLAM=false
+    volumes:
+      - clamav_db:/var/lib/clamav
+      - ${WATCH_DIR:-/data/coolify/applications}:/watch:rw
+      - ./quarantine:/quarantine:rw
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+    networks:
+      - tonss_net
+
+  # 2. Anti-intrusion Fail2Ban (SSH port 22022 + Nginx/Traefik)
+  fail2ban:
+    image: crazymax/fail2ban:latest
+    container_name: tonss-fail2ban
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - TZ=Europe/Paris
+      - F2B_LOG_LEVEL=INFO
+      - F2B_DB_PURGE_AGE=7d
+    volumes:
+      - ./fail2ban/data:/data
+      - ./fail2ban/jail.d:/data/jail.d:ro
+      - /var/log:/var/log:ro
+      # Logs Coolify / Traefik si présents sur l'hôte
+      - ${PROXY_LOG_DIR:-/var/log/traefik}:/var/log/proxy:ro
+    mem_limit: 256m
+
+  # 3. Connecteur TonssProtect Agent (Heartbeat 5 min + Alertes temps réel)
+  tonss-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tonss-agent
+    restart: unless-stopped
+    depends_on:
+      - clamav
+      - fail2ban
+    env_file:
+      - .env
+    volumes:
+      - /proc:/host/proc:ro
+      - /:/host/root:ro
+      - ${WATCH_DIR:-/data/coolify/applications}:/watch:rw
+      - ./quarantine:/quarantine:rw
+      - ./fail2ban/data:/data/fail2ban:ro
+    mem_limit: 256m
+    networks:
+      - tonss_net
+
+volumes:
+  clamav_db:
+
+networks:
+  tonss_net:
+    driver: bridge
