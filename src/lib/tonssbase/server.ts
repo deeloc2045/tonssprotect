@@ -1,5 +1,5 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { createTonssbaseClient } from '@tonssbase/tonssbase-js';
+import { createTonssbaseAdmin } from '@tonssbase/server';
 import { cookies } from 'next/headers';
 
 function getTonssBaseConfig() {
@@ -50,7 +50,7 @@ export async function createTonssBaseServerClient() {
 }
 
 /**
- * Client Service Role TonssBase via @tonssbase/tonssbase-js
+ * Client Service Role TonssBase via @tonssbase/server
  * (uniquement côté serveur pour /api/agent/* et /api/takkit/check-hash).
  */
 export function createTonssBaseAdminClient() {
@@ -64,10 +64,5 @@ export function createTonssBaseAdminClient() {
     );
   }
 
-  return createTonssbaseClient(url, serviceKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  });
+  return createTonssbaseAdmin({ url, secretKey: serviceKey });
 }
