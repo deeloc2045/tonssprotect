@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import {
@@ -27,6 +27,7 @@ import {
   Trash,
   Telescope,
   Flame,
+  Shield,
 } from 'lucide-react';
 
 interface ScannedFile {
@@ -108,6 +109,94 @@ function RiskBadge({ risk }: { risk: 'critique' | 'élevé' | 'moyen' }) {
   );
 }
 
+interface ModuleHeroProps {
+  title: string;
+  subtitle: string;
+  features: Array<{ icon: typeof Shield; title: string; desc: string }>;
+  metaTop: string;
+  metaBottom: string;
+  emblem: ReactNode;
+  accentGlowClass: string;
+  actionLabel: string;
+  onAction: () => void;
+  actionDisabled?: boolean;
+  secondaryAction?: ReactNode;
+}
+
+function ModuleHero({
+  title,
+  subtitle,
+  features,
+  metaTop,
+  metaBottom,
+  emblem,
+  accentGlowClass,
+  actionLabel,
+  onAction,
+  actionDisabled,
+  secondaryAction,
+}: ModuleHeroProps) {
+  return (
+    <div className="flex min-h-[470px] flex-col justify-between rounded-2xl border border-[#232836] bg-gradient-to-br from-[#161925] via-[#13161F] to-[#0E1017] p-8 shadow-2xl">
+      <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-12">
+        <div className="space-y-6 md:col-span-7">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white">{title}</h1>
+            <p className="mt-1.5 text-sm text-zinc-400">{subtitle}</p>
+          </div>
+
+          <div className="space-y-4">
+            {features.map((feat) => {
+              const Icon = feat.icon;
+              return (
+                <div key={feat.title} className="flex items-start gap-3.5">
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#232836] bg-[#0B0D12]/80 text-zinc-300">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-white">{feat.title}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">
+                      {feat.desc}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="space-y-1 border-t border-[#232836]/80 pt-4 text-xs text-zinc-400">
+            <p>{metaTop}</p>
+            <p>{metaBottom}</p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-center md:col-span-5">
+          <div
+            className={`flex h-44 w-44 items-center justify-center rounded-[36px] border ${accentGlowClass}`}
+          >
+            {emblem}
+          </div>
+        </div>
+      </div>
+
+      {/* Bouton d'action circulaire centré en bas */}
+      <div className="mt-8 flex flex-col items-center justify-center gap-3">
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            disabled={actionDisabled}
+            onClick={onAction}
+            className="group relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#38BDF8]/70 bg-[#1B2232]/90 text-xs font-bold tracking-wide text-white shadow-[0_0_28px_rgba(56,189,248,0.28)] transition-all duration-200 hover:scale-105 hover:border-[#E11D48] hover:bg-[#E11D48]/20 hover:shadow-[0_0_32px_rgba(225,29,72,0.45)] active:scale-95 disabled:opacity-50"
+          >
+            <span>{actionLabel}</span>
+          </button>
+          {secondaryAction}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [tab, setTab] = useState<Tab>('dashboard');
   const [apiUrl, setApiUrl] = useState('https://tonssprotect.tonssproduction.com');
@@ -130,12 +219,13 @@ export default function App() {
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const cancelScanRef = useRef(false);
 
-  // États des nouveaux modules
   const [apps, setApps] = useState<InstalledApp[]>([]);
   const [appQuery, setAppQuery] = useState('');
   const [loadingApps, setLoadingApps] = useState(false);
+  const [appsLoaded, setAppsLoaded] = useState(false);
 
   const [privacyItems, setPrivacyItems] = useState<PrivacyItem[]>([]);
+  const [privacyLoaded, setPrivacyLoaded] = useState(false);
   const [privacyMessage, setPrivacyMessage] = useState<string | null>(null);
 
   const [trashInfo, setTrashInfo] = useState<TrashInfo>({ item_count: 0, size_mb: 0 });
@@ -148,7 +238,7 @@ export default function App() {
   const [shredStatus, setShredStatus] = useState<string | null>(null);
   const [shredding, setShredding] = useState(false);
 
-  const [lastUpdateCheck, setLastUpdateCheck] = useState<string>('Jamais vérifié');
+  const [lastUpdateCheck, setLastUpdateCheck] = useState<string>('Aujourd’hui');
   const [checkingUpdates, setCheckingUpdates] = useState(false);
 
   async function checkCloudConnection(targetUrl = apiUrl) {
@@ -166,21 +256,15 @@ export default function App() {
 
   useEffect(() => {
     checkCloudConnection();
+    loadTrash();
   }, []);
-
-  // Chargement à la demande selon l'onglet actif
-  useEffect(() => {
-    if (tab === 'uninstall') loadApps();
-    if (tab === 'privacy') loadPrivacy();
-    if (tab === 'trash') loadTrash();
-    if (tab === 'telescope') loadTelescope();
-  }, [tab]);
 
   async function loadApps() {
     setLoadingApps(true);
     try {
       const list = await invoke<InstalledApp[]>('list_installed_apps');
       setApps(list);
+      setAppsLoaded(true);
     } finally {
       setLoadingApps(false);
     }
@@ -201,6 +285,7 @@ export default function App() {
     setPrivacyMessage(null);
     const items = await invoke<PrivacyItem[]>('audit_privacy_items');
     setPrivacyItems(items);
+    setPrivacyLoaded(true);
   }
 
   async function handleClearPrivacy(item: PrivacyItem) {
@@ -215,12 +300,16 @@ export default function App() {
   }
 
   async function loadTrash() {
-    setTrashMessage(null);
     const info = await invoke<TrashInfo>('inspect_system_trash');
     setTrashInfo(info);
   }
 
   async function handleEmptyTrash() {
+    if (trashInfo.item_count === 0) {
+      await loadTrash();
+      setTrashMessage('La corbeille système est déjà vide.');
+      return;
+    }
     if (!window.confirm('Vider définitivement la corbeille système ?')) return;
     setBusyPath('trash');
     try {
@@ -255,7 +344,10 @@ export default function App() {
   }
 
   async function handleShredFile() {
-    if (!shredTarget) return;
+    if (!shredTarget) {
+      await pickFileToShred();
+      return;
+    }
     if (
       !window.confirm(
         `ATTENTION : "${shredTarget}" sera écrasé en 3 passes et détruit définitivement. Continuer ?`
@@ -517,23 +609,46 @@ export default function App() {
 
   const isProtected = findings.length === 0;
 
-  const navItems: Array<{
-    id: Tab;
-    label: string;
-    icon: typeof LayoutDashboard;
-    badge?: number;
+  const sidebarSections: Array<{
+    title: string;
+    items: Array<{
+      id: Tab;
+      label: string;
+      icon: typeof LayoutDashboard;
+      badge?: number;
+    }>;
   }> = [
-    { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-    { id: 'scan', label: 'Scan rapide', icon: Radar },
-    { id: 'malicious', label: 'Fichiers malveillants', icon: Bug, badge: findings.length },
-    { id: 'quarantine', label: 'Quarantaine', icon: Lock, badge: quarantined.length },
-    { id: 'uninstall', label: 'Désinstaller', icon: PackageX },
-    { id: 'privacy', label: 'Confidentialité', icon: EyeOff },
-    { id: 'trash', label: 'Corbeilles système', icon: Trash },
-    { id: 'telescope', label: 'Télescope', icon: Telescope },
-    { id: 'shredder', label: 'Destructeur', icon: Flame },
-    { id: 'updates', label: 'Mises à jour', icon: RefreshCw },
-    { id: 'settings', label: 'Paramètres', icon: Settings },
+    {
+      title: 'Général',
+      items: [
+        { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
+        { id: 'scan', label: 'Scan rapide', icon: Radar },
+      ],
+    },
+    {
+      title: 'Protection',
+      items: [
+        { id: 'malicious', label: 'Fichiers malveillants', icon: Bug, badge: findings.length },
+        { id: 'quarantine', label: 'Quarantaine', icon: Lock, badge: quarantined.length },
+        { id: 'privacy', label: 'Confidentialité', icon: EyeOff },
+      ],
+    },
+    {
+      title: 'Nettoyage & Apps',
+      items: [
+        { id: 'trash', label: 'Corbeilles système', icon: Trash },
+        { id: 'uninstall', label: 'Désinstaller', icon: PackageX },
+        { id: 'updates', label: 'Mises à jour', icon: RefreshCw },
+      ],
+    },
+    {
+      title: 'Fichiers & Outils',
+      items: [
+        { id: 'telescope', label: 'Télescope', icon: Telescope },
+        { id: 'shredder', label: 'Destructeur', icon: Flame },
+        { id: 'settings', label: 'Paramètres', icon: Settings },
+      ],
+    },
   ];
 
   return (
@@ -541,7 +656,6 @@ export default function App() {
       {/* Barre latérale gauche fixe (220px) */}
       <aside className="flex w-[220px] shrink-0 flex-col justify-between border-r border-[#232836] bg-[#13161F]">
         <div className="flex min-h-0 flex-1 flex-col">
-          {/* En-tête Marque + Statut Protégé */}
           <div className="border-b border-[#232836] px-4 py-4">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E11D48]/40 bg-[#E11D48]/15 text-[#EF4444]">
@@ -570,49 +684,56 @@ export default function App() {
             </div>
           </div>
 
-          {/* Navigation verticale */}
-          <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`flex w-full items-center justify-between rounded-r-lg border-l-2 px-3 py-2 text-[12.5px] font-medium transition-all duration-150 ${
-                    active
-                      ? 'border-l-[#E11D48] bg-[#E11D48]/10 text-white'
-                      : 'border-l-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <Icon
-                      className={`h-4 w-4 shrink-0 ${
-                        active ? 'text-[#EF4444]' : 'text-zinc-500'
-                      }`}
-                    />
-                    <span className="truncate">{item.label}</span>
-                  </span>
+          <nav className="flex-1 space-y-3 overflow-y-auto px-2 py-3">
+            {sidebarSections.map((section) => (
+              <div key={section.title}>
+                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  {section.title}
+                </p>
+                <div className="space-y-0.5">
+                  {section.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = tab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setTab(item.id)}
+                        className={`flex w-full items-center justify-between rounded-r-lg border-l-2 px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 ${
+                          active
+                            ? 'border-l-[#E11D48] bg-[#E11D48]/10 text-white'
+                            : 'border-l-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 truncate">
+                          <Icon
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              active ? 'text-[#EF4444]' : 'text-zinc-500'
+                            }`}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </span>
 
-                  {typeof item.badge === 'number' && (
-                    <span
-                      className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                        item.badge > 0
-                          ? 'bg-[#E11D48]/20 text-[#EF4444]'
-                          : 'bg-[#232836] text-zinc-400'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                        {typeof item.badge === 'number' && (
+                          <span
+                            className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                              item.badge > 0
+                                ? 'bg-[#E11D48]/20 text-[#EF4444]'
+                                : 'bg-[#232836] text-zinc-400'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
         </div>
 
-        {/* Pied de sidebar */}
         <div className="space-y-1.5 border-t border-[#232836] px-4 py-3 text-[11px] text-zinc-400">
           <div className="flex items-center justify-between">
             <span className="text-zinc-500">Moteur</span>
@@ -647,106 +768,85 @@ export default function App() {
       </aside>
 
       {/* Zone principale droite */}
-      <main className="flex-1 overflow-y-auto bg-[#0B0D12] p-8">
+      <main className="flex-1 overflow-y-auto bg-[#0B0D12] p-7">
         {/* VUE : TABLEAU DE BORD */}
         {tab === 'dashboard' && (
           <div key="dashboard" className="tab-enter mx-auto max-w-4xl space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white">
-                Tableau de bord
-              </h1>
-              <p className="mt-1 text-sm text-zinc-400">
-                Surveillance en temps réel et protection anti-malware macOS
-              </p>
-            </div>
-
-            <div className="flex flex-col items-center rounded-2xl border border-[#232836] bg-[#13161F] px-8 py-12 text-center shadow-xl">
-              <div
-                className={`mb-6 flex h-24 w-24 items-center justify-center rounded-full border ${
-                  isProtected
-                    ? 'shield-glow-safe border-[#10B981]/40 bg-[#10B981]/10 text-[#10B981]'
-                    : 'shield-glow-alert border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]'
-                }`}
-              >
-                {isProtected ? (
-                  <ShieldCheck className="h-12 w-12" />
+            <ModuleHero
+              title="Protection intelligente par Takkit"
+              subtitle="Surveillance en temps réel, analyse heuristique et base cloud TonssProtect."
+              features={[
+                {
+                  icon: ShieldCheck,
+                  title: 'Analyse rapide du système',
+                  desc: 'Contrôle en quelques secondes vos Téléchargements, Bureau, Documents et agents de démarrage.',
+                },
+                {
+                  icon: FolderSearch,
+                  title: 'Analyse manuelle ciblée',
+                  desc: 'Sélectionnez un dossier ou un fichier spécifique pour vérifier son empreinte SHA-256.',
+                },
+              ]}
+              metaTop={`Dernière analyse : ${lastScanAt ?? 'En attente'}`}
+              metaBottom={`Base TonssProtect : ${cloudStatus === 'connected' ? 'Connectée et à jour' : 'Mode local'}`}
+              accentGlowClass={
+                isProtected
+                  ? 'shield-glow-safe border-[#10B981]/40 bg-[#10B981]/10 text-[#10B981]'
+                  : 'shield-glow-alert border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]'
+              }
+              emblem={
+                isProtected ? (
+                  <ShieldCheck className="h-20 w-20" />
                 ) : (
-                  <ShieldAlert className="h-12 w-12" />
-                )}
-              </div>
-
-              <h2 className="text-2xl font-bold text-white">
-                {isProtected
-                  ? 'Votre Mac est protégé'
-                  : `${findings.length} menace(s) détectée(s)`}
-              </h2>
-              <p className="mt-2 max-w-md text-sm text-zinc-400">
-                {isProtected
-                  ? 'Aucune menace active détectée. Les signatures TonssProtect Cloud et le moteur heuristique local sont opérationnels.'
-                  : 'Des fichiers suspects ont été identifiés lors du dernier scan. Mettez-les en quarantaine immédiatement.'}
-              </p>
-
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={runQuickSystemScan}
-                  disabled={scanning}
-                  className="inline-flex items-center gap-2.5 rounded-xl bg-[#E11D48] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,72,0.35)] transition-all duration-150 hover:bg-[#EF4444] hover:shadow-[0_0_32px_rgba(239,68,68,0.5)] active:scale-[0.99] disabled:opacity-60"
-                >
-                  {scanning ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Radar className="h-4 w-4" />
-                  )}
-                  Lancer une analyse rapide
-                </button>
-
+                  <ShieldAlert className="h-20 w-20" />
+                )
+              }
+              actionLabel="Analyser"
+              actionDisabled={scanning}
+              onAction={runQuickSystemScan}
+              secondaryAction={
                 <button
                   type="button"
                   onClick={() => runManualScan(true)}
                   disabled={scanning}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#0B0D12] px-5 py-3.5 text-sm font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white"
                 >
                   <FolderSearch className="h-4 w-4 text-zinc-400" />
                   Analyse manuelle
                 </button>
-              </div>
-            </div>
+              }
+            />
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5 transition hover:border-zinc-700">
+              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
                   <span>Fichiers analysés</span>
                   <Sparkles className="h-4 w-4 text-zinc-500" />
                 </div>
-                <p className="mt-2.5 text-2xl font-bold text-white">{scannedCount}</p>
+                <p className="mt-2 text-2xl font-bold text-white">{scannedCount}</p>
                 <p className="mt-1 truncate text-xs text-zinc-500">
                   {lastScannedTarget ?? 'Aucun scan effectué'}
                 </p>
               </div>
-
-              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5 transition hover:border-zinc-700">
+              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
                   <span>Menaces bloquées</span>
                   <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
                 </div>
-                <p className="mt-2.5 text-2xl font-bold text-white">{blockedCount}</p>
+                <p className="mt-2 text-2xl font-bold text-white">{blockedCount}</p>
                 <p className="mt-1 text-xs text-zinc-500">
-                  {quarantined.length} actuellement isolée(s)
+                  {quarantined.length} en quarantaine
                 </p>
               </div>
-
-              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5 transition hover:border-zinc-700">
+              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
                   <span>Dernier scan</span>
                   <Clock className="h-4 w-4 text-[#10B981]" />
                 </div>
-                <p className="mt-2.5 text-2xl font-bold text-white">
+                <p className="mt-2 text-2xl font-bold text-white">
                   {lastScanAt ?? '—'}
                 </p>
-                <p className="mt-1 text-xs text-zinc-500">
-                  {lastScanAt ? 'Analyse terminée' : 'En attente de premier scan'}
-                </p>
+                <p className="mt-1 text-xs text-zinc-500">Prêt</p>
               </div>
             </div>
           </div>
@@ -761,7 +861,7 @@ export default function App() {
                   Centre d’analyse
                 </h1>
                 <p className="mt-1 text-sm text-zinc-400">
-                  Analyse rapide du système ou analyse manuelle d’un dossier / fichier spécifique
+                  Analyse rapide du système ou analyse manuelle d’un dossier / fichier
                 </p>
               </div>
 
@@ -779,7 +879,7 @@ export default function App() {
                   type="button"
                   onClick={() => runManualScan(true)}
                   disabled={scanning}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#13161F] px-3.5 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#13161F] px-3.5 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
                 >
                   <FolderSearch className="h-4 w-4 text-zinc-400" />
                   Dossier
@@ -788,7 +888,7 @@ export default function App() {
                   type="button"
                   onClick={() => runManualScan(false)}
                   disabled={scanning}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#13161F] px-3.5 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#13161F] px-3.5 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
                 >
                   <FileSearch className="h-4 w-4 text-zinc-400" />
                   Fichier
@@ -808,7 +908,6 @@ export default function App() {
                   <div className="absolute inset-0 animate-spin rounded-full border-2 border-[#232836] border-t-[#EF4444]" />
                   <Radar className="h-10 w-10 text-[#EF4444]" />
                 </div>
-
                 <h2 className="text-lg font-bold text-white">
                   {scanMode === 'rapide'
                     ? 'Analyse rapide du système en cours...'
@@ -817,7 +916,6 @@ export default function App() {
                 <p className="mt-1 max-w-md truncate font-mono text-xs text-zinc-400">
                   {currentTarget || 'Préparation du moteur...'}
                 </p>
-
                 <div className="mt-6 w-full max-w-md">
                   <div className="mb-2 flex justify-between font-mono text-xs text-zinc-400">
                     <span>{scannedCount} fichier(s) scanné(s)</span>
@@ -830,47 +928,29 @@ export default function App() {
                     />
                   </div>
                 </div>
-
                 <button
                   type="button"
                   onClick={() => {
                     cancelScanRef.current = true;
                   }}
-                  className="mt-6 inline-flex items-center gap-2 rounded-lg border border-[#232836] bg-[#0B0D12] px-4 py-2 text-xs font-medium text-zinc-300 transition hover:border-red-500/40 hover:text-red-400"
+                  className="mt-6 inline-flex items-center gap-2 rounded-lg border border-[#232836] bg-[#0B0D12] px-4 py-2 text-xs font-medium text-zinc-300 hover:border-red-500/40 hover:text-red-400"
                 >
                   <Square className="h-3 w-3 fill-current" />
                   Arrêter l’analyse
                 </button>
               </div>
             ) : (
-              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">
-                  <span>
-                    Dernière cible :{' '}
-                    <strong className="font-mono text-zinc-200">
-                      {lastScannedTarget ?? 'Aucune'}
-                    </strong>
-                  </span>
-                  <span>
-                    <strong className="text-white">{scannedCount}</strong> fichier(s) analysé(s) ·{' '}
-                    <strong className={findings.length > 0 ? 'text-[#EF4444]' : 'text-[#10B981]'}>
-                      {findings.length} menace(s)
-                    </strong>
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {!scanning && findings.length === 0 && (
               <div className="flex flex-col items-center rounded-2xl border border-[#232836] bg-[#13161F] px-6 py-14 text-center">
                 <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]">
                   <CheckCircle2 className="h-7 w-7" />
                 </div>
                 <p className="text-base font-semibold text-white">
-                  {lastScanAt ? 'Aucune menace détectée' : 'Prêt pour l’analyse'}
+                  {lastScanAt
+                    ? `${scannedCount} fichier(s) analysé(s) · ${findings.length} menace(s)`
+                    : 'Prêt pour l’analyse'}
                 </p>
                 <p className="mt-1 text-xs text-zinc-400">
-                  Lancez une analyse rapide ou sélectionnez un dossier / fichier précis.
+                  {lastScannedTarget ?? 'Choisissez Analyse rapide, Dossier ou Fichier.'}
                 </p>
               </div>
             )}
@@ -880,40 +960,31 @@ export default function App() {
         {/* VUE : FICHIERS MALVEILLANTS */}
         {tab === 'malicious' && (
           <div key="malicious" className="tab-enter mx-auto max-w-4xl space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-white">
-                  Fichiers malveillants
-                </h1>
-                <p className="mt-1 text-sm text-zinc-400">
-                  Menaces actives identifiées par signatures SHA-256 et heuristique
-                </p>
-              </div>
-              {findings.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => findings.forEach((f) => handleQuarantine(f))}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444]"
-                >
-                  <Lock className="h-4 w-4" />
-                  Tout mettre en quarantaine
-                </button>
-              )}
-            </div>
+            <ModuleHero
+              title="Suppression des fichiers malveillants"
+              subtitle="Contrôlez en profondeur votre Mac pour détecter toutes sortes de vulnérabilités."
+              features={[
+                {
+                  icon: Bug,
+                  title: 'Supprimez les fichiers malveillants',
+                  desc: 'Vérifiez, examinez et éliminez en un instant toutes les menaces détectées.',
+                },
+                {
+                  icon: Shield,
+                  title: 'Protégez votre Mac',
+                  desc: 'Pour votre protection, vérifiez que votre système est exempt de vulnérabilités.',
+                },
+              ]}
+              metaTop={`Dernière analyse : ${lastScanAt ?? 'Jamais'}`}
+              metaBottom={`Mise à jour de la base de données : ${lastUpdateCheck}`}
+              accentGlowClass="border-[#EF4444]/40 bg-gradient-to-br from-[#EF4444]/25 to-[#E11D48]/10 text-[#EF4444] shadow-[0_0_40px_rgba(239,68,68,0.2)]"
+              emblem={<Bug className="h-20 w-20" />}
+              actionLabel="Analyser"
+              actionDisabled={scanning}
+              onAction={runQuickSystemScan}
+            />
 
-            {findings.length === 0 ? (
-              <div className="flex flex-col items-center rounded-2xl border border-[#232836] bg-[#13161F] px-6 py-16 text-center">
-                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-[#10B981]/35 bg-[#10B981]/10 text-[#10B981]">
-                  <ShieldCheck className="h-8 w-8" />
-                </div>
-                <p className="text-base font-semibold text-white">
-                  Aucun fichier malveillant actif
-                </p>
-                <p className="mt-1 text-xs text-zinc-400">
-                  Votre système est sain. Les menaces détectées lors d’un scan apparaîtront ici.
-                </p>
-              </div>
-            ) : (
+            {findings.length > 0 && (
               <div className="space-y-3">
                 {findings.map((f) => (
                   <div
@@ -929,15 +1000,12 @@ export default function App() {
                         <RiskBadge risk={f.risk} />
                       </div>
                       <p className="truncate text-xs text-zinc-400">{f.path}</p>
-                      <p className="truncate font-mono text-[11px] text-zinc-500">
-                        SHA-256 : {f.sha256}
-                      </p>
                     </div>
                     <button
                       type="button"
                       disabled={busyPath === f.path}
                       onClick={() => handleQuarantine(f)}
-                      className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#E11D48] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#EF4444]"
+                      className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#E11D48] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#EF4444]"
                     >
                       <Lock className="h-3.5 w-3.5" />
                       Mettre en quarantaine
@@ -961,7 +1029,6 @@ export default function App() {
                   Espace isolé contenant les fichiers neutralisés sans droits d’exécution
                 </p>
               </div>
-
               <div className="relative w-full sm:w-64">
                 <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                 <input
@@ -969,7 +1036,7 @@ export default function App() {
                   value={quarantineQuery}
                   onChange={(e) => setQuarantineQuery(e.target.value)}
                   placeholder="Filtrer un fichier..."
-                  className="w-full rounded-xl border border-[#232836] bg-[#13161F] py-2 pr-3 pl-9 text-xs text-white placeholder-zinc-500 outline-none transition focus:border-[#E11D48]/60"
+                  className="w-full rounded-xl border border-[#232836] bg-[#13161F] py-2 pr-3 pl-9 text-xs text-white placeholder-zinc-500 outline-none focus:border-[#E11D48]/60"
                 />
               </div>
             </div>
@@ -993,46 +1060,39 @@ export default function App() {
                     <tr className="border-b border-[#232836] bg-[#0B0D12]/60 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                       <th className="px-4 py-3.5">Fichier</th>
                       <th className="px-4 py-3.5">Chemin d’origine</th>
-                      <th className="px-4 py-3.5">Date d’isolement</th>
+                      <th className="px-4 py-3.5">Date</th>
                       <th className="px-4 py-3.5">Risque</th>
                       <th className="px-4 py-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#232836]">
                     {filteredQuarantine.map((item) => (
-                      <tr key={item.quarantine_path} className="transition hover:bg-white/[0.02]">
+                      <tr key={item.quarantine_path}>
                         <td className="px-4 py-3.5 font-semibold text-white">
-                          <p>{item.file_name}</p>
-                          <p className="mt-0.5 text-[11px] font-normal text-zinc-500">
-                            {item.threat_name}
-                          </p>
+                          {item.file_name}
                         </td>
-                        <td className="max-w-[220px] truncate px-4 py-3.5 font-mono text-[11px] text-zinc-400">
+                        <td className="max-w-[200px] truncate px-4 py-3.5 font-mono text-[11px] text-zinc-400">
                           {item.original_path}
                         </td>
                         <td className="px-4 py-3.5 text-zinc-400">{item.quarantined_at}</td>
                         <td className="px-4 py-3.5">
                           <RiskBadge risk={item.risk} />
                         </td>
-                        <td className="px-4 py-3.5">
-                          <div className="flex items-center justify-end gap-2">
+                        <td className="px-4 py-3.5 text-right">
+                          <div className="inline-flex gap-2">
                             <button
                               type="button"
-                              disabled={busyPath === item.quarantine_path}
                               onClick={() => handleRestore(item)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#232836] bg-[#0B0D12] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-zinc-600 hover:text-white"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#232836] bg-[#0B0D12] px-2.5 py-1.5 text-[11px] text-zinc-200 hover:text-white"
                             >
-                              <RotateCcw className="h-3 w-3" />
-                              Restaurer
+                              <RotateCcw className="h-3 w-3" /> Restaurer
                             </button>
                             <button
                               type="button"
-                              disabled={busyPath === item.quarantine_path}
                               onClick={() => handlePermanentDelete(item)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-medium text-red-400 transition hover:bg-red-500/20"
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] text-red-400"
                             >
-                              <Trash2 className="h-3 w-3" />
-                              Supprimer définitivement
+                              <Trash2 className="h-3 w-3" /> Supprimer
                             </button>
                           </div>
                         </td>
@@ -1048,49 +1108,60 @@ export default function App() {
         {/* VUE : DÉSINSTALLER */}
         {tab === 'uninstall' && (
           <div key="uninstall" className="tab-enter mx-auto max-w-4xl space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-white">
-                  Désinstaller des applications
-                </h1>
-                <p className="mt-1 text-sm text-zinc-400">
-                  Supprimez proprement les applications macOS inutiles ou suspectes
-                </p>
-              </div>
-              <input
-                type="text"
-                value={appQuery}
-                onChange={(e) => setAppQuery(e.target.value)}
-                placeholder="Rechercher une app..."
-                className="w-60 rounded-xl border border-[#232836] bg-[#13161F] px-3.5 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-[#E11D48]/60"
-              />
-            </div>
+            <ModuleHero
+              title="Désinstallateur d’applications"
+              subtitle="Supprimez complètement les applications inutiles ou indésirables de votre Mac."
+              features={[
+                {
+                  icon: PackageX,
+                  title: 'Inventaire complet des apps',
+                  desc: 'Analyse les dossiers /Applications et ~/Applications avec calcul de la taille.',
+                },
+                {
+                  icon: Trash2,
+                  title: 'Suppression propre',
+                  desc: 'Déplace l’application sélectionnée vers la corbeille système en un clic.',
+                },
+              ]}
+              metaTop={`Applications détectées : ${appsLoaded ? apps.length : 'Cliquez sur Analyser'}`}
+              metaBottom="Portée : /Applications & ~/Applications"
+              accentGlowClass="border-amber-500/35 bg-amber-500/10 text-amber-400"
+              emblem={<PackageX className="h-20 w-20" />}
+              actionLabel={loadingApps ? '...' : 'Analyser'}
+              actionDisabled={loadingApps}
+              onAction={loadApps}
+            />
 
-            {loadingApps ? (
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
-                <Loader2 className="h-4 w-4 animate-spin" /> Chargement des applications...
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {filteredApps.map((app) => (
-                  <div
-                    key={app.path}
-                    className="flex items-center justify-between rounded-xl border border-[#232836] bg-[#13161F] p-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-white">{app.name}</p>
-                      <p className="font-mono text-[11px] text-zinc-500">{app.size_mb} Mo</p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={busyPath === app.path}
-                      onClick={() => handleUninstallApp(app)}
-                      className="ml-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 transition hover:bg-red-500/20"
+            {appsLoaded && (
+              <div className="space-y-4">
+                <input
+                  type="text"
+                  value={appQuery}
+                  onChange={(e) => setAppQuery(e.target.value)}
+                  placeholder="Rechercher une application..."
+                  className="w-full rounded-xl border border-[#232836] bg-[#13161F] px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-[#E11D48]/60"
+                />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {filteredApps.map((app) => (
+                    <div
+                      key={app.path}
+                      className="flex items-center justify-between rounded-xl border border-[#232836] bg-[#13161F] p-4"
                     >
-                      Désinstaller
-                    </button>
-                  </div>
-                ))}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-white">{app.name}</p>
+                        <p className="font-mono text-[11px] text-zinc-500">{app.size_mb} Mo</p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busyPath === app.path}
+                        onClick={() => handleUninstallApp(app)}
+                        className="ml-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/20"
+                      >
+                        Désinstaller
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -1099,107 +1170,121 @@ export default function App() {
         {/* VUE : CONFIDENTIALITÉ */}
         {tab === 'privacy' && (
           <div key="privacy" className="tab-enter mx-auto max-w-4xl space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white">
-                Confidentialité
-              </h1>
-              <p className="mt-1 text-sm text-zinc-400">
-                Nettoyez les caches, journaux et traces temporaires sur votre Mac
-              </p>
-            </div>
+            <ModuleHero
+              title="Protection de la confidentialité"
+              subtitle="Effacez vos traces de navigation, caches système et journaux temporaires."
+              features={[
+                {
+                  icon: EyeOff,
+                  title: 'Caches et historiques',
+                  desc: 'Identifie les dossiers de caches et journaux accumulés sur votre session.',
+                },
+                {
+                  icon: ShieldCheck,
+                  title: 'Nettoyage sécurisé',
+                  desc: 'Libère l’espace disque tout en protégeant vos données personnelles.',
+                },
+              ]}
+              metaTop={`Zones analysées : ${privacyLoaded ? privacyItems.length : 'En attente'}`}
+              metaBottom={privacyMessage ?? 'Prêt pour l’audit de confidentialité'}
+              accentGlowClass="border-sky-500/35 bg-sky-500/10 text-sky-400"
+              emblem={<EyeOff className="h-20 w-20" />}
+              actionLabel="Analyser"
+              onAction={loadPrivacy}
+            />
 
-            {privacyMessage && (
-              <div className="rounded-xl border border-[#10B981]/40 bg-[#10B981]/10 p-3.5 text-xs text-[#10B981]">
-                {privacyMessage}
+            {privacyLoaded && (
+              <div className="space-y-3">
+                {privacyItems.map((item) => (
+                  <div
+                    key={item.path}
+                    className="flex items-center justify-between rounded-xl border border-[#232836] bg-[#13161F] p-5"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-white">{item.label}</p>
+                      <p className="font-mono text-xs text-zinc-500">
+                        {item.path} · {item.size_mb} Mo
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyPath === item.path}
+                      onClick={() => handleClearPrivacy(item)}
+                      className="rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white hover:bg-[#EF4444]"
+                    >
+                      Nettoyer
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
-
-            <div className="space-y-3">
-              {privacyItems.map((item) => (
-                <div
-                  key={item.path}
-                  className="flex items-center justify-between rounded-xl border border-[#232836] bg-[#13161F] p-5"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-white">{item.label}</p>
-                    <p className="font-mono text-xs text-zinc-500">
-                      {item.path} · {item.size_mb} Mo
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busyPath === item.path}
-                    onClick={() => handleClearPrivacy(item)}
-                    className="rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#EF4444]"
-                  >
-                    Nettoyer
-                  </button>
-                </div>
-              ))}
-            </div>
           </div>
         )}
 
         {/* VUE : CORBEILLES SYSTÈME */}
         {tab === 'trash' && (
-          <div key="trash" className="tab-enter mx-auto max-w-3xl space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white">
-                Corbeilles système
-              </h1>
-              <p className="mt-1 text-sm text-zinc-400">
-                Libérez de l’espace disque et supprimez définitivement les fichiers jetés
-              </p>
-            </div>
-
-            {trashMessage && (
-              <div className="rounded-xl border border-[#10B981]/40 bg-[#10B981]/10 p-3.5 text-xs text-[#10B981]">
-                {trashMessage}
-              </div>
-            )}
-
-            <div className="flex flex-col items-center rounded-2xl border border-[#232836] bg-[#13161F] p-10 text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-[#232836] bg-[#0B0D12] text-zinc-300">
-                <Trash className="h-7 w-7" />
-              </div>
-              <p className="text-xl font-bold text-white">
-                {trashInfo.item_count} élément(s) · {trashInfo.size_mb} Mo
-              </p>
-              <p className="mt-1 text-xs text-zinc-400">Contenu actuel dans ~/.Trash</p>
-              <button
-                type="button"
-                disabled={busyPath === 'trash' || trashInfo.item_count === 0}
-                onClick={handleEmptyTrash}
-                className="mt-6 rounded-xl bg-[#E11D48] px-6 py-3 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
-              >
-                Vider la corbeille système
-              </button>
-            </div>
+          <div key="trash" className="tab-enter mx-auto max-w-4xl space-y-6">
+            <ModuleHero
+              title="Corbeilles système"
+              subtitle="Videz votre corbeille macOS et récupérez instantanément de l’espace disque."
+              features={[
+                {
+                  icon: Trash,
+                  title: 'Contenu actuel',
+                  desc: `${trashInfo.item_count} élément(s) détecté(s) pour un total de ${trashInfo.size_mb} Mo dans ~/.Trash.`,
+                },
+                {
+                  icon: Sparkles,
+                  title: 'Vidage en un clic',
+                  desc: 'Supprime les fichiers obsolètes en toute sécurité.',
+                },
+              ]}
+              metaTop={`Éléments : ${trashInfo.item_count}`}
+              metaBottom={trashMessage ?? `Taille totale : ${trashInfo.size_mb} Mo`}
+              accentGlowClass="border-[#10B981]/35 bg-[#10B981]/10 text-[#10B981]"
+              emblem={<Trash className="h-20 w-20" />}
+              actionLabel={busyPath === 'trash' ? '...' : 'Vider'}
+              actionDisabled={busyPath === 'trash'}
+              onAction={handleEmptyTrash}
+              secondaryAction={
+                <button
+                  type="button"
+                  onClick={loadTrash}
+                  className="rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
+                >
+                  Actualiser
+                </button>
+              }
+            />
           </div>
         )}
 
         {/* VUE : TÉLESCOPE */}
         {tab === 'telescope' && (
           <div key="telescope" className="tab-enter mx-auto max-w-5xl space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-white">
-                  Télescope Système
-                </h1>
-                <p className="mt-1 text-sm text-zinc-400">
-                  Inspection en direct des ports réseau ouverts, LaunchAgents et processus actifs
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={loadTelescope}
-                disabled={loadingTelescope}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#13161F] px-4 py-2 text-xs font-semibold text-white hover:border-zinc-600"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loadingTelescope ? 'animate-spin' : ''}`} />
-                Actualiser
-              </button>
-            </div>
+            <ModuleHero
+              title="Télescope Système"
+              subtitle="Observez les ports TCP en écoute, les agents de démarrage et les processus actifs."
+              features={[
+                {
+                  icon: Telescope,
+                  title: 'Inspection réseau & processus',
+                  desc: 'Repérez immédiatement un service inconnu ou un port ouvert suspect.',
+                },
+                {
+                  icon: Lock,
+                  title: 'Agents de persistance',
+                  desc: 'Liste tous les LaunchAgents configurés sur votre Mac.',
+                },
+              ]}
+              metaTop={`État : ${telescope ? 'Données chargées' : 'En attente d’inspection'}`}
+              metaBottom="Outils natifs : lsof, ps, LaunchAgents"
+              accentGlowClass="border-violet-500/35 bg-violet-500/10 text-violet-400"
+              emblem={<Telescope className="h-20 w-20" />}
+              actionLabel={loadingTelescope ? '...' : 'Explorer'}
+              actionDisabled={loadingTelescope}
+              onAction={loadTelescope}
+            />
 
             {telescope && (
               <div className="space-y-4">
@@ -1208,19 +1293,17 @@ export default function App() {
                     Ports TCP en écoute ({telescope.active_connections.length})
                   </h2>
                   <pre className="max-h-44 overflow-auto font-mono text-[11px] text-zinc-300">
-                    {telescope.active_connections.join('\n') || 'Aucun port en écoute détecté.'}
+                    {telescope.active_connections.join('\n') || 'Aucun port en écoute.'}
                   </pre>
                 </div>
-
                 <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
                   <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#10B981]">
-                    Agents de démarrage (LaunchAgents : {telescope.launch_agents.length})
+                    LaunchAgents ({telescope.launch_agents.length})
                   </h2>
                   <pre className="max-h-40 overflow-auto font-mono text-[11px] text-zinc-300">
-                    {telescope.launch_agents.join('\n') || 'Aucun LaunchAgent tiers détecté.'}
+                    {telescope.launch_agents.join('\n') || 'Aucun LaunchAgent tiers.'}
                   </pre>
                 </div>
-
                 <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
                   <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
                     Top Processus (CPU / RAM)
@@ -1236,93 +1319,70 @@ export default function App() {
 
         {/* VUE : DESTRUCTEUR */}
         {tab === 'shredder' && (
-          <div key="shredder" className="tab-enter mx-auto max-w-3xl space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white">
-                Destructeur de fichiers
-              </h1>
-              <p className="mt-1 text-sm text-zinc-400">
-                Effacement irréversible en 3 passes (données impossibles à récupérer)
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-[#232836] bg-[#13161F] p-8 text-center">
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]">
-                <Flame className="h-8 w-8" />
-              </div>
-              <p className="text-sm font-medium text-zinc-200">
-                {shredTarget ? `Cible : ${shredTarget}` : 'Aucun fichier sélectionné'}
-              </p>
-
-              <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={pickFileToShred}
-                  className="rounded-xl border border-[#232836] bg-[#0B0D12] px-5 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
-                >
-                  Choisir un fichier
-                </button>
-                <button
-                  type="button"
-                  disabled={!shredTarget || shredding}
-                  onClick={handleShredFile}
-                  className="rounded-xl bg-[#E11D48] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
-                >
-                  {shredding ? 'Destruction...' : 'Détruire définitivement'}
-                </button>
-              </div>
-
-              {shredStatus && (
-                <p className="mt-5 font-mono text-xs text-amber-300">{shredStatus}</p>
-              )}
-            </div>
+          <div key="shredder" className="tab-enter mx-auto max-w-4xl space-y-6">
+            <ModuleHero
+              title="Destructeur de fichiers"
+              subtitle="Effacez vos documents confidentiels de façon irréversible (3 passes d’écrasement)."
+              features={[
+                {
+                  icon: Flame,
+                  title: 'Destruction sécurisée',
+                  desc: 'Écrase chaque octet du fichier avant suppression pour empêcher toute récupération.',
+                },
+                {
+                  icon: FileWarning,
+                  title: 'Action définitive',
+                  desc: 'Une confirmation est toujours demandée avant l’effacement final.',
+                },
+              ]}
+              metaTop={`Fichier ciblé : ${shredTarget ?? 'Aucun sélectionné'}`}
+              metaBottom={shredStatus ?? 'Cliquez sur le bouton pour choisir ou détruire un fichier'}
+              accentGlowClass="border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]"
+              emblem={<Flame className="h-20 w-20" />}
+              actionLabel={shredding ? '...' : shredTarget ? 'Détruire' : 'Choisir'}
+              actionDisabled={shredding}
+              onAction={handleShredFile}
+              secondaryAction={
+                shredTarget ? (
+                  <button
+                    type="button"
+                    onClick={pickFileToShred}
+                    className="rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
+                  >
+                    Changer de fichier
+                  </button>
+                ) : null
+              }
+            />
           </div>
         )}
 
         {/* VUE : MISES À JOUR */}
         {tab === 'updates' && (
-          <div key="updates" className="tab-enter mx-auto max-w-2xl space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white">
-                Mises à jour
-              </h1>
-              <p className="mt-1 text-sm text-zinc-400">
-                Moteur Takkit et base de signatures TonssBase Cloud
-              </p>
-            </div>
-
-            <div className="space-y-4 rounded-2xl border border-[#232836] bg-[#13161F] p-6">
-              <div className="flex items-center justify-between border-b border-[#232836] pb-4 text-sm">
-                <span className="text-zinc-400">Version du moteur</span>
-                <span className="font-mono font-semibold text-white">Takkit v1.0.0</span>
-              </div>
-              <div className="flex items-center justify-between border-b border-[#232836] pb-4 text-sm">
-                <span className="text-zinc-400">Base TonssProtect Cloud</span>
-                <span
-                  className={
-                    cloudStatus === 'connected' ? 'text-[#10B981]' : 'text-zinc-400'
-                  }
-                >
-                  {cloudStatus === 'connected' ? 'Synchronisée' : 'Hors ligne'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-zinc-400">Dernière vérification</span>
-                <span className="font-mono text-zinc-200">{lastUpdateCheck}</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleCheckUpdates}
-                disabled={checkingUpdates}
-                className="mt-2 inline-flex items-center gap-2 rounded-xl bg-[#E11D48] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444]"
-              >
-                <RefreshCw
-                  className={`h-4 w-4 ${checkingUpdates ? 'animate-spin' : ''}`}
-                />
-                Vérifier les mises à jour
-              </button>
-            </div>
+          <div key="updates" className="tab-enter mx-auto max-w-4xl space-y-6">
+            <ModuleHero
+              title="Mises à jour Takkit"
+              subtitle="Synchronisez le moteur antivirus et les signatures de menaces TonssProtect Cloud."
+              features={[
+                {
+                  icon: RefreshCw,
+                  title: 'Signatures en temps réel',
+                  desc: 'Vérifie la disponibilité de nouvelles empreintes SHA-256 dans TonssBase.',
+                },
+                {
+                  icon: Cloud,
+                  title: 'Moteur v1.0.0',
+                  desc: `Statut Cloud : ${cloudStatus === 'connected' ? 'Connecté' : 'Hors ligne'}.`,
+                },
+              ]}
+              metaTop={`Dernière vérification : ${lastUpdateCheck}`}
+              metaBottom="Canal : Production (TonssProtect)"
+              accentGlowClass="border-[#10B981]/35 bg-[#10B981]/10 text-[#10B981]"
+              emblem={<RefreshCw className="h-20 w-20" />}
+              actionLabel={checkingUpdates ? '...' : 'Vérifier'}
+              actionDisabled={checkingUpdates}
+              onAction={handleCheckUpdates}
+            />
           </div>
         )}
 
@@ -1348,12 +1408,12 @@ export default function App() {
                     type="url"
                     value={apiUrl}
                     onChange={(e) => setApiUrl(e.target.value)}
-                    className="flex-1 rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-[#E11D48]/60"
+                    className="flex-1 rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#E11D48]/60"
                   />
                   <button
                     type="button"
                     onClick={() => checkCloudConnection(apiUrl)}
-                    className="rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white"
+                    className="rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
                   >
                     Tester
                   </button>
@@ -1368,7 +1428,7 @@ export default function App() {
                   type="text"
                   value={quarantineDir}
                   onChange={(e) => setQuarantineDir(e.target.value)}
-                  className="w-full rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 font-mono text-sm text-white outline-none transition focus:border-[#E11D48]/60"
+                  className="w-full rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 font-mono text-sm text-white outline-none focus:border-[#E11D48]/60"
                 />
               </div>
             </div>
