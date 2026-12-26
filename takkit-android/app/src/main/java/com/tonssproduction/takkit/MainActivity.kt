@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,8 +35,20 @@ import java.security.MessageDigest
 data class ScanAlert(
     val title: String,
     val detail: String,
-    val severity: String
+    val severity: String,
+    val category: String
 )
+
+enum class TakkitTab(val label: String) {
+    DASHBOARD("Tableau"),
+    MALICIOUS("Menaces"),
+    PRIVACY("Confidentialité"),
+    UPDATES("Mises à jour")
+}
+
+private const val TAKKIT_VERSION = "v1.0.0"
+private const val TONSSPROTECT_API = "https://tonssprotect.tonssproduction.com/api/takkit/check-hash"
+private const val EICAR_TEST_HASH = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
 
 private val SENSITIVE_PERMISSIONS = mapOf(
     "android.permission.READ_SMS" to "Lecture des SMS",
@@ -48,82 +61,273 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            TakkitAndroidScreen()
+            TakkitAndroidApp()
         }
     }
 }
 
 @Composable
-fun TakkitAndroidScreen() {
+fun TakkitAndroidApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    var currentTab by remember { mutableStateOf(TakkitTab.DASHBOARD) }
     var isScanning by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Prêt pour l'analyse") }
+    var scannedCount by remember { mutableStateOf(0) }
+    var lastScanLabel by remember { mutableStateOf("En attente") }
+    var cloudConnected by remember { mutableStateOf<Boolean?>(null) }
     var alerts by remember { mutableStateOf<List<ScanAlert>>(emptyList()) }
 
-    val bgVoid = Color(0xFF07080A)
-    val bgSurface = Color(0xFF0F1116)
-    val borderSubtle = Color(0xFF232834)
-    val accentRed = Color(0xFFEF4444)
+    val bgVoid = Color(0xFF0B0D12)
+    val bgSurface = Color(0xFF13161F)
+    val borderSubtle = Color(0xFF232836)
+    val accentRed = Color(0xFFE11D48)
+    val emerald = Color(0xFF10B981)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(bgVoid)
-            .padding(20.dp)
-    ) {
-        Text(
-            text = "TAKKIT ANTIVIRUS",
-            color = Color.White,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = "TonssProtect Mobile Defense",
-            color = Color(0xFFF59E0B),
-            fontSize = 12.sp
-        )
+    LaunchedEffect(Unit) {
+        cloudConnected = checkCloudHealth()
+    }
 
-        Spacer(modifier = Modifier.height(20.dp))
+    val malwareAlerts = alerts.filter { it.category == "malware" }
+    val privacyAlerts = alerts.filter { it.category == "privacy" }
 
-        Button(
-            onClick = {
-                scope.launch {
-                    isScanning = true
-                    statusText = "Analyse des applications et fichiers .apk..."
-                    alerts = runDeviceScan(context)
-                    statusText = if (alerts.isEmpty()) {
-                        "Aucune menace ou permission critique détectée."
-                    } else {
-                        "${alerts.size} élément(s) à vérifier."
-                    }
-                    isScanning = false
+    Scaffold(
+        containerColor = bgVoid,
+        bottomBar = {
+            NavigationBar(containerColor = bgSurface) {
+                TakkitTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = currentTab == tab,
+                        onClick = { currentTab = tab },
+                        icon = {
+                            val count = when (tab) {
+                                TakkitTab.MALICIOUS -> malwareAlerts.size
+                                TakkitTab.PRIVACY -> privacyAlerts.size
+                                else -> 0
+                            }
+                            Text(
+                                text = if (count > 0) "$count" else "•",
+                                color = if (currentTab == tab) accentRed else Color(0xFF9CA3AF),
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = tab.label,
+                                fontSize = 11.sp,
+                                color = if (currentTab == tab) Color.White else Color(0xFF9CA3AF)
+                            )
+                        }
+                    )
                 }
-            },
-            enabled = !isScanning,
-            colors = ButtonDefaults.buttonColors(containerColor = accentRed),
-            shape = RoundedCornerShape(12.dp),
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(20.dp)
+        ) {
+            // En-tête unifié Takkit v1.0.0
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "TAKKIT",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "TonssProtect Engine · $TAKKIT_VERSION",
+                        color = Color(0xFF9CA3AF),
+                        fontSize = 12.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .background(
+                            color = if (alerts.isEmpty()) emerald.copy(alpha = 0.15f) else accentRed.copy(alpha = 0.15f),
+                            shape = RoundedCornerShape(999.dp)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (alerts.isEmpty()) emerald.copy(alpha = 0.4f) else accentRed.copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(999.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (alerts.isEmpty()) "Protégé" else "${alerts.size} alerte(s)",
+                        color = if (alerts.isEmpty()) emerald else accentRed,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            when (currentTab) {
+                TakkitTab.DASHBOARD -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(bgSurface, RoundedCornerShape(20.dp))
+                            .border(1.dp, borderSubtle, RoundedCornerShape(20.dp))
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .background(emerald.copy(alpha = 0.12f), CircleShape)
+                                .border(1.dp, emerald.copy(alpha = 0.4f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (alerts.isEmpty()) "OK" else "!",
+                                color = if (alerts.isEmpty()) emerald else accentRed,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = if (alerts.isEmpty()) "Votre appareil est protégé" else "Vérification recommandée",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Dernier scan : $lastScanLabel · Éléments : $scannedCount",
+                            color = Color(0xFF9CA3AF),
+                            fontSize = 12.sp
+                        )
+                        Spacer(modifier = Modifier.height(18.dp))
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    isScanning = true
+                                    val result = runDeviceScan(context)
+                                    alerts = result.first
+                                    scannedCount = result.second
+                                    lastScanLabel = "Terminé"
+                                    isScanning = false
+                                }
+                            },
+                            enabled = !isScanning,
+                            colors = ButtonDefaults.buttonColors(containerColor = accentRed),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            Text(
+                                text = if (isScanning) "Analyse en cours..." else "Lancer une analyse rapide",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                TakkitTab.MALICIOUS -> {
+                    AlertListSection(
+                        emptyTitle = "Aucun fichier malveillant détecté",
+                        emptySubtitle = "Les fichiers .apk analysés via TonssProtect apparaîtront ici.",
+                        items = malwareAlerts,
+                        bgSurface = bgSurface,
+                        borderSubtle = borderSubtle,
+                        accentRed = accentRed
+                    )
+                }
+
+                TakkitTab.PRIVACY -> {
+                    AlertListSection(
+                        emptyTitle = "Aucune permission critique détectée",
+                        emptySubtitle = "Les applications accédant aux SMS, à l'Accessibilité ou aux Overlays apparaîtront ici.",
+                        items = privacyAlerts,
+                        bgSurface = bgSurface,
+                        borderSubtle = borderSubtle,
+                        accentRed = Color(0xFFF59E0B)
+                    )
+                }
+
+                TakkitTab.UPDATES -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(bgSurface, RoundedCornerShape(16.dp))
+                            .border(1.dp, borderSubtle, RoundedCornerShape(16.dp))
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Mises à jour Takkit",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Version du moteur : $TAKKIT_VERSION",
+                            color = Color(0xFFD1D5DB),
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            text = "TonssProtect Cloud : ${
+                                when (cloudConnected) {
+                                    true -> "Connecté"
+                                    false -> "Hors ligne"
+                                    null -> "Vérification..."
+                                }
+                            }",
+                            color = if (cloudConnected == true) emerald else Color(0xFF9CA3AF),
+                            fontSize = 13.sp
+                        )
+                        Button(
+                            onClick = { scope.launch { cloudConnected = checkCloudHealth() } },
+                            colors = ButtonDefaults.buttonColors(containerColor = accentRed),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Vérifier", color = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlertListSection(
+    emptyTitle: String,
+    emptySubtitle: String,
+    items: List<ScanAlert>,
+    bgSurface: Color,
+    borderSubtle: Color,
+    accentRed: Color
+) {
+    if (items.isEmpty()) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .background(bgSurface, RoundedCornerShape(16.dp))
+                .border(1.dp, borderSubtle, RoundedCornerShape(16.dp))
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = if (isScanning) "Analyse en cours..." else "Scanner mon téléphone",
-                color = Color.White,
-                fontWeight = FontWeight.Bold
-            )
+            Text(text = emptyTitle, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(text = emptySubtitle, color = Color(0xFF9CA3AF), fontSize = 12.sp)
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(text = statusText, color = Color(0xFF9CA3AF), fontSize = 13.sp)
-        Spacer(modifier = Modifier.height(16.dp))
-
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(alerts) { alert ->
+    } else {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(items) { alert ->
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -133,32 +337,29 @@ fun TakkitAndroidScreen() {
                 ) {
                     Text(
                         text = "[${alert.severity.uppercase()}] ${alert.title}",
-                        color = if (alert.severity == "critical") accentRed else Color(0xFFF59E0B),
+                        color = accentRed,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = alert.detail,
-                        color = Color(0xFFD1D5DB),
-                        fontSize = 12.sp
-                    )
+                    Text(text = alert.detail, color = Color(0xFFD1D5DB), fontSize = 12.sp)
                 }
             }
         }
     }
 }
 
-private suspend fun runDeviceScan(context: Context): List<ScanAlert> = withContext(Dispatchers.IO) {
+private suspend fun runDeviceScan(context: Context): Pair<List<ScanAlert>, Int> = withContext(Dispatchers.IO) {
     val found = mutableListOf<ScanAlert>()
+    var count = 0
     val pm = context.packageManager
 
-    // 1. Audit des applications installées (hors applis système) pour permissions sensibles
     val packages = pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
     for (pkg in packages) {
         val appInfo = pkg.applicationInfo ?: continue
         val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
         if (isSystem) continue
+        count++
 
         val requested = pkg.requestedPermissions ?: continue
         val risky = requested.mapNotNull { SENSITIVE_PERMISSIONS[it] }
@@ -167,18 +368,19 @@ private suspend fun runDeviceScan(context: Context): List<ScanAlert> = withConte
             found.add(
                 ScanAlert(
                     title = "$label (${pkg.packageName})",
-                    detail = "Permissions sensibles détectées : ${risky.joinToString(", ")}",
-                    severity = "warning"
+                    detail = "Permissions sensibles : ${risky.joinToString(", ")}",
+                    severity = "warning",
+                    category = "privacy"
                 )
             )
         }
     }
 
-    // 2. Analyse des fichiers .apk dans le dossier Téléchargements
     val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
     if (downloadsDir != null && downloadsDir.exists()) {
         downloadsDir.listFiles()?.filter { it.isFile && it.extension.equals("apk", ignoreCase = true) }
             ?.forEach { apkFile ->
+                count++
                 val sha256 = sha256File(apkFile)
                 val threat = checkHashWithTonssProtect(sha256)
                 if (threat != null) {
@@ -186,14 +388,15 @@ private suspend fun runDeviceScan(context: Context): List<ScanAlert> = withConte
                         ScanAlert(
                             title = "APK malveillant : ${apkFile.name}",
                             detail = "Menace identifiée par TonssProtect : $threat",
-                            severity = "critical"
+                            severity = "critical",
+                            category = "malware"
                         )
                     )
                 }
             }
     }
 
-    found
+    Pair(found, count)
 }
 
 private fun sha256File(file: File): String {
@@ -211,7 +414,7 @@ private fun sha256File(file: File): String {
 
 private fun checkHashWithTonssProtect(sha256: String): String? {
     return try {
-        val url = URL("https://tonssprotect.tonssproduction.com/api/takkit/check-hash")
+        val url = URL(TONSSPROTECT_API)
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             setRequestProperty("Content-Type", "application/json")
@@ -231,5 +434,19 @@ private fun checkHashWithTonssProtect(sha256: String): String? {
         } else null
     } catch (_: Exception) {
         null
+    }
+}
+
+private suspend fun checkCloudHealth(): Boolean = withContext(Dispatchers.IO) {
+    try {
+        val url = URL("$TONSSPROTECT_API?sha256=$EICAR_TEST_HASH")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 4000
+            readTimeout = 4000
+        }
+        conn.responseCode == 200
+    } catch (_: Exception) {
+        false
     }
 }

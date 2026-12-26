@@ -28,11 +28,16 @@ struct QuarantineItem {
     file_name: String,
 }
 
+fn home_dir() -> PathBuf {
+    std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("."))
+}
+
 fn expand_tilde(input: &str) -> PathBuf {
     if let Some(rest) = input.strip_prefix("~/") {
-        if let Ok(home) = std::env::var("HOME") {
-            return PathBuf::from(home).join(rest);
-        }
+        return home_dir().join(rest);
     }
     PathBuf::from(input)
 }
@@ -81,16 +86,17 @@ fn compute_sha256_and_check_eicar(path: &Path) -> Result<(String, bool, Option<S
 
 #[tauri::command]
 fn get_quick_scan_paths() -> Vec<String> {
-    let candidates = [
-        "~/Downloads",
-        "~/Desktop",
-        "~/Documents",
-        "~/Library/LaunchAgents",
-        "/tmp",
+    let mut paths: Vec<PathBuf> = vec![
+        expand_tilde("~/Downloads"),
+        expand_tilde("~/Desktop"),
+        expand_tilde("~/Documents"),
+        std::env::temp_dir(),
     ];
-    candidates
-        .iter()
-        .map(|p| expand_tilde(p))
+    #[cfg(target_os = "macos")]
+    paths.push(expand_tilde("~/Library/LaunchAgents"));
+
+    paths
+        .into_iter()
         .filter(|p| p.exists())
         .map(|p| p.to_string_lossy().to_string())
         .collect()
@@ -327,22 +333,49 @@ fn dir_size_bytes(path: &Path) -> u64 {
 #[tauri::command]
 fn list_installed_apps() -> Vec<InstalledApp> {
     let mut apps = Vec::new();
-    for dir in ["/Applications", "~/Applications"] {
-        let root = expand_tilde(dir);
-        if let Ok(entries) = fs::read_dir(root) {
-            for entry in entries.filter_map(|e| e.ok()) {
-                let path = entry.path();
-                if path.extension().and_then(|s| s.to_str()) == Some("app") {
-                    let name = path
-                        .file_stem()
-                        .map(|s| s.to_string_lossy().to_string())
-                        .unwrap_or_default();
-                    let size_mb = (dir_size_bytes(&path) as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0;
-                    apps.push(InstalledApp {
-                        name,
-                        path: path.to_string_lossy().to_string(),
-                        size_mb,
-                    });
+    #[cfg(target_os = "macos")]
+    {
+        for dir in ["/Applications", "~/Applications"] {
+            let root = expand_tilde(dir);
+            if let Ok(entries) = fs::read_dir(root) {
+                for entry in entries.filter_map(|e| e.ok()) {
+                    let path = entry.path();
+                    if path.extension().and_then(|s| s.to_str()) == Some("app") {
+                        let name = path
+                            .file_stem()
+                            .map(|s| s.to_string_lossy().to_string())
+                            .unwrap_or_default();
+                        let size_mb =
+                            (dir_size_bytes(&path) as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0;
+                        apps.push(InstalledApp {
+                            name,
+                            path: path.to_string_lossy().to_string(),
+                            size_mb,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        for env_key in ["ProgramFiles", "ProgramFiles(x86)"] {
+            if let Ok(root) = std::env::var(env_key) {
+                if let Ok(entries) = fs::read_dir(root) {
+                    for entry in entries.filter_map(|e| e.ok()).take(40) {
+                        let path = entry.path();
+                        if path.is_dir() {
+                            let name = path
+                                .file_name()
+                                .map(|s| s.to_string_lossy().to_string())
+                                .unwrap_or_default();
+                            apps.push(InstalledApp {
+                                name,
+                                path: path.to_string_lossy().to_string(),
+                                size_mb: 0.0,
+                            });
+                        }
+                    }
                 }
             }
         }
@@ -357,40 +390,56 @@ fn uninstall_app(app_path: String) -> Result<(), String> {
     if !target.exists() {
         return Err("Application introuvable.".to_string());
     }
-    let trash = expand_tilde("~/.Trash");
-    fs::create_dir_all(&trash).map_err(|e| e.to_string())?;
-    let name = target
-        .file_name()
-        .ok_or_else(|| "Nom d'application invalide.".to_string())?;
-    let dest = trash.join(name);
-    if dest.exists() {
-        fs::remove_dir_all(&dest).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    {
+        let trash = expand_tilde("~/.Trash");
+        fs::create_dir_all(&trash).map_err(|e| e.to_string())?;
+        let name = target
+            .file_name()
+            .ok_or_else(|| "Nom d'application invalide.".to_string())?;
+        let dest = trash.join(name);
+        if dest.exists() {
+            fs::remove_dir_all(&dest).map_err(|e| e.to_string())?;
+        }
+        return fs::rename(target, &dest).map_err(|e| e.to_string());
     }
-    fs::rename(target, &dest).map_err(|e| e.to_string())
+    #[cfg(not(target_os = "macos"))]
+    {
+        if target.is_dir() {
+            fs::remove_dir_all(target).map_err(|e| e.to_string())
+        } else {
+            fs::remove_file(target).map_err(|e| e.to_string())
+        }
+    }
 }
 
 #[tauri::command]
 fn audit_privacy_items() -> Vec<PrivacyItem> {
-    let targets = [
-        ("Caches système & navigateurs", "~/Library/Caches"),
-        ("Journaux d'applications", "~/Library/Logs"),
-        ("Fichiers temporaires (/tmp)", "/tmp"),
+    let mut items = Vec::new();
+    #[cfg(target_os = "macos")]
+    let candidates = vec![
+        ("Caches système & navigateurs".to_string(), expand_tilde("~/Library/Caches")),
+        ("Journaux d'applications".to_string(), expand_tilde("~/Library/Logs")),
+        ("Fichiers temporaires".to_string(), std::env::temp_dir()),
     ];
-    targets
-        .iter()
-        .filter_map(|(label, raw)| {
-            let p = expand_tilde(raw);
-            if !p.exists() {
-                return None;
-            }
-            let size_mb = (dir_size_bytes(&p) as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0;
-            Some(PrivacyItem {
-                label: (*label).to_string(),
-                path: p.to_string_lossy().to_string(),
-                size_mb,
-            })
-        })
-        .collect()
+    #[cfg(not(target_os = "macos"))]
+    let candidates = vec![
+        ("Fichiers temporaires système".to_string(), std::env::temp_dir()),
+        ("Caches utilisateur".to_string(), expand_tilde("~/AppData/Local/Temp")),
+    ];
+
+    for (label, p) in candidates {
+        if !p.exists() {
+            continue;
+        }
+        let size_mb = (dir_size_bytes(&p) as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0;
+        items.push(PrivacyItem {
+            label,
+            path: p.to_string_lossy().to_string(),
+            size_mb,
+        });
+    }
+    items
 }
 
 #[tauri::command]
@@ -437,15 +486,28 @@ fn empty_system_trash() -> Result<usize, String> {
 #[tauri::command]
 fn get_system_telescope() -> TelescopeReport {
     let mut launch_agents = Vec::new();
-    for dir in ["~/Library/LaunchAgents", "/Library/LaunchAgents"] {
-        let p = expand_tilde(dir);
-        if let Ok(entries) = fs::read_dir(p) {
+    #[cfg(target_os = "macos")]
+    {
+        for dir in ["~/Library/LaunchAgents", "/Library/LaunchAgents"] {
+            let p = expand_tilde(dir);
+            if let Ok(entries) = fs::read_dir(p) {
+                for entry in entries.filter_map(|e| e.ok()) {
+                    launch_agents.push(entry.path().to_string_lossy().to_string());
+                }
+            }
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let startup = expand_tilde("~/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup");
+        if let Ok(entries) = fs::read_dir(startup) {
             for entry in entries.filter_map(|e| e.ok()) {
                 launch_agents.push(entry.path().to_string_lossy().to_string());
             }
         }
     }
 
+    #[cfg(not(target_os = "windows"))]
     let active_connections = Command::new("lsof")
         .args(["-iTCP", "-sTCP:LISTEN", "-n", "-P"])
         .output()
@@ -459,6 +521,21 @@ fn get_system_telescope() -> TelescopeReport {
         })
         .unwrap_or_default();
 
+    #[cfg(target_os = "windows")]
+    let active_connections = Command::new("netstat")
+        .args(["-ano"])
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .filter(|l| l.contains("LISTENING"))
+                .take(15)
+                .map(|l| l.trim().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    #[cfg(not(target_os = "windows"))]
     let top_processes = Command::new("ps")
         .args(["-Ao", "pid,pcpu,pmem,comm", "-r"])
         .output()
@@ -466,6 +543,19 @@ fn get_system_telescope() -> TelescopeReport {
             String::from_utf8_lossy(&o.stdout)
                 .lines()
                 .skip(1)
+                .take(12)
+                .map(|l| l.to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    #[cfg(target_os = "windows")]
+    let top_processes = Command::new("tasklist")
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .skip(3)
                 .take(12)
                 .map(|l| l.to_string())
                 .collect()
@@ -613,8 +703,14 @@ fn quit_process(pid: u32) -> Result<(), String> {
     if pid <= 1 {
         return Err("Impossible de fermer un processus système critique.".to_string());
     }
+    #[cfg(not(target_os = "windows"))]
     let status = Command::new("kill")
         .args(["-TERM", &pid.to_string()])
+        .status()
+        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "windows")]
+    let status = Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/F"])
         .status()
         .map_err(|e| e.to_string())?;
     if !status.success() {
