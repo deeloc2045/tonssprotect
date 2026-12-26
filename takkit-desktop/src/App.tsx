@@ -229,6 +229,7 @@ export default function App() {
   const [privacyMessage, setPrivacyMessage] = useState<string | null>(null);
 
   const [trashInfo, setTrashInfo] = useState<TrashInfo>({ item_count: 0, size_mb: 0 });
+  const [trashAnalyzed, setTrashAnalyzed] = useState(false);
   const [trashMessage, setTrashMessage] = useState<string | null>(null);
 
   const [telescope, setTelescope] = useState<TelescopeReport | null>(null);
@@ -302,6 +303,7 @@ export default function App() {
   async function loadTrash() {
     const info = await invoke<TrashInfo>('inspect_system_trash');
     setTrashInfo(info);
+    setTrashAnalyzed(true);
   }
 
   async function handleEmptyTrash() {
@@ -1230,30 +1232,41 @@ export default function App() {
               features={[
                 {
                   icon: Trash,
-                  title: 'Contenu actuel',
-                  desc: `${trashInfo.item_count} élément(s) détecté(s) pour un total de ${trashInfo.size_mb} Mo dans ~/.Trash.`,
+                  title: 'Analysez toutes les corbeilles',
+                  desc: trashAnalyzed
+                    ? `${trashInfo.item_count} élément(s) détecté(s) pour un total de ${trashInfo.size_mb} Mo dans ~/.Trash.`
+                    : 'Cliquez sur Analyser pour calculer l’espace récupérable dans ~/.Trash.',
                 },
                 {
                   icon: Sparkles,
-                  title: 'Vidage en un clic',
+                  title: 'Vidage sans erreur Finder',
                   desc: 'Supprime les fichiers obsolètes en toute sécurité.',
                 },
               ]}
-              metaTop={`Éléments : ${trashInfo.item_count}`}
-              metaBottom={trashMessage ?? `Taille totale : ${trashInfo.size_mb} Mo`}
-              accentGlowClass="border-[#10B981]/35 bg-[#10B981]/10 text-[#10B981]"
+              metaTop={`Éléments : ${trashAnalyzed ? trashInfo.item_count : 'En attente'}`}
+              metaBottom={
+                trashMessage ??
+                (trashAnalyzed
+                  ? `Taille totale : ${trashInfo.size_mb} Mo`
+                  : 'Prêt pour l’analyse de la corbeille')
+              }
+              accentGlowClass="border-[#10B981]/35 bg-[#10B981]/10 text-[#10B981] shadow-[0_0_40px_rgba(16,185,129,0.2)]"
               emblem={<Trash className="h-20 w-20" />}
-              actionLabel={busyPath === 'trash' ? '...' : 'Vider'}
+              actionLabel={
+                busyPath === 'trash' ? '...' : trashAnalyzed ? 'Vider' : 'Analyser'
+              }
               actionDisabled={busyPath === 'trash'}
-              onAction={handleEmptyTrash}
+              onAction={trashAnalyzed ? handleEmptyTrash : loadTrash}
               secondaryAction={
-                <button
-                  type="button"
-                  onClick={loadTrash}
-                  className="rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
-                >
-                  Actualiser
-                </button>
+                trashAnalyzed ? (
+                  <button
+                    type="button"
+                    onClick={loadTrash}
+                    className="rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
+                  >
+                    Réanalyser
+                  </button>
+                ) : null
               }
             />
           </div>
