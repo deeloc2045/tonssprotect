@@ -444,3 +444,52 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const supabase = await createTonssBaseServerClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json({ error: 'Authentification requise.' }, { status: 401 });
+    }
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+
+    if (profile?.role !== 'admin') {
+      return NextResponse.json(
+        { error: 'Accès refusé : privilèges administrateur requis.' },
+        { status: 403 }
+      );
+    }
+
+    const id = req.nextUrl.searchParams.get('id')?.trim();
+    if (!id) {
+      return NextResponse.json({ error: 'ID de l’actif requis.' }, { status: 400 });
+    }
+
+    const { error: deleteError } = await supabase
+      .from('assets')
+      .delete()
+      .eq('id', id);
+
+    if (deleteError) {
+      return NextResponse.json(
+        { error: 'Impossible de supprimer cet actif.', details: deleteError.message },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ ok: true, id });
+  } catch (err) {
+    console.error('Erreur DELETE /api/scan:', err);
+    return NextResponse.json({ error: 'Erreur interne.' }, { status: 500 });
+  }
+}

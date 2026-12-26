@@ -11,6 +11,7 @@ import {
   Lock,
   Globe,
   Clock,
+  Trash2,
 } from 'lucide-react';
 import type { Asset, ScanRecord } from '@/types/database';
 
@@ -50,6 +51,7 @@ export function ScannerClient({
     initialAssets[0] ?? null
   );
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function runAudit(targetUrl: string, targetName?: string, targetType?: 'web' | 'mobile_api' | 'vps_endpoint') {
     setScanning(true);
@@ -97,6 +99,33 @@ export function ScannerClient({
     await navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
+  }
+
+  async function handleDeleteAsset(asset: Asset) {
+    if (!window.confirm(`Supprimer ${asset.hostname} et son historique d'audits ?`)) {
+      return;
+    }
+    setDeletingId(asset.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/scan?id=${encodeURIComponent(asset.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.details ? `${data.error} (${data.details})` : data.error || 'Suppression impossible.');
+        return;
+      }
+      setAssets((prev) => prev.filter((a) => a.id !== asset.id));
+      if (activeAsset?.id === asset.id) {
+        setActiveAsset(null);
+        setActiveScan(null);
+      }
+    } catch {
+      setError('Erreur réseau lors de la suppression.');
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   return (
@@ -180,7 +209,7 @@ export function ScannerClient({
                     {asset.url}
                   </p>
                 </div>
-                <div className="ml-3 flex items-center gap-2.5">
+                <div className="ml-3 flex items-center gap-2">
                   <span
                     className={`rounded-md border px-2.5 py-1 font-mono text-sm font-bold ${gradeBadgeStyle(
                       asset.last_grade
@@ -190,11 +219,24 @@ export function ScannerClient({
                   </span>
                   <button
                     type="button"
-                    disabled={scanning}
+                    disabled={scanning || deletingId === asset.id}
                     onClick={() => runAudit(asset.url, asset.name, asset.type)}
                     className="rounded-md border border-[#2a3040] bg-[#1b202c] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-red-500/40 hover:text-white disabled:opacity-50"
                   >
                     Re-scanner
+                  </button>
+                  <button
+                    type="button"
+                    title="Supprimer cet actif"
+                    disabled={scanning || deletingId === asset.id}
+                    onClick={() => handleDeleteAsset(asset)}
+                    className="rounded-md border border-[#2a3040] bg-[#1b202c] p-1.5 text-zinc-400 transition hover:border-red-500/50 hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
+                  >
+                    {deletingId === asset.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
                   </button>
                 </div>
               </div>
