@@ -30,6 +30,11 @@ export async function authenticateAgent(
     .single();
 
   if (error || !agent) {
+    if (error) {
+      console.error('[agent-auth] TonssBase query error:', error.message);
+    } else {
+      console.warn('[agent-auth] No agent found for hash prefix:', keyHash.slice(0, 8));
+    }
     return null;
   }
 
