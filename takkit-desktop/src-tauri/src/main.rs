@@ -2,9 +2,10 @@
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::fs::{self, File};
-use std::io::Read;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use walkdir::WalkDir;
 
 const EICAR_SIGNATURE: &str =
@@ -234,6 +235,229 @@ fn delete_quarantined_file(quarantine_path: String) -> Result<(), String> {
     fs::remove_file(src).map_err(|e| e.to_string())
 }
 
+#[derive(Serialize)]
+struct InstalledApp {
+    name: String,
+    path: String,
+    size_mb: f64,
+}
+
+#[derive(Serialize)]
+struct PrivacyItem {
+    label: String,
+    path: String,
+    size_mb: f64,
+}
+
+#[derive(Serialize)]
+struct TrashInfo {
+    item_count: usize,
+    size_mb: f64,
+}
+
+#[derive(Serialize)]
+struct TelescopeReport {
+    launch_agents: Vec<String>,
+    active_connections: Vec<String>,
+    top_processes: Vec<String>,
+}
+
+fn dir_size_bytes(path: &Path) -> u64 {
+    WalkDir::new(path)
+        .max_depth(3)
+        .into_iter()
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.metadata().ok())
+        .filter(|m| m.is_file())
+        .map(|m| m.len())
+        .sum()
+}
+
+#[tauri::command]
+fn list_installed_apps() -> Vec<InstalledApp> {
+    let mut apps = Vec::new();
+    for dir in ["/Applications", "~/Applications"] {
+        let root = expand_tilde(dir);
+        if let Ok(entries) = fs::read_dir(root) {
+            for entry in entries.filter_map(|e| e.ok()) {
+                let path = entry.path();
+                if path.extension().and_then(|s| s.to_str()) == Some("app") {
+                    let name = path
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    let size_mb = (dir_size_bytes(&path) as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0;
+                    apps.push(InstalledApp {
+                        name,
+                        path: path.to_string_lossy().to_string(),
+                        size_mb,
+                    });
+                }
+            }
+        }
+    }
+    apps.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    apps
+}
+
+#[tauri::command]
+fn uninstall_app(app_path: String) -> Result<(), String> {
+    let target = Path::new(&app_path);
+    if !target.exists() {
+        return Err("Application introuvable.".to_string());
+    }
+    let trash = expand_tilde("~/.Trash");
+    fs::create_dir_all(&trash).map_err(|e| e.to_string())?;
+    let name = target
+        .file_name()
+        .ok_or_else(|| "Nom d'application invalide.".to_string())?;
+    let dest = trash.join(name);
+    if dest.exists() {
+        fs::remove_dir_all(&dest).map_err(|e| e.to_string())?;
+    }
+    fs::rename(target, &dest).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn audit_privacy_items() -> Vec<PrivacyItem> {
+    let targets = [
+        ("Caches système & navigateurs", "~/Library/Caches"),
+        ("Journaux d'applications", "~/Library/Logs"),
+        ("Fichiers temporaires (/tmp)", "/tmp"),
+    ];
+    targets
+        .iter()
+        .filter_map(|(label, raw)| {
+            let p = expand_tilde(raw);
+            if !p.exists() {
+                return None;
+            }
+            let size_mb = (dir_size_bytes(&p) as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0;
+            Some(PrivacyItem {
+                label: (*label).to_string(),
+                path: p.to_string_lossy().to_string(),
+                size_mb,
+            })
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn clear_privacy_cache(target_path: String) -> Result<usize, String> {
+    let root = expand_tilde(&target_path);
+    if !root.exists() {
+        return Ok(0);
+    }
+    let mut removed = 0usize;
+    if let Ok(entries) = fs::read_dir(&root) {
+        for entry in entries.filter_map(|e| e.ok()) {
+            let p = entry.path();
+            let ok = if p.is_dir() {
+                fs::remove_dir_all(&p).is_ok()
+            } else {
+                fs::remove_file(&p).is_ok()
+            };
+            if ok {
+                removed += 1;
+            }
+        }
+    }
+    Ok(removed)
+}
+
+#[tauri::command]
+fn inspect_system_trash() -> TrashInfo {
+    let trash = expand_tilde("~/.Trash");
+    if !trash.exists() {
+        return TrashInfo { item_count: 0, size_mb: 0.0 };
+    }
+    let item_count = fs::read_dir(&trash)
+        .map(|entries| entries.filter_map(|e| e.ok()).count())
+        .unwrap_or(0);
+    let size_mb = (dir_size_bytes(&trash) as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0;
+    TrashInfo { item_count, size_mb }
+}
+
+#[tauri::command]
+fn empty_system_trash() -> Result<usize, String> {
+    clear_privacy_cache("~/.Trash".to_string())
+}
+
+#[tauri::command]
+fn get_system_telescope() -> TelescopeReport {
+    let mut launch_agents = Vec::new();
+    for dir in ["~/Library/LaunchAgents", "/Library/LaunchAgents"] {
+        let p = expand_tilde(dir);
+        if let Ok(entries) = fs::read_dir(p) {
+            for entry in entries.filter_map(|e| e.ok()) {
+                launch_agents.push(entry.path().to_string_lossy().to_string());
+            }
+        }
+    }
+
+    let active_connections = Command::new("lsof")
+        .args(["-iTCP", "-sTCP:LISTEN", "-n", "-P"])
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .skip(1)
+                .take(15)
+                .map(|l| l.to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let top_processes = Command::new("ps")
+        .args(["-Ao", "pid,pcpu,pmem,comm", "-r"])
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .skip(1)
+                .take(12)
+                .map(|l| l.to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    TelescopeReport {
+        launch_agents,
+        active_connections,
+        top_processes,
+    }
+}
+
+#[tauri::command]
+fn shred_file(file_path: String) -> Result<String, String> {
+    let path = expand_tilde(&file_path);
+    if !path.is_file() {
+        return Err("Veuillez sélectionner un fichier valide à détruire.".to_string());
+    }
+    let len = fs::metadata(&path).map_err(|e| e.to_string())?.len();
+    let mut file = OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .map_err(|e| e.to_string())?;
+
+    let zeros = vec![0u8; 8192];
+    let ones = vec![0xFFu8; 8192];
+    for pass in 0..3 {
+        file.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
+        let pattern = if pass % 2 == 0 { &zeros } else { &ones };
+        let mut remaining = len;
+        while remaining > 0 {
+            let chunk = remaining.min(pattern.len() as u64) as usize;
+            file.write_all(&pattern[..chunk]).map_err(|e| e.to_string())?;
+            remaining -= chunk as u64;
+        }
+        file.sync_all().map_err(|e| e.to_string())?;
+    }
+    drop(file);
+    fs::remove_file(&path).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -242,7 +466,15 @@ fn main() {
             scan_directory,
             quarantine_file,
             restore_quarantined_file,
-            delete_quarantined_file
+            delete_quarantined_file,
+            list_installed_apps,
+            uninstall_app,
+            audit_privacy_items,
+            clear_privacy_cache,
+            inspect_system_trash,
+            empty_system_trash,
+            get_system_telescope,
+            shred_file
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au démarrage de Takkit Desktop");
