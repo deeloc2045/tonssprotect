@@ -25,7 +25,9 @@ export default function LoginPage() {
       });
 
       if (authError) {
-        setError('Identifiants invalides ou accès administrateur non autorisé.');
+        setError(
+          `Identifiants invalides ou accès administrateur non autorisé (${authError.message}).`
+        );
         setLoading(false);
         return;
       }
