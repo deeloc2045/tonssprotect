@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
 import {
   ShieldCheck,
@@ -290,6 +291,61 @@ export default function App() {
     loadTrash();
     loadApps();
     loadOptimization();
+
+    const unlistenPromise = listen<string>('menu-action', (event) => {
+      switch (event.payload) {
+        case 'open_settings':
+          setTab('settings');
+          break;
+        case 'open_updates':
+          setTab('updates');
+          handleCheckUpdates();
+          break;
+        case 'about_takkit':
+          setTab('updates');
+          break;
+        case 'scan_quick':
+          runQuickSystemScan();
+          break;
+        case 'scan_folder':
+          runManualScan(true);
+          break;
+        case 'scan_file':
+          runManualScan(false);
+          break;
+        case 'nav_dashboard':
+          setTab('dashboard');
+          break;
+        case 'nav_malicious':
+          setTab('malicious');
+          break;
+        case 'nav_quarantine':
+          setTab('quarantine');
+          break;
+        case 'nav_privacy':
+          setTab('privacy');
+          break;
+        case 'nav_optimization':
+          setTab('optimization');
+          break;
+        case 'nav_maintenance':
+          setTab('maintenance');
+          break;
+        case 'nav_trash':
+          setTab('trash');
+          break;
+        case 'nav_telescope':
+          setTab('telescope');
+          break;
+        case 'nav_shredder':
+          setTab('shredder');
+          break;
+      }
+    });
+
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
   }, []);
 
   async function loadOptimization() {

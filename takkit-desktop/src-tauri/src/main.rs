@@ -6,6 +6,8 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
+use tauri::Emitter;
 use walkdir::WalkDir;
 
 const EICAR_SIGNATURE: &str =
@@ -797,6 +799,113 @@ async fn run_maintenance_task(task_id: String) -> Result<String, String> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let app_menu = SubmenuBuilder::new(app, "Takkit")
+                .item(
+                    &MenuItemBuilder::with_id("about_takkit", "À propos de Takkit")
+                        .build(app)?,
+                )
+                .separator()
+                .item(
+                    &MenuItemBuilder::with_id("open_settings", "Réglages...")
+                        .accelerator("CmdOrCtrl+,")
+                        .build(app)?,
+                )
+                .item(
+                    &MenuItemBuilder::with_id("open_updates", "Rechercher des mises à jour...")
+                        .build(app)?,
+                )
+                .separator()
+                .item(&PredefinedMenuItem::services(app, Some("Services"))?)
+                .separator()
+                .item(&PredefinedMenuItem::hide(app, Some("Masquer Takkit"))?)
+                .item(&PredefinedMenuItem::hide_others(app, Some("Masquer les autres"))?)
+                .item(&PredefinedMenuItem::show_all(app, Some("Tout afficher"))?)
+                .separator()
+                .item(&PredefinedMenuItem::quit(app, Some("Quitter"))?)
+                .build()?;
+
+            let file_menu = SubmenuBuilder::new(app, "Fichier")
+                .item(
+                    &MenuItemBuilder::with_id("scan_folder", "Analyser un dossier...")
+                        .accelerator("CmdOrCtrl+O")
+                        .build(app)?,
+                )
+                .item(
+                    &MenuItemBuilder::with_id("scan_file", "Analyser un fichier...")
+                        .accelerator("CmdOrCtrl+Shift+O")
+                        .build(app)?,
+                )
+                .separator()
+                .item(&PredefinedMenuItem::close_window(app, Some("Fermer"))?)
+                .build()?;
+
+            let edit_menu = SubmenuBuilder::new(app, "Édition")
+                .item(&PredefinedMenuItem::cut(app, Some("Couper"))?)
+                .item(&PredefinedMenuItem::copy(app, Some("Copier"))?)
+                .item(&PredefinedMenuItem::paste(app, Some("Coller"))?)
+                .item(&PredefinedMenuItem::select_all(app, Some("Tout sélectionner"))?)
+                .build()?;
+
+            let action_menu = SubmenuBuilder::new(app, "Action")
+                .item(
+                    &MenuItemBuilder::with_id("scan_quick", "Lancer une analyse rapide")
+                        .accelerator("CmdOrCtrl+R")
+                        .build(app)?,
+                )
+                .item(
+                    &MenuItemBuilder::with_id("nav_trash", "Vider la corbeille système")
+                        .build(app)?,
+                )
+                .item(
+                    &MenuItemBuilder::with_id("open_updates", "Vérifier les mises à jour")
+                        .build(app)?,
+                )
+                .build()?;
+
+            let view_menu = SubmenuBuilder::new(app, "Présentation")
+                .item(&MenuItemBuilder::with_id("nav_dashboard", "Tableau de bord").build(app)?)
+                .item(&MenuItemBuilder::with_id("nav_malicious", "Fichiers malveillants").build(app)?)
+                .item(&MenuItemBuilder::with_id("nav_quarantine", "Quarantaine").build(app)?)
+                .item(&MenuItemBuilder::with_id("nav_privacy", "Confidentialité").build(app)?)
+                .separator()
+                .item(&MenuItemBuilder::with_id("nav_optimization", "Optimisation").build(app)?)
+                .item(&MenuItemBuilder::with_id("nav_maintenance", "Entretien").build(app)?)
+                .separator()
+                .item(&MenuItemBuilder::with_id("nav_telescope", "Télescope").build(app)?)
+                .item(&MenuItemBuilder::with_id("nav_shredder", "Destructeur").build(app)?)
+                .build()?;
+
+            let window_menu = SubmenuBuilder::new(app, "Fenêtre")
+                .item(&PredefinedMenuItem::minimize(app, Some("Réduire"))?)
+                .item(&PredefinedMenuItem::maximize(app, Some("Zoom"))?)
+                .build()?;
+
+            let help_menu = SubmenuBuilder::new(app, "Aide")
+                .item(
+                    &MenuItemBuilder::with_id("about_takkit", "Centre TonssProtect")
+                        .build(app)?,
+                )
+                .build()?;
+
+            let menu = MenuBuilder::new(app)
+                .items(&[
+                    &app_menu,
+                    &file_menu,
+                    &edit_menu,
+                    &action_menu,
+                    &view_menu,
+                    &window_menu,
+                    &help_menu,
+                ])
+                .build()?;
+
+            app.set_menu(menu)?;
+            Ok(())
+        })
+        .on_menu_event(|app, event| {
+            let _ = app.emit("menu-action", event.id().as_ref());
+        })
         .invoke_handler(tauri::generate_handler![
             get_quick_scan_paths,
             scan_directory,
