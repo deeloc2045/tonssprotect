@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShieldAlert, Lock, Loader2, AlertCircle } from 'lucide-react';
-import { createTonssBaseBrowserClient } from '@/lib/tonssbase/client';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,15 +17,19 @@ export default function LoginPage() {
     setError(null);
 
     try {
-      const supabase = createTonssBaseBrowserClient();
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
       });
+      const data = await res.json();
 
-      if (authError) {
+      if (!res.ok) {
         setError(
-          `Identifiants invalides ou accès administrateur non autorisé (${authError.message}).`
+          `Identifiants invalides ou accès administrateur non autorisé (${data.error ?? res.status}).`
         );
         setLoading(false);
         return;

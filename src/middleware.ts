@@ -35,9 +35,10 @@ export async function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  // Les routes /api/agent/*, /takkit, /api/takkit/* et /downloads/* sont publiques ou authentifiées par clé
+  // Les routes /api/agent/*, /api/auth/*, /takkit, /api/takkit/* et /downloads/* sont publiques ou authentifiées par clé
   if (
     pathname.startsWith('/api/agent/') ||
+    pathname.startsWith('/api/auth/') ||
     pathname.startsWith('/api/takkit/') ||
     pathname.startsWith('/takkit') ||
     pathname.startsWith('/downloads/')
