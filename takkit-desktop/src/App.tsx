@@ -28,6 +28,7 @@ import {
   Telescope,
   Flame,
   Shield,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface ScannedFile {
@@ -76,6 +77,24 @@ interface TelescopeReport {
   top_processes: string[];
 }
 
+interface LaunchAgentItem {
+  name: string;
+  path: string;
+  enabled: boolean;
+}
+
+interface ProcessItem {
+  pid: number;
+  cpu: string;
+  mem: string;
+  name: string;
+}
+
+interface OptimizationReport {
+  launch_agents: LaunchAgentItem[];
+  processes: ProcessItem[];
+}
+
 type Tab =
   | 'dashboard'
   | 'scan'
@@ -85,6 +104,7 @@ type Tab =
   | 'privacy'
   | 'trash'
   | 'telescope'
+  | 'optimization'
   | 'shredder'
   | 'updates'
   | 'settings';
@@ -242,6 +262,10 @@ export default function App() {
   const [lastUpdateCheck, setLastUpdateCheck] = useState<string>('Aujourd’hui');
   const [checkingUpdates, setCheckingUpdates] = useState(false);
 
+  const [optimization, setOptimization] = useState<OptimizationReport | null>(null);
+  const [optimizationLoaded, setOptimizationLoaded] = useState(false);
+  const [loadingOptimization, setLoadingOptimization] = useState(false);
+
   async function checkCloudConnection(targetUrl = apiUrl) {
     setCloudStatus('checking');
     try {
@@ -259,7 +283,54 @@ export default function App() {
     checkCloudConnection();
     loadTrash();
     loadApps();
+    loadOptimization();
   }, []);
+
+  async function loadOptimization() {
+    setLoadingOptimization(true);
+    try {
+      const report = await invoke<OptimizationReport>('list_optimization_items');
+      setOptimization(report);
+    } finally {
+      setLoadingOptimization(false);
+    }
+  }
+
+  async function handleToggleAgent(agent: LaunchAgentItem) {
+    setBusyPath(agent.path);
+    try {
+      const updated = await invoke<LaunchAgentItem>('toggle_launch_agent', {
+        agentPath: agent.path,
+      });
+      setOptimization((prev) =>
+        prev
+          ? {
+              ...prev,
+              launch_agents: prev.launch_agents.map((a) =>
+                a.path === agent.path ? updated : a
+              ),
+            }
+          : prev
+      );
+    } finally {
+      setBusyPath(null);
+    }
+  }
+
+  async function handleQuitProcess(proc: ProcessItem) {
+    if (!window.confirm(`Fermer le processus "${proc.name}" (PID ${proc.pid}) ?`)) return;
+    setBusyPath(String(proc.pid));
+    try {
+      await invoke('quit_process', { pid: proc.pid });
+      setOptimization((prev) =>
+        prev
+          ? { ...prev, processes: prev.processes.filter((p) => p.pid !== proc.pid) }
+          : prev
+      );
+    } finally {
+      setBusyPath(null);
+    }
+  }
 
   async function loadApps() {
     setLoadingApps(true);
@@ -634,6 +705,12 @@ export default function App() {
         { id: 'malicious', label: 'Fichiers malveillants', icon: Bug, badge: findings.length },
         { id: 'quarantine', label: 'Quarantaine', icon: Lock, badge: quarantined.length },
         { id: 'privacy', label: 'Confidentialité', icon: EyeOff },
+      ],
+    },
+    {
+      title: 'Performances',
+      items: [
+        { id: 'optimization', label: 'Optimisation', icon: SlidersHorizontal },
       ],
     },
     {
@@ -1340,6 +1417,137 @@ export default function App() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* VUE : OPTIMISATION */}
+        {tab === 'optimization' && (
+          <div key="optimization" className="tab-enter mx-auto max-w-4xl space-y-6">
+            {(() => {
+              const totalItems =
+                (optimization?.launch_agents.length ?? 0) +
+                (optimization?.processes.length ?? 0);
+              return (
+                <>
+                  <ModuleHero
+                    title="Optimisation"
+                    subtitle="Améliorez les performances de votre Mac en prenant le contrôle des processus exécutés."
+                    features={[
+                      {
+                        icon: SlidersHorizontal,
+                        title: 'Gérez les agents de lancement',
+                        desc: 'Gardez le contrôle des applications complémentaires lancées au démarrage de votre Mac.',
+                      },
+                      {
+                        icon: Sparkles,
+                        title: 'Prenez le contrôle des processus exécutés',
+                        desc: 'Fermez les processus gourmands en CPU/RAM pour n’exécuter que l’essentiel.',
+                      },
+                    ]}
+                    metaTop={`Éléments détectés : ${totalItems}`}
+                    metaBottom="Portée : ~/Library/LaunchAgents & Processus actifs"
+                    accentGlowClass="border-purple-500/35 bg-gradient-to-br from-purple-500/20 to-fuchsia-500/10 text-purple-300 shadow-[0_0_40px_rgba(168,85,247,0.2)]"
+                    emblem={<SlidersHorizontal className="h-20 w-20" />}
+                    actionLabel={loadingOptimization ? '...' : 'Actualiser'}
+                    actionDisabled={loadingOptimization}
+                    onAction={loadOptimization}
+                    secondaryAction={
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOptimizationLoaded(true);
+                          document
+                            .getElementById('optimization-list')
+                            ?.scrollIntoView({ behavior: 'smooth' });
+                        }}
+                        className="rounded-xl bg-[#38BDF8] px-4 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
+                      >
+                        Voir les {totalItems} éléments...
+                      </button>
+                    }
+                  />
+
+                  {optimizationLoaded && optimization && (
+                    <div id="optimization-list" className="space-y-5">
+                      <div className="rounded-2xl border border-[#232836] bg-[#13161F] p-5">
+                        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-purple-300">
+                          Agents de lancement ({optimization.launch_agents.length})
+                        </h2>
+                        {optimization.launch_agents.length === 0 ? (
+                          <p className="text-xs text-zinc-500">
+                            Aucun LaunchAgent utilisateur trouvé.
+                          </p>
+                        ) : (
+                          <div className="divide-y divide-[#232836]">
+                            {optimization.launch_agents.map((agent) => (
+                              <div
+                                key={agent.path}
+                                className="flex items-center justify-between py-2.5 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <p className="truncate font-semibold text-white">
+                                    {agent.name}
+                                  </p>
+                                  <p className="truncate font-mono text-[11px] text-zinc-500">
+                                    {agent.path}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={busyPath === agent.path}
+                                  onClick={() => handleToggleAgent(agent)}
+                                  className={`ml-3 shrink-0 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition ${
+                                    agent.enabled
+                                      ? 'border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                                      : 'border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]'
+                                  }`}
+                                >
+                                  {agent.enabled ? 'Désactiver' : 'Réactiver'}
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="rounded-2xl border border-[#232836] bg-[#13161F] p-5">
+                        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                          Processus actifs ({optimization.processes.length})
+                        </h2>
+                        <div className="divide-y divide-[#232836]">
+                          {optimization.processes.map((proc) => (
+                            <div
+                              key={proc.pid}
+                              className="flex items-center justify-between py-2.5 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-white">
+                                  {proc.name}{' '}
+                                  <span className="font-mono text-[11px] text-zinc-500">
+                                    (PID {proc.pid})
+                                  </span>
+                                </p>
+                                <p className="font-mono text-[11px] text-zinc-400">
+                                  CPU: {proc.cpu}% · RAM: {proc.mem}%
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={busyPath === String(proc.pid)}
+                                onClick={() => handleQuitProcess(proc)}
+                                className="ml-3 shrink-0 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[11px] font-medium text-red-400 hover:bg-red-500/20"
+                              >
+                                Quitter
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         )}
 

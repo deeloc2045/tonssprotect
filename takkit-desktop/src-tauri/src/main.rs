@@ -292,6 +292,27 @@ struct TelescopeReport {
     top_processes: Vec<String>,
 }
 
+#[derive(Serialize)]
+struct LaunchAgentItem {
+    name: String,
+    path: String,
+    enabled: bool,
+}
+
+#[derive(Serialize)]
+struct ProcessItem {
+    pid: u32,
+    cpu: String,
+    mem: String,
+    name: String,
+}
+
+#[derive(Serialize)]
+struct OptimizationReport {
+    launch_agents: Vec<LaunchAgentItem>,
+    processes: Vec<ProcessItem>,
+}
+
 fn dir_size_bytes(path: &Path) -> u64 {
     WalkDir::new(path)
         .max_depth(3)
@@ -488,6 +509,120 @@ fn shred_file(file_path: String) -> Result<String, String> {
     Ok(path.to_string_lossy().to_string())
 }
 
+#[tauri::command]
+fn list_optimization_items() -> OptimizationReport {
+    let mut launch_agents = Vec::new();
+    let user_agents = expand_tilde("~/Library/LaunchAgents");
+    if let Ok(entries) = fs::read_dir(user_agents) {
+        for entry in entries.filter_map(|e| e.ok()) {
+            let p = entry.path();
+            if !p.is_file() {
+                continue;
+            }
+            let fname = p
+                .file_name()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let enabled = fname.ends_with(".plist");
+            let disabled = fname.ends_with(".plist.disabled");
+            if enabled || disabled {
+                launch_agents.push(LaunchAgentItem {
+                    name: fname
+                        .trim_end_matches(".disabled")
+                        .trim_end_matches(".plist")
+                        .to_string(),
+                    path: p.to_string_lossy().to_string(),
+                    enabled,
+                });
+            }
+        }
+    }
+
+    let processes = Command::new("ps")
+        .args(["-Ao", "pid=,pcpu=,pmem=,comm=", "-r"])
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .take(15)
+                .filter_map(|line| {
+                    let parts: Vec<&str> = line.split_whitespace().collect();
+                    if parts.len() < 4 {
+                        return None;
+                    }
+                    let pid = parts[0].parse::<u32>().ok()?;
+                    let cpu = parts[1].to_string();
+                    let mem = parts[2].to_string();
+                    let raw_name = parts[3..].join(" ");
+                    let short_name = Path::new(&raw_name)
+                        .file_name()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or(raw_name);
+                    Some(ProcessItem {
+                        pid,
+                        cpu,
+                        mem,
+                        name: short_name,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    OptimizationReport {
+        launch_agents,
+        processes,
+    }
+}
+
+#[tauri::command]
+fn toggle_launch_agent(agent_path: String) -> Result<LaunchAgentItem, String> {
+    let p = Path::new(&agent_path);
+    if !p.exists() {
+        return Err("Agent introuvable.".to_string());
+    }
+    let s = p.to_string_lossy().to_string();
+    let (new_path, enabled) = if s.ends_with(".plist.disabled") {
+        (s.trim_end_matches(".disabled").to_string(), true)
+    } else if s.ends_with(".plist") {
+        (format!("{s}.disabled"), false)
+    } else {
+        return Err("Format d'agent non supporté.".to_string());
+    };
+
+    fs::rename(p, &new_path).map_err(|e| e.to_string())?;
+    let name = Path::new(&new_path)
+        .file_name()
+        .map(|n| {
+            n.to_string_lossy()
+                .trim_end_matches(".disabled")
+                .trim_end_matches(".plist")
+                .to_string()
+        })
+        .unwrap_or_default();
+
+    Ok(LaunchAgentItem {
+        name,
+        path: new_path,
+        enabled,
+    })
+}
+
+#[tauri::command]
+fn quit_process(pid: u32) -> Result<(), String> {
+    if pid <= 1 {
+        return Err("Impossible de fermer un processus système critique.".to_string());
+    }
+    let status = Command::new("kill")
+        .args(["-TERM", &pid.to_string()])
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !status.success() {
+        return Err("Échec de la fermeture du processus.".to_string());
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -504,7 +639,10 @@ fn main() {
             inspect_system_trash,
             empty_system_trash,
             get_system_telescope,
-            shred_file
+            shred_file,
+            list_optimization_items,
+            toggle_launch_agent,
+            quit_process
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au démarrage de Takkit Desktop");
