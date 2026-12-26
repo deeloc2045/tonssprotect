@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import {
   ShieldCheck,
   ShieldAlert,
   FolderSearch,
+  FileSearch,
   Lock,
   Settings,
   LayoutDashboard,
@@ -17,6 +18,8 @@ import {
   Clock,
   CheckCircle2,
   Sparkles,
+  Radar,
+  Square,
 } from 'lucide-react';
 
 interface ScannedFile {
@@ -70,17 +73,21 @@ export default function App() {
   const [quarantineDir, setQuarantineDir] = useState('~/.takkit-quarantine');
 
   const [scanning, setScanning] = useState(false);
+  const [scanMode, setScanMode] = useState<'rapide' | 'manuelle'>('rapide');
+  const [scanProgress, setScanProgress] = useState(0);
+  const [currentTarget, setCurrentTarget] = useState<string>('');
   const [scanError, setScanError] = useState<string | null>(null);
   const [scannedCount, setScannedCount] = useState(0);
   const [blockedCount, setBlockedCount] = useState(0);
   const [lastScanAt, setLastScanAt] = useState<string | null>(null);
-  const [lastScannedFolder, setLastScannedFolder] = useState<string | null>(null);
+  const [lastScannedTarget, setLastScannedTarget] = useState<string | null>(null);
 
   const [findings, setFindings] = useState<ThreatFinding[]>([]);
   const [quarantined, setQuarantined] = useState<QuarantineRecord[]>([]);
   const [quarantineQuery, setQuarantineQuery] = useState('');
   const [cloudStatus, setCloudStatus] = useState<'connected' | 'checking' | 'offline'>('checking');
   const [busyPath, setBusyPath] = useState<string | null>(null);
+  const cancelScanRef = useRef(false);
 
   async function checkCloudConnection(targetUrl = apiUrl) {
     setCloudStatus('checking');
@@ -99,66 +106,84 @@ export default function App() {
     checkCloudConnection();
   }, []);
 
-  async function runQuickScan() {
+  async function analyzeFiles(paths: string[], mode: 'rapide' | 'manuelle', label: string) {
+    cancelScanRef.current = false;
     setScanError(null);
-    let selected: string | string[] | null = null;
-    try {
-      selected = await open({ directory: true, multiple: false });
-    } catch (err) {
-      setScanError(
-        `Impossible d’ouvrir le sélecteur de dossier : ${
-          err instanceof Error ? err.message : String(err)
-        }`
-      );
-      setTab('scan');
-      return;
-    }
-    if (!selected || typeof selected !== 'string') return;
-
+    setScanMode(mode);
     setScanning(true);
+    setScanProgress(5);
+    setScannedCount(0);
     setFindings([]);
-    setLastScannedFolder(selected);
+    setLastScannedTarget(label);
     setTab('scan');
 
     try {
-      const files = await invoke<ScannedFile[]>('scan_directory', {
-        dirPath: selected,
-      });
-      setScannedCount(files.length);
+      const allFiles: ScannedFile[] = [];
+      for (let i = 0; i < paths.length; i++) {
+        if (cancelScanRef.current) break;
+        const zonePath = paths[i];
+        setCurrentTarget(`Exploration : ${zonePath}`);
+        try {
+          const zoneFiles = await invoke<ScannedFile[]>('scan_directory', {
+            dirPath: zonePath,
+          });
+          allFiles.push(...zoneFiles);
+          setScannedCount(allFiles.length);
+        } catch {
+          // Ignore un dossier inaccessible sans interrompre l'analyse rapide
+        }
+        setScanProgress(Math.round(((i + 1) / paths.length) * 35));
+      }
+
+      if (cancelScanRef.current) {
+        setCurrentTarget('Analyse interrompue par l’utilisateur');
+        return;
+      }
 
       const detected: ThreatFinding[] = [];
-      for (const file of files) {
+      const total = Math.max(1, allFiles.length);
+
+      for (let i = 0; i < allFiles.length; i++) {
+        if (cancelScanRef.current) break;
+        const file = allFiles[i];
+        setCurrentTarget(file.name || file.path);
+
         if (file.local_suspicious) {
           detected.push({
             ...file,
             threat_name: file.local_reason ?? 'Menace détectée localement',
             risk: 'élevé',
           });
-          continue;
+        } else {
+          try {
+            const res = await fetch(`${apiUrl.replace(/\/$/, '')}/api/takkit/check-hash`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ sha256: file.sha256 }),
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data.status === 'malicious') {
+                detected.push({
+                  ...file,
+                  threat_name: data.threat_name ?? 'Malware connu (TonssBase)',
+                  risk: data.severity === 'critical' ? 'critique' : 'élevé',
+                });
+              }
+            }
+          } catch {
+            // Mode hors-ligne : la détection locale reste active
+          }
         }
 
-        try {
-          const res = await fetch(`${apiUrl.replace(/\/$/, '')}/api/takkit/check-hash`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sha256: file.sha256 }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.status === 'malicious') {
-              detected.push({
-                ...file,
-                threat_name: data.threat_name ?? 'Malware connu (TonssBase)',
-                risk: data.severity === 'critical' ? 'critique' : 'élevé',
-              });
-            }
-          }
-        } catch {
-          // Mode hors-ligne : la détection locale reste active
+        if (i % 5 === 0 || i === allFiles.length - 1) {
+          setScanProgress(35 + Math.round(((i + 1) / total) * 65));
         }
       }
 
       setFindings(detected);
+      setScanProgress(100);
+      setCurrentTarget('Analyse terminée');
       setLastScanAt(
         new Date().toLocaleTimeString('fr-FR', {
           hour: '2-digit',
@@ -167,11 +192,60 @@ export default function App() {
       );
     } catch (err) {
       setScanError(
-        typeof err === 'string' ? err : 'Impossible d’analyser ce dossier.'
+        typeof err === 'string' ? err : 'Impossible d’analyser la cible sélectionnée.'
       );
     } finally {
       setScanning(false);
     }
+  }
+
+  /**
+   * Analyse rapide : lance immédiatement l'interface de scan sur tout le système
+   * (Téléchargements, Bureau, Documents, Agents de démarrage, /tmp).
+   */
+  async function runQuickSystemScan() {
+    try {
+      const paths = await invoke<string[]>('get_quick_scan_paths');
+      if (paths.length === 0) {
+        setScanError('Aucun dossier système accessible pour l’analyse rapide.');
+        setTab('scan');
+        return;
+      }
+      await analyzeFiles(paths, 'rapide', 'Système complet (zones critiques)');
+    } catch (err) {
+      setScanError(
+        typeof err === 'string' ? err : 'Impossible de démarrer l’analyse rapide.'
+      );
+      setTab('scan');
+    }
+  }
+
+  /**
+   * Analyse manuelle : ouvre le modal natif pour choisir un dossier ou un fichier précis.
+   */
+  async function runManualScan(pickDirectory: boolean) {
+    setScanError(null);
+    let selected: string | string[] | null = null;
+    try {
+      selected = await open({
+        directory: pickDirectory,
+        multiple: false,
+      });
+    } catch (err) {
+      setScanError(
+        `Impossible d’ouvrir le sélecteur : ${
+          err instanceof Error ? err.message : String(err)
+        }`
+      );
+      setTab('scan');
+      return;
+    }
+    if (!selected || typeof selected !== 'string') return;
+    await analyzeFiles([selected], 'manuelle', selected);
+  }
+
+  function stopScan() {
+    cancelScanRef.current = true;
   }
 
   async function handleQuarantine(item: ThreatFinding) {
@@ -256,7 +330,7 @@ export default function App() {
     badge?: number;
   }> = [
     { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-    { id: 'scan', label: 'Scan rapide', icon: FolderSearch, badge: findings.length || undefined },
+    { id: 'scan', label: 'Scan rapide', icon: Radar, badge: findings.length || undefined },
     { id: 'quarantine', label: 'Quarantaine', icon: Lock, badge: quarantined.length },
     { id: 'settings', label: 'Paramètres', icon: Settings },
   ];
@@ -412,19 +486,31 @@ export default function App() {
                   : 'Des fichiers suspects ont été identifiés lors du dernier scan. Mettez-les en quarantaine immédiatement.'}
               </p>
 
-              <button
-                type="button"
-                onClick={runQuickScan}
-                disabled={scanning}
-                className="mt-7 inline-flex items-center gap-2.5 rounded-xl bg-[#E11D48] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,72,0.35)] transition-all duration-150 hover:bg-[#EF4444] hover:shadow-[0_0_32px_rgba(239,68,68,0.5)] active:scale-[0.99] disabled:opacity-60"
-              >
-                {scanning ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FolderSearch className="h-4 w-4" />
-                )}
-                {scanning ? 'Analyse en cours...' : 'Lancer une analyse rapide'}
-              </button>
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={runQuickSystemScan}
+                  disabled={scanning}
+                  className="inline-flex items-center gap-2.5 rounded-xl bg-[#E11D48] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,72,0.35)] transition-all duration-150 hover:bg-[#EF4444] hover:shadow-[0_0_32px_rgba(239,68,68,0.5)] active:scale-[0.99] disabled:opacity-60"
+                >
+                  {scanning ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Radar className="h-4 w-4" />
+                  )}
+                  Lancer une analyse rapide
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => runManualScan(true)}
+                  disabled={scanning}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#0B0D12] px-5 py-3.5 text-sm font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white disabled:opacity-60"
+                >
+                  <FolderSearch className="h-4 w-4 text-zinc-400" />
+                  Analyse manuelle
+                </button>
+              </div>
             </div>
 
             {/* Grille de 3 cartes de statistiques compactes */}
@@ -438,7 +524,7 @@ export default function App() {
                   {scannedCount}
                 </p>
                 <p className="mt-1 truncate text-xs text-zinc-500">
-                  {lastScannedFolder ?? 'Aucun dossier scanné'}
+                  {lastScannedTarget ?? 'Aucun scan effectué'}
                 </p>
               </div>
 
@@ -471,32 +557,48 @@ export default function App() {
           </div>
         )}
 
-        {/* VUE : SCAN RAPIDE */}
+        {/* VUE : SCAN RAPIDE & MANUEL */}
         {tab === 'scan' && (
           <div key="scan" className="tab-enter mx-auto max-w-4xl space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-bold tracking-tight text-white">
-                  Scan rapide
+                  Centre d’analyse
                 </h1>
                 <p className="mt-1 text-sm text-zinc-400">
-                  Analyse SHA-256 et détection heuristique locale sur vos dossiers
+                  Analyse rapide du système ou analyse manuelle d’un dossier / fichier spécifique
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={runQuickScan}
-                disabled={scanning}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-60"
-              >
-                {scanning ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FolderSearch className="h-4 w-4" />
-                )}
-                {scanning ? 'Analyse en cours...' : 'Choisir un dossier'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={runQuickSystemScan}
+                  disabled={scanning}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
+                >
+                  <Radar className="h-4 w-4" />
+                  Analyse rapide
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runManualScan(true)}
+                  disabled={scanning}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#13161F] px-3.5 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white disabled:opacity-50"
+                >
+                  <FolderSearch className="h-4 w-4 text-zinc-400" />
+                  Dossier
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runManualScan(false)}
+                  disabled={scanning}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#13161F] px-3.5 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white disabled:opacity-50"
+                >
+                  <FileSearch className="h-4 w-4 text-zinc-400" />
+                  Fichier
+                </button>
+              </div>
             </div>
 
             {scanError && (
@@ -505,72 +607,116 @@ export default function App() {
               </div>
             )}
 
-            <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">
-                <span>
-                  Dossier :{' '}
-                  <strong className="font-mono text-zinc-200">
-                    {lastScannedFolder ?? 'Aucun sélectionné'}
-                  </strong>
-                </span>
-                <span>
-                  <strong className="text-white">{scannedCount}</strong> fichier(s) analysé(s) ·{' '}
-                  <strong className={findings.length > 0 ? 'text-[#EF4444]' : 'text-[#10B981]'}>
-                    {findings.length} menace(s)
-                  </strong>
-                </span>
-              </div>
-            </div>
-
-            {findings.length === 0 ? (
-              <div className="flex flex-col items-center rounded-2xl border border-[#232836] bg-[#13161F] px-6 py-14 text-center">
-                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]">
-                  <CheckCircle2 className="h-7 w-7" />
+            {/* Interface animée pendant le scan */}
+            {scanning ? (
+              <div className="flex flex-col items-center rounded-2xl border border-[#E11D48]/35 bg-[#13161F] px-8 py-12 text-center">
+                <div className="relative mb-6 flex h-24 w-24 items-center justify-center">
+                  <div className="absolute inset-0 animate-spin rounded-full border-2 border-[#232836] border-t-[#EF4444]" />
+                  <Radar className="h-10 w-10 text-[#EF4444]" />
                 </div>
-                <p className="text-base font-semibold text-white">
-                  {lastScanAt ? 'Aucune menace détectée' : 'Prêt pour l’analyse'}
+
+                <h2 className="text-lg font-bold text-white">
+                  {scanMode === 'rapide'
+                    ? 'Analyse rapide du système en cours...'
+                    : 'Analyse manuelle en cours...'}
+                </h2>
+                <p className="mt-1 max-w-md truncate font-mono text-xs text-zinc-400">
+                  {currentTarget || 'Préparation du moteur...'}
                 </p>
-                <p className="mt-1 text-xs text-zinc-400">
-                  Sélectionnez un dossier (ex: Téléchargements) pour vérifier l’intégrité des fichiers.
-                </p>
+
+                {/* Barre de progression */}
+                <div className="mt-6 w-full max-w-md">
+                  <div className="mb-2 flex justify-between font-mono text-xs text-zinc-400">
+                    <span>{scannedCount} fichier(s) scanné(s)</span>
+                    <span className="text-white">{scanProgress}%</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#0B0D12]">
+                    <div
+                      style={{ width: `${scanProgress}%` }}
+                      className="h-full rounded-full bg-gradient-to-r from-[#E11D48] to-[#EF4444] transition-all duration-200"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={stopScan}
+                  className="mt-6 inline-flex items-center gap-2 rounded-lg border border-[#232836] bg-[#0B0D12] px-4 py-2 text-xs font-medium text-zinc-300 transition hover:border-red-500/40 hover:text-red-400"
+                >
+                  <Square className="h-3 w-3 fill-current" />
+                  Arrêter l’analyse
+                </button>
               </div>
             ) : (
-              <div className="space-y-3">
-                {findings.map((f) => (
-                  <div
-                    key={f.path}
-                    className="flex flex-col justify-between gap-4 rounded-xl border border-[#EF4444]/40 bg-[#13161F] p-4 sm:flex-row sm:items-center"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <FileWarning className="h-4 w-4 shrink-0 text-[#EF4444]" />
-                        <p className="truncate text-sm font-bold text-white">
-                          {f.threat_name}
-                        </p>
-                        <RiskBadge risk={f.risk} />
-                      </div>
-                      <p className="truncate text-xs text-zinc-400">{f.path}</p>
-                      <p className="truncate font-mono text-[11px] text-zinc-500">
-                        SHA-256 : {f.sha256}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={busyPath === f.path}
-                      onClick={() => handleQuarantine(f)}
-                      className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#E11D48] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
-                    >
-                      {busyPath === f.path ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Lock className="h-3.5 w-3.5" />
-                      )}
-                      Mettre en quarantaine
-                    </button>
+              <>
+                <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">
+                    <span>
+                      Dernière cible :{' '}
+                      <strong className="font-mono text-zinc-200">
+                        {lastScannedTarget ?? 'Aucune'}
+                      </strong>
+                    </span>
+                    <span>
+                      <strong className="text-white">{scannedCount}</strong> fichier(s) analysé(s) ·{' '}
+                      <strong className={findings.length > 0 ? 'text-[#EF4444]' : 'text-[#10B981]'}>
+                        {findings.length} menace(s)
+                      </strong>
+                    </span>
                   </div>
-                ))}
-              </div>
+                </div>
+
+                {findings.length === 0 ? (
+                  <div className="flex flex-col items-center rounded-2xl border border-[#232836] bg-[#13161F] px-6 py-14 text-center">
+                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]">
+                      <CheckCircle2 className="h-7 w-7" />
+                    </div>
+                    <p className="text-base font-semibold text-white">
+                      {lastScanAt ? 'Aucune menace détectée' : 'Prêt pour l’analyse'}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-400">
+                      Lancez une analyse rapide du système ou sélectionnez un dossier/fichier précis.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {findings.map((f) => (
+                      <div
+                        key={f.path}
+                        className="flex flex-col justify-between gap-4 rounded-xl border border-[#EF4444]/40 bg-[#13161F] p-4 sm:flex-row sm:items-center"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <FileWarning className="h-4 w-4 shrink-0 text-[#EF4444]" />
+                            <p className="truncate text-sm font-bold text-white">
+                              {f.threat_name}
+                            </p>
+                            <RiskBadge risk={f.risk} />
+                          </div>
+                          <p className="truncate text-xs text-zinc-400">{f.path}</p>
+                          <p className="truncate font-mono text-[11px] text-zinc-500">
+                            SHA-256 : {f.sha256}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={busyPath === f.path}
+                          onClick={() => handleQuarantine(f)}
+                          className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#E11D48] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
+                        >
+                          {busyPath === f.path ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Lock className="h-3.5 w-3.5" />
+                          )}
+                          Mettre en quarantaine
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
