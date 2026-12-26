@@ -68,7 +68,7 @@ export function Sidebar() {
       <div className="border-t border-[#232834] p-4">
         <div className="mb-3 flex items-center gap-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-400">
           <Lock className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">protect.tonssproduction.com</span>
+          <span className="truncate">tonssprotect.tonssproduction.com</span>
         </div>
         <form action="/api/auth/logout" method="POST">
           <button

@@ -19,7 +19,7 @@ logging.basicConfig(
 log = logging.getLogger("tonssprotect-agent")
 
 # Configuration depuis les variables d'environnement
-API_BASE_URL = os.getenv("TONSS_API_URL", "https://protect.tonssproduction.com").rstrip("/")
+API_BASE_URL = os.getenv("TONSS_API_URL", "https://tonssprotect.tonssproduction.com").rstrip("/")
 API_KEY = os.getenv("TONSS_API_KEY", "")
 HOSTNAME = os.getenv("AGENT_HOSTNAME") or platform.node()
 PUBLIC_IP = os.getenv("AGENT_PUBLIC_IP", "0.0.0.0")

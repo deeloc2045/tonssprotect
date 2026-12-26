@@ -240,7 +240,7 @@ export async function POST(req: NextRequest) {
           method: 'GET',
           redirect: 'follow',
           signal: controller.signal,
-          headers: { 'User-Agent': 'TonssProtect-Scanner/1.0 (+https://protect.tonssproduction.com)' },
+          headers: { 'User-Agent': 'TonssProtect-Scanner/1.0 (+https://tonssprotect.tonssproduction.com)' },
         });
         const latencyMs = Math.round(performance.now() - start);
         return { ok: true, status: res.status, headers: res.headers, latencyMs };

@@ -1,6 +1,6 @@
 -- ============================================================================
 -- TonssProtect — Schéma PostgreSQL / TonssBase (Supabase auto-hébergé)
--- Studio : Tonss Production (protect.tonssproduction.com)
+-- Studio : Tonss Production (tonssprotect.tonssproduction.com)
 -- ============================================================================
 
 -- Extensions nécessaires
