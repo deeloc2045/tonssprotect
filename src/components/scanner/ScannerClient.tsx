@@ -66,7 +66,9 @@ export function ScannerClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Échec de l’audit.');
+        setError(
+          data.details ? `${data.error} (${data.details})` : data.error || 'Échec de l’audit.'
+        );
         return;
       }
 

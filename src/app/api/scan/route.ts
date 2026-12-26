@@ -377,6 +377,7 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (assetError || !asset) {
+      console.error('[api/scan] assetError:', assetError);
       return NextResponse.json(
         { error: 'Erreur lors de la sauvegarde de l’actif dans TonssBase.', details: assetError?.message },
         { status: 500 }
