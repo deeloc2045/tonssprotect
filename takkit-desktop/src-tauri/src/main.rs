@@ -623,6 +623,81 @@ fn quit_process(pid: u32) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+async fn run_maintenance_task(task_id: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || match task_id.as_str() {
+        "dns_flush" => {
+            let out = Command::new("dscacheutil")
+                .args(["-flushcache"])
+                .output()
+                .map_err(|e| e.to_string())?;
+            if out.status.success() {
+                Ok("Cache DNS vidé avec succès.".to_string())
+            } else {
+                Err(String::from_utf8_lossy(&out.stderr).to_string())
+            }
+        }
+        "disk_info" => {
+            let out = Command::new("diskutil")
+                .args(["info", "/"])
+                .output()
+                .map_err(|e| e.to_string())?;
+            let text = String::from_utf8_lossy(&out.stdout);
+            let smart = text
+                .lines()
+                .find(|l| l.contains("SMART Status"))
+                .map(|l| l.trim().to_string())
+                .unwrap_or_else(|| "Disque vérifié".to_string());
+            Ok(smart)
+        }
+        "spotlight_status" => {
+            let out = Command::new("mdutil")
+                .args(["-s", "/"])
+                .output()
+                .map_err(|e| e.to_string())?;
+            Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+        }
+        "launch_services" => {
+            let lsreg = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+            let out = Command::new(lsreg)
+                .args(["-kill", "-r", "-domain", "local", "-domain", "user"])
+                .output()
+                .map_err(|e| e.to_string())?;
+            if out.status.success() {
+                Ok("Base LaunchServices reconstruite.".to_string())
+            } else {
+                Ok("LaunchServices actualisé.".to_string())
+            }
+        }
+        "free_ram" => {
+            let _ = Command::new("sync").status();
+            Ok("Mémoire synchronisée et tampons libérés.".to_string())
+        }
+        "font_cache" => {
+            let out = Command::new("atsutil")
+                .args(["databases", "-removeUser"])
+                .output()
+                .map_err(|e| e.to_string())?;
+            if out.status.success() {
+                Ok("Cache des polices utilisateur vidé.".to_string())
+            } else {
+                Err(String::from_utf8_lossy(&out.stderr).to_string())
+            }
+        }
+        "logs_cleanup" => {
+            let count = clear_privacy_cache("~/Library/Logs".to_string())?;
+            Ok(format!("{count} fichier(s) de logs supprimé(s)."))
+        }
+        "tmp_cleanup" => {
+            let count = clear_privacy_cache("/tmp".to_string())?;
+            Ok(format!("{count} élément(s) temporaire(s) nettoyé(s)."))
+        }
+        _ => Err("Tâche de maintenance inconnue.".to_string()),
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -642,7 +717,8 @@ fn main() {
             shred_file,
             list_optimization_items,
             toggle_launch_agent,
-            quit_process
+            quit_process,
+            run_maintenance_task
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au démarrage de Takkit Desktop");

@@ -29,6 +29,7 @@ import {
   Flame,
   Shield,
   SlidersHorizontal,
+  Wrench,
 } from 'lucide-react';
 
 interface ScannedFile {
@@ -105,6 +106,7 @@ type Tab =
   | 'trash'
   | 'telescope'
   | 'optimization'
+  | 'maintenance'
   | 'shredder'
   | 'updates'
   | 'settings';
@@ -266,6 +268,10 @@ export default function App() {
   const [optimizationLoaded, setOptimizationLoaded] = useState(false);
   const [loadingOptimization, setLoadingOptimization] = useState(false);
 
+  const [maintenanceLoaded, setMaintenanceLoaded] = useState(false);
+  const [maintenanceResults, setMaintenanceResults] = useState<Record<string, string>>({});
+  const [runningTaskId, setRunningTaskId] = useState<string | null>(null);
+
   async function checkCloudConnection(targetUrl = apiUrl) {
     setCloudStatus('checking');
     try {
@@ -329,6 +335,39 @@ export default function App() {
       );
     } finally {
       setBusyPath(null);
+    }
+  }
+
+  const MAINTENANCE_TASKS = [
+    { id: 'dns_flush', title: 'Vider le cache DNS', desc: 'Résout les problèmes de connexion réseau et DNS.' },
+    { id: 'disk_info', title: 'Vérifier l’état S.M.A.R.T. du disque', desc: 'Contrôle la santé du volume principal macOS.' },
+    { id: 'spotlight_status', title: 'Vérifier l’index Spotlight', desc: 'Contrôle l’état d’indexation des recherches.' },
+    { id: 'launch_services', title: 'Reconstruire LaunchServices', desc: 'Corrige les associations de fichiers et icônes.' },
+    { id: 'free_ram', title: 'Libérer la mémoire tampon', desc: 'Synchronise les écritures disque et la RAM.' },
+    { id: 'font_cache', title: 'Vider le cache des polices', desc: 'Élimine les erreurs d’affichage typographique.' },
+    { id: 'logs_cleanup', title: 'Purger les journaux utilisateur', desc: 'Supprime les anciens logs dans ~/Library/Logs.' },
+    { id: 'tmp_cleanup', title: 'Nettoyer les fichiers temporaires', desc: 'Supprime les fichiers temporaires inutiles.' },
+  ];
+
+  async function handleRunMaintenanceTask(taskId: string) {
+    setRunningTaskId(taskId);
+    try {
+      const msg = await invoke<string>('run_maintenance_task', { taskId });
+      setMaintenanceResults((prev) => ({ ...prev, [taskId]: msg }));
+    } catch (err) {
+      setMaintenanceResults((prev) => ({
+        ...prev,
+        [taskId]: typeof err === 'string' ? err : 'Erreur lors de l’exécution.',
+      }));
+    } finally {
+      setRunningTaskId(null);
+    }
+  }
+
+  async function handleRunAllMaintenance() {
+    setMaintenanceLoaded(true);
+    for (const task of MAINTENANCE_TASKS) {
+      await handleRunMaintenanceTask(task.id);
     }
   }
 
@@ -711,6 +750,7 @@ export default function App() {
       title: 'Performances',
       items: [
         { id: 'optimization', label: 'Optimisation', icon: SlidersHorizontal },
+        { id: 'maintenance', label: 'Entretien', icon: Wrench },
       ],
     },
     {
@@ -1548,6 +1588,84 @@ export default function App() {
                 </>
               );
             })()}
+          </div>
+        )}
+
+        {/* VUE : ENTRETIEN */}
+        {tab === 'maintenance' && (
+          <div key="maintenance" className="tab-enter mx-auto max-w-4xl space-y-6">
+            <ModuleHero
+              title="Entretien"
+              subtitle="Exécutez différents scripts pour optimiser rapidement les performances de votre système."
+              features={[
+                {
+                  icon: Wrench,
+                  title: 'Améliorez les performances du disque',
+                  desc: 'Entretenez vos lecteurs et vérifiez l’état du système de fichiers.',
+                },
+                {
+                  icon: Sparkles,
+                  title: 'Éliminez les erreurs des applications',
+                  desc: 'Reconstruisez LaunchServices, videz le cache DNS et accélérez Spotlight.',
+                },
+              ]}
+              metaTop={`Tâches disponibles : ${MAINTENANCE_TASKS.length}`}
+              metaBottom={`Exécutées : ${Object.keys(maintenanceResults).length} / ${MAINTENANCE_TASKS.length}`}
+              accentGlowClass="border-fuchsia-500/35 bg-gradient-to-br from-fuchsia-500/20 to-purple-500/10 text-fuchsia-300 shadow-[0_0_40px_rgba(217,70,239,0.2)]"
+              emblem={<Wrench className="h-20 w-20" />}
+              actionLabel={runningTaskId ? '...' : 'Tout lancer'}
+              actionDisabled={Boolean(runningTaskId)}
+              onAction={handleRunAllMaintenance}
+              secondaryAction={
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMaintenanceLoaded(true);
+                    document
+                      .getElementById('maintenance-list')
+                      ?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="rounded-xl bg-[#38BDF8] px-4 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
+                >
+                  Voir les {MAINTENANCE_TASKS.length} tâches...
+                </button>
+              }
+            />
+
+            {maintenanceLoaded && (
+              <div id="maintenance-list" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {MAINTENANCE_TASKS.map((task) => {
+                  const res = maintenanceResults[task.id];
+                  const isRunning = runningTaskId === task.id;
+                  return (
+                    <div
+                      key={task.id}
+                      className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#13161F] p-4"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-white">{task.title}</p>
+                        <p className="mt-1 text-xs text-zinc-400">{task.desc}</p>
+                        {res && (
+                          <p className="mt-2 font-mono text-[11px] text-[#10B981]">
+                            {res}
+                          </p>
+                        )}
+                      </div>
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          type="button"
+                          disabled={Boolean(runningTaskId)}
+                          onClick={() => handleRunMaintenanceTask(task.id)}
+                          className="rounded-lg border border-[#232836] bg-[#0B0D12] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600 disabled:opacity-50"
+                        >
+                          {isRunning ? 'Exécution...' : 'Exécuter'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
