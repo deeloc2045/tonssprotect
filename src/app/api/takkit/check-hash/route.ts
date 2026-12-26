@@ -10,23 +10,36 @@ const SHA256_REGEX = /^[a-f0-9]{64}$/;
 const EICAR_SHA256 =
   '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f';
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 async function checkSha256(rawHash: string) {
   const sha256 = rawHash.trim().toLowerCase();
 
   if (!SHA256_REGEX.test(sha256)) {
     return NextResponse.json(
       { error: 'Format SHA-256 invalide (64 caractères hexadécimaux requis).' },
-      { status: 400 }
+      { status: 400, headers: CORS_HEADERS }
     );
   }
 
   // Vérification rapide locale EICAR
   if (sha256 === EICAR_SHA256) {
-    return NextResponse.json({
-      status: 'malicious',
-      threat_name: 'EICAR-Test-File (Signature de test)',
-      severity: 'medium',
-    });
+    return NextResponse.json(
+      {
+        status: 'malicious',
+        threat_name: 'EICAR-Test-File (Signature de test)',
+        severity: 'medium',
+      },
+      { headers: CORS_HEADERS }
+    );
   }
 
   const admin = createTonssBaseAdminClient();
@@ -40,20 +53,23 @@ async function checkSha256(rawHash: string) {
     console.error('Erreur lecture known_threats:', error.message);
     return NextResponse.json(
       { error: 'Erreur lors de la vérification de la signature.' },
-      { status: 500 }
+      { status: 500, headers: CORS_HEADERS }
     );
   }
 
   if (threat) {
-    return NextResponse.json({
-      status: 'malicious',
-      threat_name: threat.threat_name,
-      severity: threat.severity,
-      category: threat.category,
-    });
+    return NextResponse.json(
+      {
+        status: 'malicious',
+        threat_name: threat.threat_name,
+        severity: threat.severity,
+        category: threat.category,
+      },
+      { headers: CORS_HEADERS }
+    );
   }
 
-  return NextResponse.json({ status: 'clean' });
+  return NextResponse.json({ status: 'clean' }, { headers: CORS_HEADERS });
 }
 
 export async function POST(req: NextRequest) {
@@ -62,7 +78,10 @@ export async function POST(req: NextRequest) {
     const hash = String(body?.sha256 ?? body?.hash ?? '');
     return await checkSha256(hash);
   } catch {
-    return NextResponse.json({ error: 'Corps JSON invalide.' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Corps JSON invalide.' },
+      { status: 400, headers: CORS_HEADERS }
+    );
   }
 }
 

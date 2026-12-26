@@ -101,7 +101,18 @@ export default function App() {
 
   async function runQuickScan() {
     setScanError(null);
-    const selected = await open({ directory: true, multiple: false });
+    let selected: string | string[] | null = null;
+    try {
+      selected = await open({ directory: true, multiple: false });
+    } catch (err) {
+      setScanError(
+        `Impossible d’ouvrir le sélecteur de dossier : ${
+          err instanceof Error ? err.message : String(err)
+        }`
+      );
+      setTab('scan');
+      return;
+    }
     if (!selected || typeof selected !== 'string') return;
 
     setScanning(true);
