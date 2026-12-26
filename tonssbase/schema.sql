@@ -274,3 +274,10 @@ VALUES (
   'eicar.org'
 )
 ON CONFLICT (sha256_hash) DO NOTHING;
+
+-- ============================================================================
+-- 9. DROITS POSTGRESQL POUR TONSSBASE AUTO-HÉBERGÉ (authenticated / service_role)
+-- ============================================================================
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated, service_role;
