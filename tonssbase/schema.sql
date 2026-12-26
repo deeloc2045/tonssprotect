@@ -187,22 +187,26 @@ ALTER TABLE public.security_alerts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.banned_ips ENABLE ROW LEVEL SECURITY;
 
 -- Profiles : un utilisateur peut lire son propre profil ; les admins gèrent tout
+DROP POLICY IF EXISTS "profiles_select_own_or_admin" ON public.profiles;
 CREATE POLICY "profiles_select_own_or_admin"
   ON public.profiles FOR SELECT
   USING (auth.uid() = id OR public.is_admin());
 
+DROP POLICY IF EXISTS "profiles_update_admin_only" ON public.profiles;
 CREATE POLICY "profiles_update_admin_only"
   ON public.profiles FOR UPDATE
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
 
 -- Assets : accès exclusif aux administrateurs authentifiés
+DROP POLICY IF EXISTS "assets_admin_all" ON public.assets;
 CREATE POLICY "assets_admin_all"
   ON public.assets FOR ALL
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
 
 -- Scans : accès exclusif aux administrateurs authentifiés
+DROP POLICY IF EXISTS "scans_admin_all" ON public.scans;
 CREATE POLICY "scans_admin_all"
   ON public.scans FOR ALL
   USING (public.is_admin())
@@ -210,18 +214,21 @@ CREATE POLICY "scans_admin_all"
 
 -- Server Agents : accès exclusif aux administrateurs authentifiés
 -- (Les routes /api/agent/* utilisent la clé service_role TonssBase côté serveur)
+DROP POLICY IF EXISTS "server_agents_admin_all" ON public.server_agents;
 CREATE POLICY "server_agents_admin_all"
   ON public.server_agents FOR ALL
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
 
 -- Security Alerts : accès exclusif aux administrateurs authentifiés
+DROP POLICY IF EXISTS "security_alerts_admin_all" ON public.security_alerts;
 CREATE POLICY "security_alerts_admin_all"
   ON public.security_alerts FOR ALL
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
 
 -- Banned IPs : accès exclusif aux administrateurs authentifiés
+DROP POLICY IF EXISTS "banned_ips_admin_all" ON public.banned_ips;
 CREATE POLICY "banned_ips_admin_all"
   ON public.banned_ips FOR ALL
   USING (public.is_admin())
@@ -251,6 +258,7 @@ CREATE INDEX IF NOT EXISTS idx_known_threats_sha256 ON public.known_threats(sha2
 ALTER TABLE public.known_threats ENABLE ROW LEVEL SECURITY;
 
 -- Lecture publique autorisée (ou via service_role dans /api/takkit/check-hash), écriture réservée aux admins
+DROP POLICY IF EXISTS "known_threats_admin_write" ON public.known_threats;
 CREATE POLICY "known_threats_admin_write"
   ON public.known_threats FOR ALL
   USING (public.is_admin())
