@@ -96,21 +96,82 @@ fn get_quick_scan_paths() -> Vec<String> {
         .collect()
 }
 
-#[tauri::command]
-fn scan_directory(dir_path: String) -> Result<Vec<ScannedFile>, String> {
-    let root = expand_tilde(&dir_path);
-    if !root.exists() {
-        return Err("Le chemin sélectionné n'existe pas.".to_string());
-    }
+const SKIP_DIRS: &[&str] = &[
+    "node_modules",
+    ".git",
+    ".next",
+    "target",
+    "dist",
+    "build",
+    "DerivedData",
+    "Pods",
+    ".cache",
+];
 
-    let mut results = Vec::new();
-    if root.is_file() {
-        let meta = fs::metadata(&root).map_err(|e| e.to_string())?;
-        if meta.len() <= 50 * 1024 * 1024 {
-            if let Ok((sha256, suspicious, reason)) = compute_sha256_and_check_eicar(&root) {
+fn should_skip_entry(entry: &walkdir::DirEntry) -> bool {
+    if entry.file_type().is_dir() {
+        if let Some(name) = entry.file_name().to_str() {
+            return SKIP_DIRS.contains(&name);
+        }
+    }
+    false
+}
+
+#[tauri::command]
+async fn scan_directory(dir_path: String) -> Result<Vec<ScannedFile>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = expand_tilde(&dir_path);
+        if !root.exists() {
+            return Err("Le chemin sélectionné n'existe pas.".to_string());
+        }
+
+        let mut results = Vec::new();
+        if root.is_file() {
+            let meta = fs::metadata(&root).map_err(|e| e.to_string())?;
+            if meta.len() <= 25 * 1024 * 1024 {
+                if let Ok((sha256, suspicious, reason)) = compute_sha256_and_check_eicar(&root) {
+                    results.push(ScannedFile {
+                        path: root.to_string_lossy().to_string(),
+                        name: root
+                            .file_name()
+                            .map(|n| n.to_string_lossy().to_string())
+                            .unwrap_or_default(),
+                        size_bytes: meta.len(),
+                        sha256,
+                        local_suspicious: suspicious,
+                        local_reason: reason,
+                    });
+                }
+            }
+            return Ok(results);
+        }
+
+        for entry in WalkDir::new(root)
+            .max_depth(2)
+            .into_iter()
+            .filter_entry(|e| !should_skip_entry(e))
+            .filter_map(|e| e.ok())
+        {
+            if results.len() >= 300 {
+                break;
+            }
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let meta = match entry.metadata() {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
+            // Ignore les fichiers > 10 Mo lors du scan rapide
+            if meta.len() > 10 * 1024 * 1024 {
+                continue;
+            }
+
+            if let Ok((sha256, suspicious, reason)) = compute_sha256_and_check_eicar(path) {
                 results.push(ScannedFile {
-                    path: root.to_string_lossy().to_string(),
-                    name: root
+                    path: path.to_string_lossy().to_string(),
+                    name: path
                         .file_name()
                         .map(|n| n.to_string_lossy().to_string())
                         .unwrap_or_default(),
@@ -121,42 +182,11 @@ fn scan_directory(dir_path: String) -> Result<Vec<ScannedFile>, String> {
                 });
             }
         }
-        return Ok(results);
-    }
 
-    for entry in WalkDir::new(root)
-        .max_depth(4)
-        .into_iter()
-        .filter_map(|e| e.ok())
-    {
-        let path = entry.path();
-        if !path.is_file() {
-            continue;
-        }
-        let meta = match entry.metadata() {
-            Ok(m) => m,
-            Err(_) => continue,
-        };
-        if meta.len() > 50 * 1024 * 1024 {
-            continue;
-        }
-
-        if let Ok((sha256, suspicious, reason)) = compute_sha256_and_check_eicar(path) {
-            results.push(ScannedFile {
-                path: path.to_string_lossy().to_string(),
-                name: path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_default(),
-                size_bytes: meta.len(),
-                sha256,
-                local_suspicious: suspicious,
-                local_reason: reason,
-            });
-        }
-    }
-
-    Ok(results)
+        Ok(results)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

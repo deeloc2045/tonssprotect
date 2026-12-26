@@ -325,13 +325,12 @@ export default function App() {
       }
 
       const detected: ThreatFinding[] = [];
-      const total = Math.max(1, allFiles.length);
+      const cloudCandidates: ScannedFile[] = [];
+      const RISKY_EXT = new Set([
+        'exe', 'dmg', 'pkg', 'sh', 'command', 'apk', 'jar', 'py', 'php', 'js', 'ts', 'zip', 'rar', 'pdf', 'docm', 'xlsm', 'txt',
+      ]);
 
-      for (let i = 0; i < allFiles.length; i++) {
-        if (cancelScanRef.current) break;
-        const file = allFiles[i];
-        setCurrentTarget(file.name || file.path);
-
+      for (const file of allFiles) {
         if (file.local_suspicious) {
           detected.push({
             ...file,
@@ -339,30 +338,46 @@ export default function App() {
             risk: 'élevé',
           });
         } else {
-          try {
-            const res = await fetch(`${apiUrl.replace(/\/$/, '')}/api/takkit/check-hash`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ sha256: file.sha256 }),
-            });
-            if (res.ok) {
-              const data = await res.json();
-              if (data.status === 'malicious') {
-                detected.push({
-                  ...file,
-                  threat_name: data.threat_name ?? 'Malware connu (TonssBase)',
-                  risk: data.severity === 'critical' ? 'critique' : 'élevé',
-                });
-              }
-            }
-          } catch {
-            // Mode hors-ligne
+          const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+          if (RISKY_EXT.has(ext) || !file.name.includes('.')) {
+            cloudCandidates.push(file);
           }
         }
+      }
 
-        if (i % 5 === 0 || i === allFiles.length - 1) {
-          setScanProgress(35 + Math.round(((i + 1) / total) * 65));
-        }
+      const BATCH_SIZE = 15;
+      const total = Math.max(1, cloudCandidates.length);
+      for (let i = 0; i < cloudCandidates.length; i += BATCH_SIZE) {
+        if (cancelScanRef.current) break;
+        const batch = cloudCandidates.slice(i, i + BATCH_SIZE);
+        setCurrentTarget(batch[0]?.name || 'Vérification cloud...');
+
+        await Promise.all(
+          batch.map(async (file) => {
+            try {
+              const res = await fetch(`${apiUrl.replace(/\/$/, '')}/api/takkit/check-hash`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sha256: file.sha256 }),
+              });
+              if (res.ok) {
+                const data = await res.json();
+                if (data.status === 'malicious') {
+                  detected.push({
+                    ...file,
+                    threat_name: data.threat_name ?? 'Malware connu (TonssBase)',
+                    risk: data.severity === 'critical' ? 'critique' : 'élevé',
+                  });
+                }
+              }
+            } catch {
+              // Mode hors-ligne
+            }
+          })
+        );
+
+        const done = Math.min(i + BATCH_SIZE, total);
+        setScanProgress(35 + Math.round((done / total) * 65));
       }
 
       setFindings(detected);
