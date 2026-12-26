@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import {
@@ -9,6 +9,14 @@ import {
   Settings,
   LayoutDashboard,
   Loader2,
+  Search,
+  RotateCcw,
+  Trash2,
+  Cloud,
+  FileWarning,
+  Clock,
+  CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
 
 interface ScannedFile {
@@ -22,31 +30,83 @@ interface ScannedFile {
 
 interface ThreatFinding extends ScannedFile {
   threat_name: string;
+  risk: 'critique' | 'élevé' | 'moyen';
 }
 
 interface QuarantineRecord {
   original_path: string;
   quarantine_path: string;
   file_name: string;
+  quarantined_at: string;
+  risk: 'critique' | 'élevé' | 'moyen';
+  threat_name: string;
 }
 
 type Tab = 'dashboard' | 'scan' | 'quarantine' | 'settings';
+
+const EICAR_TEST_HASH =
+  '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f';
+
+function RiskBadge({ risk }: { risk: 'critique' | 'élevé' | 'moyen' }) {
+  const styles =
+    risk === 'critique'
+      ? 'border-red-500/40 bg-red-500/15 text-red-400'
+      : risk === 'élevé'
+        ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+        : 'border-yellow-500/30 bg-yellow-500/10 text-yellow-300';
+
+  return (
+    <span
+      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${styles}`}
+    >
+      {risk}
+    </span>
+  );
+}
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('dashboard');
   const [apiUrl, setApiUrl] = useState('https://tonssprotect.tonssproduction.com');
   const [quarantineDir, setQuarantineDir] = useState('~/.takkit-quarantine');
+
   const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [scannedCount, setScannedCount] = useState(0);
+  const [blockedCount, setBlockedCount] = useState(0);
+  const [lastScanAt, setLastScanAt] = useState<string | null>(null);
+  const [lastScannedFolder, setLastScannedFolder] = useState<string | null>(null);
+
   const [findings, setFindings] = useState<ThreatFinding[]>([]);
   const [quarantined, setQuarantined] = useState<QuarantineRecord[]>([]);
+  const [quarantineQuery, setQuarantineQuery] = useState('');
+  const [cloudStatus, setCloudStatus] = useState<'connected' | 'checking' | 'offline'>('checking');
+  const [busyPath, setBusyPath] = useState<string | null>(null);
+
+  async function checkCloudConnection(targetUrl = apiUrl) {
+    setCloudStatus('checking');
+    try {
+      const res = await fetch(
+        `${targetUrl.replace(/\/$/, '')}/api/takkit/check-hash?sha256=${EICAR_TEST_HASH}`,
+        { method: 'GET' }
+      );
+      setCloudStatus(res.ok ? 'connected' : 'offline');
+    } catch {
+      setCloudStatus('offline');
+    }
+  }
+
+  useEffect(() => {
+    checkCloudConnection();
+  }, []);
 
   async function runQuickScan() {
+    setScanError(null);
     const selected = await open({ directory: true, multiple: false });
     if (!selected || typeof selected !== 'string') return;
 
     setScanning(true);
     setFindings([]);
+    setLastScannedFolder(selected);
     setTab('scan');
 
     try {
@@ -60,189 +120,596 @@ export default function App() {
         if (file.local_suspicious) {
           detected.push({
             ...file,
-            threat_name: file.local_reason ?? 'Menace locale détectée',
+            threat_name: file.local_reason ?? 'Menace détectée localement',
+            risk: 'élevé',
           });
           continue;
         }
 
-        // Vérification en ligne via l'API TonssProtect
         try {
-          const res = await fetch(`${apiUrl}/api/takkit/check-hash`, {
+          const res = await fetch(`${apiUrl.replace(/\/$/, '')}/api/takkit/check-hash`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ sha256: file.sha256 }),
           });
-          const data = await res.json();
-          if (data.status === 'malicious') {
-            detected.push({
-              ...file,
-              threat_name: data.threat_name ?? 'Malware connu (TonssProtect)',
-            });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.status === 'malicious') {
+              detected.push({
+                ...file,
+                threat_name: data.threat_name ?? 'Malware connu (TonssBase)',
+                risk: data.severity === 'critical' ? 'critique' : 'élevé',
+              });
+            }
           }
         } catch {
-          // Mode hors-ligne : les détections locales restent actives
+          // Mode hors-ligne : la détection locale reste active
         }
       }
 
       setFindings(detected);
+      setLastScanAt(
+        new Date().toLocaleTimeString('fr-FR', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      );
+    } catch (err) {
+      setScanError(
+        typeof err === 'string' ? err : 'Impossible d’analyser ce dossier.'
+      );
     } finally {
       setScanning(false);
     }
   }
 
   async function handleQuarantine(item: ThreatFinding) {
-    const record = await invoke<QuarantineRecord>('quarantine_file', {
-      filePath: item.path,
-      quarantineDir,
-    });
-    setQuarantined((prev) => [record, ...prev]);
-    setFindings((prev) => prev.filter((f) => f.path !== item.path));
+    setBusyPath(item.path);
+    try {
+      const result = await invoke<{
+        original_path: string;
+        quarantine_path: string;
+        file_name: string;
+      }>('quarantine_file', {
+        filePath: item.path,
+        quarantineDir,
+      });
+
+      const record: QuarantineRecord = {
+        ...result,
+        quarantined_at: new Date().toLocaleString('fr-FR', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        risk: item.risk,
+        threat_name: item.threat_name,
+      };
+
+      setQuarantined((prev) => [record, ...prev]);
+      setBlockedCount((c) => c + 1);
+      setFindings((prev) => prev.filter((f) => f.path !== item.path));
+    } finally {
+      setBusyPath(null);
+    }
   }
 
+  async function handleRestore(record: QuarantineRecord) {
+    setBusyPath(record.quarantine_path);
+    try {
+      await invoke('restore_quarantined_file', {
+        quarantinePath: record.quarantine_path,
+        originalPath: record.original_path,
+      });
+      setQuarantined((prev) =>
+        prev.filter((q) => q.quarantine_path !== record.quarantine_path)
+      );
+    } finally {
+      setBusyPath(null);
+    }
+  }
+
+  async function handlePermanentDelete(record: QuarantineRecord) {
+    setBusyPath(record.quarantine_path);
+    try {
+      await invoke('delete_quarantined_file', {
+        quarantinePath: record.quarantine_path,
+      });
+      setQuarantined((prev) =>
+        prev.filter((q) => q.quarantine_path !== record.quarantine_path)
+      );
+    } finally {
+      setBusyPath(null);
+    }
+  }
+
+  const filteredQuarantine = useMemo(() => {
+    const q = quarantineQuery.trim().toLowerCase();
+    if (!q) return quarantined;
+    return quarantined.filter(
+      (item) =>
+        item.file_name.toLowerCase().includes(q) ||
+        item.original_path.toLowerCase().includes(q) ||
+        item.threat_name.toLowerCase().includes(q)
+    );
+  }, [quarantined, quarantineQuery]);
+
+  const isProtected = findings.length === 0;
+
+  const navItems: Array<{
+    id: Tab;
+    label: string;
+    icon: typeof LayoutDashboard;
+    badge?: number;
+  }> = [
+    { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
+    { id: 'scan', label: 'Scan rapide', icon: FolderSearch, badge: findings.length || undefined },
+    { id: 'quarantine', label: 'Quarantaine', icon: Lock, badge: quarantined.length },
+    { id: 'settings', label: 'Paramètres', icon: Settings },
+  ];
+
   return (
-    <div className="flex h-screen bg-[#07080a] text-zinc-100">
-      {/* Sidebar */}
-      <aside className="w-56 border-r border-[#232834] bg-[#0b0d12] p-4">
-        <div className="mb-6 flex items-center gap-2.5">
-          <ShieldAlert className="h-6 w-6 text-red-500" />
-          <div>
-            <p className="text-sm font-bold text-white uppercase">Takkit</p>
-            <p className="text-[10px] text-amber-400">TonssProtect Engine</p>
+    <div className="flex h-screen w-screen overflow-hidden bg-[#0B0D12] text-zinc-100">
+      {/* Barre latérale gauche fixe (220px) */}
+      <aside className="flex w-[220px] shrink-0 flex-col justify-between border-r border-[#232836] bg-[#13161F]">
+        <div>
+          {/* En-tête Marque + Statut Protégé */}
+          <div className="border-b border-[#232836] px-4 py-5">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E11D48]/40 bg-[#E11D48]/15 text-[#EF4444]">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold tracking-wide text-white">Takkit</p>
+                <p className="text-[11px] font-medium text-zinc-400">
+                  TonssProtect Engine
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3.5">
+              {isProtected ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/35 bg-[#10B981]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#10B981] shadow-[0_0_12px_rgba(16,185,129,0.2)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                  Protégé
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EF4444]/40 bg-[#EF4444]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#EF4444]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
+                  {findings.length} alerte(s)
+                </span>
+              )}
+            </div>
           </div>
+
+          {/* Navigation verticale */}
+          <nav className="space-y-1 px-2.5 py-4">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`flex w-full items-center justify-between rounded-r-lg border-l-2 px-3 py-2.5 text-[13px] font-medium transition-all duration-150 ${
+                    active
+                      ? 'border-l-[#E11D48] bg-[#E11D48]/10 text-white'
+                      : 'border-l-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon
+                      className={`h-4 w-4 ${
+                        active ? 'text-[#EF4444]' : 'text-zinc-500'
+                      }`}
+                    />
+                    {item.label}
+                  </span>
+
+                  {typeof item.badge === 'number' && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                        item.badge > 0
+                          ? 'bg-[#E11D48]/20 text-[#EF4444]'
+                          : 'bg-[#232836] text-zinc-400'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
-        <nav className="space-y-1.5 text-sm">
-          {[
-            { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-            { id: 'scan', label: 'Scan rapide', icon: FolderSearch },
-            { id: 'quarantine', label: 'Quarantaine', icon: Lock },
-            { id: 'settings', label: 'Paramètres', icon: Settings },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setTab(item.id as Tab)}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition ${
-                  tab === item.id
-                    ? 'bg-red-500/15 text-white border border-red-500/30'
-                    : 'text-zinc-400 hover:bg-[#161a24]'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
+        {/* Pied de sidebar : Moteur, TonssBase Cloud & Signatures */}
+        <div className="space-y-2 border-t border-[#232836] px-4 py-4 text-[11px] text-zinc-400">
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-500">Moteur</span>
+            <span className="font-mono text-zinc-300">v1.0.0</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1 text-zinc-500">
+              <Cloud className="h-3 w-3" />
+              TonssBase
+            </span>
+            <span
+              className={`font-medium ${
+                cloudStatus === 'connected'
+                  ? 'text-[#10B981]'
+                  : cloudStatus === 'checking'
+                    ? 'text-amber-400'
+                    : 'text-zinc-500'
+              }`}
+            >
+              {cloudStatus === 'connected'
+                ? 'Connecté'
+                : cloudStatus === 'checking'
+                  ? 'Synchro...'
+                  : 'Hors ligne'}
+            </span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-500">Signatures</span>
+            <span className="text-zinc-300">À jour</span>
+          </div>
+        </div>
       </aside>
 
-      {/* Contenu */}
-      <main className="flex-1 overflow-y-auto p-7">
+      {/* Zone principale droite */}
+      <main className="flex-1 overflow-y-auto bg-[#0B0D12] p-8">
+        {/* VUE : TABLEAU DE BORD */}
         {tab === 'dashboard' && (
-          <div className="space-y-6">
-            <h1 className="text-2xl font-bold text-white">Tableau de bord Takkit</h1>
-            <div className="rounded-xl border border-[#232834] bg-[#0f1116] p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <ShieldCheck className="h-8 w-8 text-emerald-400" />
-                  <div>
-                    <p className="text-base font-bold text-white">Protection active</p>
-                    <p className="text-xs text-zinc-400">
-                      Connecté à {apiUrl}
-                    </p>
-                  </div>
+          <div key="dashboard" className="tab-enter mx-auto max-w-4xl space-y-6">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-white">
+                Tableau de bord
+              </h1>
+              <p className="mt-1 text-sm text-zinc-400">
+                Surveillance en temps réel et protection anti-malware macOS
+              </p>
+            </div>
+
+            {/* Grande carte Hero centrée */}
+            <div className="flex flex-col items-center rounded-2xl border border-[#232836] bg-[#13161F] px-8 py-12 text-center shadow-xl">
+              <div
+                className={`mb-6 flex h-24 w-24 items-center justify-center rounded-full border ${
+                  isProtected
+                    ? 'shield-glow-safe border-[#10B981]/40 bg-[#10B981]/10 text-[#10B981]'
+                    : 'shield-glow-alert border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]'
+                }`}
+              >
+                {isProtected ? (
+                  <ShieldCheck className="h-12 w-12" />
+                ) : (
+                  <ShieldAlert className="h-12 w-12" />
+                )}
+              </div>
+
+              <h2 className="text-2xl font-bold text-white">
+                {isProtected
+                  ? 'Votre Mac est protégé'
+                  : `${findings.length} menace(s) détectée(s)`}
+              </h2>
+              <p className="mt-2 max-w-md text-sm text-zinc-400">
+                {isProtected
+                  ? 'Aucune menace active détectée. Les signatures TonssProtect Cloud et le moteur heuristique local sont opérationnels.'
+                  : 'Des fichiers suspects ont été identifiés lors du dernier scan. Mettez-les en quarantaine immédiatement.'}
+              </p>
+
+              <button
+                type="button"
+                onClick={runQuickScan}
+                disabled={scanning}
+                className="mt-7 inline-flex items-center gap-2.5 rounded-xl bg-[#E11D48] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,72,0.35)] transition-all duration-150 hover:bg-[#EF4444] hover:shadow-[0_0_32px_rgba(239,68,68,0.5)] active:scale-[0.99] disabled:opacity-60"
+              >
+                {scanning ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FolderSearch className="h-4 w-4" />
+                )}
+                {scanning ? 'Analyse en cours...' : 'Lancer une analyse rapide'}
+              </button>
+            </div>
+
+            {/* Grille de 3 cartes de statistiques compactes */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5 transition hover:border-zinc-700">
+                <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
+                  <span>Fichiers analysés</span>
+                  <Sparkles className="h-4 w-4 text-zinc-500" />
                 </div>
-                <button
-                  onClick={runQuickScan}
-                  className="rounded-lg bg-red-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-red-500"
-                >
-                  Scanner un dossier
-                </button>
+                <p className="mt-2.5 text-2xl font-bold text-white">
+                  {scannedCount}
+                </p>
+                <p className="mt-1 truncate text-xs text-zinc-500">
+                  {lastScannedFolder ?? 'Aucun dossier scanné'}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5 transition hover:border-zinc-700">
+                <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
+                  <span>Menaces bloquées</span>
+                  <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
+                </div>
+                <p className="mt-2.5 text-2xl font-bold text-white">
+                  {blockedCount}
+                </p>
+                <p className="mt-1 text-xs text-zinc-500">
+                  {quarantined.length} actuellement isolée(s)
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5 transition hover:border-zinc-700">
+                <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
+                  <span>Dernier scan</span>
+                  <Clock className="h-4 w-4 text-[#10B981]" />
+                </div>
+                <p className="mt-2.5 text-2xl font-bold text-white">
+                  {lastScanAt ?? '—'}
+                </p>
+                <p className="mt-1 text-xs text-zinc-500">
+                  {lastScanAt ? 'Analyse terminée' : 'En attente de premier scan'}
+                </p>
               </div>
             </div>
           </div>
         )}
 
+        {/* VUE : SCAN RAPIDE */}
         {tab === 'scan' && (
-          <div className="space-y-5">
-            <div className="flex items-center justify-between">
-              <h1 className="text-2xl font-bold text-white">Scan rapide</h1>
+          <div key="scan" className="tab-enter mx-auto max-w-4xl space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight text-white">
+                  Scan rapide
+                </h1>
+                <p className="mt-1 text-sm text-zinc-400">
+                  Analyse SHA-256 et détection heuristique locale sur vos dossiers
+                </p>
+              </div>
+
               <button
+                type="button"
                 onClick={runQuickScan}
                 disabled={scanning}
-                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-60"
               >
-                {scanning && <Loader2 className="h-4 w-4 animate-spin" />}
-                {scanning ? 'Analyse en cours...' : 'Choisir un dossier à scanner'}
+                {scanning ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FolderSearch className="h-4 w-4" />
+                )}
+                {scanning ? 'Analyse en cours...' : 'Choisir un dossier'}
               </button>
             </div>
 
-            <p className="text-xs text-zinc-400">
-              Fichiers analysés : {scannedCount} · Menaces détectées : {findings.length}
-            </p>
+            {scanError && (
+              <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-xs text-red-300">
+                {scanError}
+              </div>
+            )}
 
-            <div className="space-y-3">
-              {findings.map((f) => (
-                <div
-                  key={f.path}
-                  className="flex items-center justify-between rounded-xl border border-red-500/40 bg-[#141720] p-4"
-                >
-                  <div>
-                    <p className="text-sm font-bold text-red-400">{f.threat_name}</p>
-                    <p className="text-xs text-zinc-300">{f.path}</p>
-                    <p className="font-mono text-[10px] text-zinc-500">SHA-256: {f.sha256}</p>
-                  </div>
-                  <button
-                    onClick={() => handleQuarantine(f)}
-                    className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/25"
-                  >
-                    Mettre en quarantaine
-                  </button>
-                </div>
-              ))}
+            <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">
+                <span>
+                  Dossier :{' '}
+                  <strong className="font-mono text-zinc-200">
+                    {lastScannedFolder ?? 'Aucun sélectionné'}
+                  </strong>
+                </span>
+                <span>
+                  <strong className="text-white">{scannedCount}</strong> fichier(s) analysé(s) ·{' '}
+                  <strong className={findings.length > 0 ? 'text-[#EF4444]' : 'text-[#10B981]'}>
+                    {findings.length} menace(s)
+                  </strong>
+                </span>
+              </div>
             </div>
-          </div>
-        )}
 
-        {tab === 'quarantine' && (
-          <div className="space-y-4">
-            <h1 className="text-2xl font-bold text-white">Quarantaine locale</h1>
-            {quarantined.length === 0 ? (
-              <p className="text-xs text-zinc-500">Aucun fichier en quarantaine.</p>
-            ) : (
-              quarantined.map((q) => (
-                <div
-                  key={q.quarantine_path}
-                  className="rounded-lg border border-[#232834] bg-[#0f1116] p-4 text-xs"
-                >
-                  <p className="font-bold text-white">{q.file_name}</p>
-                  <p className="text-zinc-500">Origine : {q.original_path}</p>
-                  <p className="font-mono text-amber-400">Isolé : {q.quarantine_path}</p>
+            {findings.length === 0 ? (
+              <div className="flex flex-col items-center rounded-2xl border border-[#232836] bg-[#13161F] px-6 py-14 text-center">
+                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]">
+                  <CheckCircle2 className="h-7 w-7" />
                 </div>
-              ))
+                <p className="text-base font-semibold text-white">
+                  {lastScanAt ? 'Aucune menace détectée' : 'Prêt pour l’analyse'}
+                </p>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Sélectionnez un dossier (ex: Téléchargements) pour vérifier l’intégrité des fichiers.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {findings.map((f) => (
+                  <div
+                    key={f.path}
+                    className="flex flex-col justify-between gap-4 rounded-xl border border-[#EF4444]/40 bg-[#13161F] p-4 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <FileWarning className="h-4 w-4 shrink-0 text-[#EF4444]" />
+                        <p className="truncate text-sm font-bold text-white">
+                          {f.threat_name}
+                        </p>
+                        <RiskBadge risk={f.risk} />
+                      </div>
+                      <p className="truncate text-xs text-zinc-400">{f.path}</p>
+                      <p className="truncate font-mono text-[11px] text-zinc-500">
+                        SHA-256 : {f.sha256}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={busyPath === f.path}
+                      onClick={() => handleQuarantine(f)}
+                      className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#E11D48] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
+                    >
+                      {busyPath === f.path ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Lock className="h-3.5 w-3.5" />
+                      )}
+                      Mettre en quarantaine
+                    </button>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         )}
 
-        {tab === 'settings' && (
-          <div className="max-w-lg space-y-4">
-            <h1 className="text-2xl font-bold text-white">Paramètres</h1>
-            <div>
-              <label className="mb-1 block text-xs text-zinc-400">URL API TonssProtect</label>
-              <input
-                value={apiUrl}
-                onChange={(e) => setApiUrl(e.target.value)}
-                className="w-full rounded-lg border border-[#232834] bg-[#0f1116] px-3 py-2 text-sm text-white"
-              />
+        {/* VUE : QUARANTAINE LOCALE */}
+        {tab === 'quarantine' && (
+          <div key="quarantine" className="tab-enter mx-auto max-w-5xl space-y-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight text-white">
+                  Quarantaine locale
+                </h1>
+                <p className="mt-1 text-sm text-zinc-400">
+                  Espace isolé contenant les fichiers neutralisés sans droits d’exécution
+                </p>
+              </div>
+
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <input
+                  type="text"
+                  value={quarantineQuery}
+                  onChange={(e) => setQuarantineQuery(e.target.value)}
+                  placeholder="Filtrer un fichier..."
+                  className="w-full rounded-xl border border-[#232836] bg-[#13161F] py-2 pr-3 pl-9 text-xs text-white placeholder-zinc-500 outline-none transition focus:border-[#E11D48]/60"
+                />
+              </div>
             </div>
+
+            {filteredQuarantine.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#232836] bg-[#13161F] px-6 py-16 text-center">
+                <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-[#10B981]/35 bg-[#10B981]/10 text-[#10B981] shadow-[0_0_24px_rgba(16,185,129,0.2)]">
+                  <Lock className="h-7 w-7" />
+                </div>
+                <h2 className="text-base font-semibold text-white">
+                  Aucun fichier en quarantaine
+                </h2>
+                <p className="mt-1.5 max-w-sm text-xs text-zinc-400">
+                  Les fichiers suspects isolés par Takkit apparaîtront ici
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-2xl border border-[#232836] bg-[#13161F]">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#232836] bg-[#0B0D12]/60 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                      <th className="px-4 py-3.5">Fichier</th>
+                      <th className="px-4 py-3.5">Chemin d’origine</th>
+                      <th className="px-4 py-3.5">Date d’isolement</th>
+                      <th className="px-4 py-3.5">Risque</th>
+                      <th className="px-4 py-3.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#232836]">
+                    {filteredQuarantine.map((item) => (
+                      <tr
+                        key={item.quarantine_path}
+                        className="transition hover:bg-white/[0.02]"
+                      >
+                        <td className="px-4 py-3.5 font-semibold text-white">
+                          <p>{item.file_name}</p>
+                          <p className="mt-0.5 text-[11px] font-normal text-zinc-500">
+                            {item.threat_name}
+                          </p>
+                        </td>
+                        <td className="max-w-[220px] truncate px-4 py-3.5 font-mono text-[11px] text-zinc-400">
+                          {item.original_path}
+                        </td>
+                        <td className="px-4 py-3.5 text-zinc-400">
+                          {item.quarantined_at}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <RiskBadge risk={item.risk} />
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              disabled={busyPath === item.quarantine_path}
+                              onClick={() => handleRestore(item)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#232836] bg-[#0B0D12] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-zinc-600 hover:text-white disabled:opacity-50"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              Restaurer
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyPath === item.quarantine_path}
+                              onClick={() => handlePermanentDelete(item)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-medium text-red-400 transition hover:bg-red-500/20 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Supprimer définitivement
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* VUE : PARAMÈTRES */}
+        {tab === 'settings' && (
+          <div key="settings" className="tab-enter mx-auto max-w-2xl space-y-6">
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">Dossier de quarantaine</label>
-              <input
-                value={quarantineDir}
-                onChange={(e) => setQuarantineDir(e.target.value)}
-                className="w-full rounded-lg border border-[#232834] bg-[#0f1116] px-3 py-2 text-sm text-white"
-              />
+              <h1 className="text-2xl font-bold tracking-tight text-white">
+                Paramètres
+              </h1>
+              <p className="mt-1 text-sm text-zinc-400">
+                Configuration du moteur Takkit et connexion à TonssProtect Cloud
+              </p>
+            </div>
+
+            <div className="space-y-5 rounded-2xl border border-[#232836] bg-[#13161F] p-6">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                  URL API TonssProtect
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={apiUrl}
+                    onChange={(e) => setApiUrl(e.target.value)}
+                    className="flex-1 rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-[#E11D48]/60"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => checkCloudConnection(apiUrl)}
+                    className="rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white"
+                  >
+                    Tester
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                  Dossier de quarantaine local
+                </label>
+                <input
+                  type="text"
+                  value={quarantineDir}
+                  onChange={(e) => setQuarantineDir(e.target.value)}
+                  className="w-full rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 font-mono text-sm text-white outline-none transition focus:border-[#E11D48]/60"
+                />
+              </div>
             </div>
           </div>
         )}

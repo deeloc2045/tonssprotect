@@ -27,6 +27,15 @@ struct QuarantineItem {
     file_name: String,
 }
 
+fn expand_tilde(input: &str) -> PathBuf {
+    if let Some(rest) = input.strip_prefix("~/") {
+        if let Ok(home) = std::env::var("HOME") {
+            return PathBuf::from(home).join(rest);
+        }
+    }
+    PathBuf::from(input)
+}
+
 fn compute_sha256_and_check_eicar(path: &Path) -> Result<(String, bool, Option<String>), String> {
     let mut file = File::open(path).map_err(|e| e.to_string())?;
     let mut hasher = Sha256::new();
@@ -55,7 +64,6 @@ fn compute_sha256_and_check_eicar(path: &Path) -> Result<(String, bool, Option<S
         ));
     }
 
-    // Détection heuristique basique de webshell PHP/JS obfusqué
     let lower = preview.to_lowercase();
     if (lower.contains("eval(base64_decode(") || lower.contains("shell_exec($_"))
         && path.extension().and_then(|s| s.to_str()) == Some("php")
@@ -72,7 +80,7 @@ fn compute_sha256_and_check_eicar(path: &Path) -> Result<(String, bool, Option<S
 
 #[tauri::command]
 fn scan_directory(dir_path: String) -> Result<Vec<ScannedFile>, String> {
-    let root = Path::new(&dir_path);
+    let root = expand_tilde(&dir_path);
     if !root.exists() {
         return Err("Le dossier sélectionné n'existe pas.".to_string());
     }
@@ -91,7 +99,6 @@ fn scan_directory(dir_path: String) -> Result<Vec<ScannedFile>, String> {
             Ok(m) => m,
             Err(_) => continue,
         };
-        // Ignore les fichiers > 50 Mo lors du scan rapide
         if meta.len() > 50 * 1024 * 1024 {
             continue;
         }
@@ -121,7 +128,7 @@ fn quarantine_file(file_path: String, quarantine_dir: String) -> Result<Quaranti
         return Err("Fichier introuvable.".to_string());
     }
 
-    let q_dir = PathBuf::from(&quarantine_dir);
+    let q_dir = expand_tilde(&quarantine_dir);
     fs::create_dir_all(&q_dir).map_err(|e| e.to_string())?;
 
     let file_name = src
@@ -148,10 +155,57 @@ fn quarantine_file(file_path: String, quarantine_dir: String) -> Result<Quaranti
     })
 }
 
+#[tauri::command]
+fn restore_quarantined_file(quarantine_path: String, original_path: String) -> Result<(), String> {
+    let src = Path::new(&quarantine_path);
+    if !src.exists() {
+        return Err("Fichier en quarantaine introuvable.".to_string());
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(src, fs::Permissions::from_mode(0o644)).map_err(|e| e.to_string())?;
+    }
+
+    let dest = Path::new(&original_path);
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+
+    fs::rename(src, dest).or_else(|_| {
+        fs::copy(src, dest).map_err(|e| e.to_string())?;
+        fs::remove_file(src).map_err(|e| e.to_string())
+    })?;
+
+    Ok(())
+}
+
+#[tauri::command]
+fn delete_quarantined_file(quarantine_path: String) -> Result<(), String> {
+    let src = Path::new(&quarantine_path);
+    if !src.exists() {
+        return Ok(());
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(src, fs::Permissions::from_mode(0o600));
+    }
+
+    fs::remove_file(src).map_err(|e| e.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![scan_directory, quarantine_file])
+        .invoke_handler(tauri::generate_handler![
+            scan_directory,
+            quarantine_file,
+            restore_quarantined_file,
+            delete_quarantined_file
+        ])
         .run(tauri::generate_context!())
         .expect("Erreur au démarrage de Takkit Desktop");
 }

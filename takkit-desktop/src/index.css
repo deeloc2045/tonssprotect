@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --bg-main: #0B0D12;
+    --bg-surface: #13161F;
+    --border-subtle: #232836;
+    --accent-red: #E11D48;
+    --accent-emerald: #10B981;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background-color: #0B0D12;
+    color: #F3F4F6;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+  }
+}
+
+@keyframes shield-pulse {
+  0%, 100% {
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.22), inset 0 0 12px rgba(16, 185, 129, 0.12);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 42px rgba(16, 185, 129, 0.42), inset 0 0 18px rgba(16, 185, 129, 0.2);
+    transform: scale(1.03);
+  }
+}
+
+@keyframes alert-pulse {
+  0%, 100% {
+    box-shadow: 0 0 24px rgba(239, 68, 68, 0.28), inset 0 0 12px rgba(239, 68, 68, 0.15);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 44px rgba(239, 68, 68, 0.5), inset 0 0 18px rgba(239, 68, 68, 0.25);
+    transform: scale(1.03);
+  }
+}
+
+@keyframes tab-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.shield-glow-safe {
+  animation: shield-pulse 3.2s ease-in-out infinite;
+}
+
+.shield-glow-alert {
+  animation: alert-pulse 2s ease-in-out infinite;
+}
+
+.tab-enter {
+  animation: tab-fade-in 0.2s ease-out forwards;
+}
+
+/* Scrollbar macOS sombre */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #232836;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #333a4f;
+}
