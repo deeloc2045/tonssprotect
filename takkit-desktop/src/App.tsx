@@ -258,6 +258,7 @@ export default function App() {
   useEffect(() => {
     checkCloudConnection();
     loadTrash();
+    loadApps();
   }, []);
 
   async function loadApps() {
@@ -1111,31 +1112,43 @@ export default function App() {
         {tab === 'uninstall' && (
           <div key="uninstall" className="tab-enter mx-auto max-w-4xl space-y-6">
             <ModuleHero
-              title="Désinstallateur d’applications"
-              subtitle="Supprimez complètement les applications inutiles ou indésirables de votre Mac."
+              title="Désinstallateur"
+              subtitle="Supprimez intégralement les applications, y compris les fichiers associés."
               features={[
                 {
                   icon: PackageX,
-                  title: 'Inventaire complet des apps',
-                  desc: 'Analyse les dossiers /Applications et ~/Applications avec calcul de la taille.',
+                  title: 'Désinstallez correctement les applications',
+                  desc: 'Supprimez facilement toutes sortes d’applications, ainsi que tous leurs résidus.',
                 },
                 {
                   icon: Trash2,
-                  title: 'Suppression propre',
-                  desc: 'Déplace l’application sélectionnée vers la corbeille système en un clic.',
+                  title: 'Contrôle complet',
+                  desc: 'Visualisez la taille de chaque application avant de la déplacer vers la corbeille.',
                 },
               ]}
-              metaTop={`Applications détectées : ${appsLoaded ? apps.length : 'Cliquez sur Analyser'}`}
+              metaTop={`Applications détectées : ${apps.length}`}
               metaBottom="Portée : /Applications & ~/Applications"
-              accentGlowClass="border-amber-500/35 bg-amber-500/10 text-amber-400"
+              accentGlowClass="border-sky-500/35 bg-sky-500/10 text-sky-400 shadow-[0_0_40px_rgba(56,189,248,0.2)]"
               emblem={<PackageX className="h-20 w-20" />}
-              actionLabel={loadingApps ? '...' : 'Analyser'}
+              actionLabel={loadingApps ? '...' : 'Actualiser'}
               actionDisabled={loadingApps}
               onAction={loadApps}
+              secondaryAction={
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppsLoaded(true);
+                    document.getElementById('apps-list')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="rounded-xl bg-[#38BDF8] px-4 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
+                >
+                  Voir les {apps.length} applications...
+                </button>
+              }
             />
 
             {appsLoaded && (
-              <div className="space-y-4">
+              <div id="apps-list" className="space-y-4">
                 <input
                   type="text"
                   value={appQuery}
