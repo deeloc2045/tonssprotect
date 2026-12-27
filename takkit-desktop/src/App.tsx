@@ -40,6 +40,7 @@ import {
   Plus,
   Minus,
   Bot,
+  BarChart3,
 } from 'lucide-react';
 
 type SettingsTab =
@@ -50,6 +51,7 @@ type SettingsTab =
   | 'assistant'
   | 'protection'
   | 'disk'
+  | 'stats'
   | 'exclusions';
 
 interface LinkCheckResult {
@@ -404,6 +406,10 @@ export default function App() {
   const [showMenuBarIcon, setShowMenuBarIcon] = useState<boolean>(() => localStorage.getItem('takkit_menu_icon') !== 'false');
   const [assistantSilent, setAssistantSilent] = useState<boolean>(() => localStorage.getItem('takkit_assistant_silent') === 'true');
   useEffect(() => { localStorage.setItem('takkit_assistant_silent', String(assistantSilent)); }, [assistantSilent]);
+  const [statsCollect, setStatsCollect] = useState<boolean>(() => localStorage.getItem('takkit_stats_collect') === 'true');
+  const [statsShare, setStatsShare] = useState<boolean>(() => localStorage.getItem('takkit_stats_share') === 'true');
+  useEffect(() => { localStorage.setItem('takkit_stats_collect', String(statsCollect)); }, [statsCollect]);
+  useEffect(() => { localStorage.setItem('takkit_stats_share', String(statsShare)); }, [statsShare]);
   const [protectionPrefs, setProtectionPrefs] = useState<{
     realtime: boolean;
     scanDmg: boolean;
@@ -2307,12 +2313,13 @@ export default function App() {
                         assistant: 'Assistant',
                         protection: 'Protection',
                         disk: 'Accès au disque',
+                        stats: 'Statistiques d’utilisation',
                         exclusions: 'Liste d’exclusion',
                       } as Record<SettingsTab, string>
                     )[settingsTab]
                   }
                 </p>
-                <div className="grid grid-cols-8 gap-1">
+                <div className="grid grid-cols-9 gap-1">
                   {(
                     [
                       { id: 'general', label: 'Général', icon: Settings },
@@ -2322,6 +2329,7 @@ export default function App() {
                       { id: 'assistant', label: 'Assistant', icon: Bot },
                       { id: 'protection', label: 'Protection', icon: Shield },
                       { id: 'disk', label: 'Accès disque', icon: HardDrive },
+                      { id: 'stats', label: 'Statistiques', icon: BarChart3 },
                       { id: 'exclusions', label: 'Exclusions', icon: Ban },
                     ] as const
                   ).map((item) => {
@@ -3100,6 +3108,49 @@ export default function App() {
                           <span className="text-[11px] text-[#10B981]">{diskAccessStatus}</span>
                         )}
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {settingsTab === 'stats' && (
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+                    <div className="flex flex-col items-center pt-2 text-center md:col-span-3">
+                      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500/80 to-purple-700/90 text-white shadow-[0_0_28px_rgba(192,38,211,0.3)]">
+                        <BarChart3 className="h-11 w-11" />
+                      </div>
+                      <p className="mt-3 text-xs font-semibold text-white">
+                        Collecte de statistiques
+                      </p>
+                      <label className="mt-3 flex items-center gap-2 text-[11px] text-zinc-300">
+                        <input
+                          type="checkbox"
+                          checked={statsCollect}
+                          onChange={(e) => setStatsCollect(e.target.checked)}
+                          className="h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <span>Activer la collecte</span>
+                      </label>
+                    </div>
+
+                    <div className="space-y-4 md:col-span-9">
+                      <p className="leading-relaxed text-zinc-300">
+                        Takkit respecte votre vie privée et fonctionne sans télémétrie intrusive. Vous pouvez activer ou désactiver totalement les statistiques locales à tout moment.
+                      </p>
+
+                      <label className="flex items-start gap-2.5 pt-1">
+                        <input
+                          type="checkbox"
+                          checked={statsShare}
+                          onChange={(e) => setStatsShare(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <div>
+                          <p className="font-medium text-white">Partager mes statistiques d’utilisation</p>
+                          <p className="mt-0.5 text-[11px] text-zinc-400">
+                            Aide Tonss Production à améliorer la précision de détection et les prochaines mises à jour.
+                          </p>
+                        </div>
+                      </label>
                     </div>
                   </div>
                 )}
