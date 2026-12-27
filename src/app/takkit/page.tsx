@@ -6,7 +6,6 @@ import {
   Lock,
   Flame,
   Telescope,
-  ArrowUpRight,
   Cpu,
   Bug,
   EyeOff,
@@ -70,13 +69,12 @@ export default function TakkitPage() {
             </a>
           </nav>
 
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#232836] bg-[#11131C] px-3.5 py-2 text-xs font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-white"
+          <a
+            href="#telechargement"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
           >
-            Console SOC
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </Link>
+            Télécharger
+          </a>
         </div>
       </header>
 
@@ -163,7 +161,7 @@ export default function TakkitPage() {
                     Votre appareil est protégé
                   </p>
                   <p className="mt-1 text-[11px] text-zinc-400">
-                    Signatures TonssBase synchronisées
+                    Protection en ligne active
                   </p>
                   <div className="mt-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#38BDF8]/60 bg-[#1B2232] text-[10px] font-bold text-white shadow-[0_0_18px_rgba(56,189,248,0.25)]">
                     Analyser
