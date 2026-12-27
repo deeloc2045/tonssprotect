@@ -855,9 +855,11 @@ export default function App() {
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="border-b border-[#232836] px-4 py-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E11D48]/40 bg-[#E11D48]/15 text-[#EF4444]">
-                <ShieldAlert className="h-5 w-5" />
-              </div>
+              <img
+                src="./logo-takkit.svg"
+                alt="Logo Takkit"
+                className="h-9 w-9 shrink-0 object-contain"
+              />
               <div>
                 <p className="text-sm font-bold tracking-wide text-white">Takkit</p>
                 <p className="text-[11px] font-medium text-zinc-400">

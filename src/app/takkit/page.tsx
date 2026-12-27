@@ -38,9 +38,11 @@ export default function TakkitPage() {
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#07080C]/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link href="/takkit" className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E11D48]/40 bg-[#E11D48]/15 text-[#EF4444]">
-              <ShieldAlert className="h-5 w-5" />
-            </div>
+            <img
+              src="/logo-takkit.svg"
+              alt="Logo Takkit"
+              className="h-9 w-9 shrink-0 object-contain"
+            />
             <div className="leading-tight">
               <span className="text-sm font-bold tracking-wide text-white">
                 Takkit

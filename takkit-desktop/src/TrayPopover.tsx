@@ -236,9 +236,13 @@ export default function TrayPopover() {
         <button
           type="button"
           onClick={() => openMain('nav_dashboard')}
-          className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E11D48]/15 text-[#EF4444] transition hover:bg-[#E11D48]/25"
+          className="flex h-7 w-7 items-center justify-center rounded-lg transition hover:opacity-85"
         >
-          <ShieldCheck className="h-4 w-4" />
+          <img
+            src="./logo-takkit.svg"
+            alt="Logo Takkit"
+            className="h-7 w-7 object-contain"
+          />
         </button>
         <button
           type="button"
