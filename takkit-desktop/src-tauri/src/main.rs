@@ -936,7 +936,22 @@ fn main() {
 
             let help_menu = SubmenuBuilder::new(app, "Aide")
                 .item(
-                    &MenuItemBuilder::with_id("about_takkit", "Centre TonssProtect")
+                    &MenuItemBuilder::with_id("open_takkit_web", "Aide de Takkit")
+                        .accelerator("CmdOrCtrl+Shift+/")
+                        .build(app)?,
+                )
+                .item(
+                    &MenuItemBuilder::with_id("open_settings", "À propos de l’accès complet au disque")
+                        .build(app)?,
+                )
+                .separator()
+                .item(
+                    &MenuItemBuilder::with_id("open_takkit_web", "Site TonssProtect")
+                        .build(app)?,
+                )
+                .separator()
+                .item(
+                    &MenuItemBuilder::with_id("scan_file", "Envoyer / Analyser un fichier malveillant...")
                         .build(app)?,
                 )
                 .build()?;
@@ -958,6 +973,17 @@ fn main() {
         })
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();
+            if id == "open_takkit_web" {
+                #[cfg(target_os = "macos")]
+                let _ = Command::new("open")
+                    .arg("https://tonssprotect.tonssproduction.com/takkit")
+                    .spawn();
+                #[cfg(target_os = "windows")]
+                let _ = Command::new("cmd")
+                    .args(["/C", "start", "https://tonssprotect.tonssproduction.com/takkit"])
+                    .spawn();
+                return;
+            }
             if id == "win_center" {
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.center();
