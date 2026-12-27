@@ -66,6 +66,20 @@ export async function GET() {
     ...Array.from(subByEmail.keys()),
   ]);
 
+  try {
+    const admin = createTonssBaseAdminClient();
+    const { data: dbAccounts } = await admin
+      .from('takkit_accounts')
+      .select('email');
+    if (Array.isArray(dbAccounts)) {
+      for (const row of dbAccounts) {
+        if (row?.email) allEmails.add(String(row.email).toLowerCase());
+      }
+    }
+  } catch {
+    // ignore
+  }
+
   const users = Array.from(allEmails).map((email) => {
     const sub = subByEmail.get(email);
     const expiresAt = sub?.expires_at ?? null;

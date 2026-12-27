@@ -342,6 +342,26 @@ CREATE POLICY "Users can view own subscription"
   USING (auth.uid() = user_id);
 
 -- ============================================================================
+-- 12. COMPTES UTILISATEURS TAKKIT (INSCRIPTION / CONNEXION)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.takkit_accounts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email text NOT NULL UNIQUE,
+  password_salt text NOT NULL,
+  password_hash text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.takkit_accounts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "takkit_accounts_admin_all" ON public.takkit_accounts;
+CREATE POLICY "takkit_accounts_admin_all"
+  ON public.takkit_accounts FOR ALL
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- ============================================================================
 -- 10. DROITS POSTGRESQL POUR TONSSBASE AUTO-HÉBERGÉ (authenticated / service_role)
 -- ============================================================================
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
