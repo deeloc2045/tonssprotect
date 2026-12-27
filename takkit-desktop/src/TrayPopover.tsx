@@ -1,0 +1,260 @@
+import { useEffect, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import {
+  ShieldCheck,
+  HardDrive,
+  Cpu,
+  BatteryCharging,
+  MemoryStick,
+  Wifi,
+  Settings,
+  Bug,
+  Monitor,
+  Check,
+  RefreshCw,
+} from 'lucide-react';
+
+interface TrayStats {
+  disk_free: string;
+  ram_free: string;
+  cpu_load: string;
+  battery: string;
+}
+
+export default function TrayPopover() {
+  const [stats, setStats] = useState<TrayStats>({
+    disk_free: '—',
+    ram_free: '—',
+    cpu_load: '—',
+    battery: '—',
+  });
+  const [cloudOk, setCloudOk] = useState<boolean | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  async function refresh() {
+    try {
+      const data = await invoke<TrayStats>('get_tray_system_stats');
+      setStats(data);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function checkUpdates() {
+    setChecking(true);
+    try {
+      const res = await fetch(
+        'https://tonssprotect.tonssproduction.com/api/takkit/check-hash?sha256=275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f'
+      );
+      setCloudOk(res.ok);
+    } catch {
+      setCloudOk(false);
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  useEffect(() => {
+    refresh();
+    checkUpdates();
+    const timer = setInterval(refresh, 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  async function openMain(action?: string) {
+    await invoke('open_main_window', { action: action ?? null });
+  }
+
+  return (
+    <div className="flex h-screen w-screen flex-col justify-between overflow-hidden rounded-xl border border-[#232836] bg-[#11131C] p-4 text-zinc-100 shadow-2xl">
+      <div className="space-y-4 overflow-y-auto pr-0.5">
+        {/* Recommandations */}
+        <div>
+          <h2 className="mb-2.5 text-xs font-bold tracking-wide text-zinc-200">
+            Recommandations
+          </h2>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <Monitor className="mb-2 h-4 w-4 text-zinc-300" />
+                <p className="text-[11px] leading-snug text-zinc-300">
+                  Faites de la place en effaçant les fichiers inutiles.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('nav_privacy')}
+                className="mt-3 w-full rounded-lg bg-[#FACC15] px-2 py-1.5 text-[11px] font-bold text-[#0B0D12] transition hover:bg-yellow-300"
+              >
+                Libérez de l’espace
+              </button>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <Bug className="mb-2 h-4 w-4 text-[#EF4444]" />
+                <p className="text-[11px] leading-snug text-zinc-300">
+                  Lancez une analyse pour détecter d’éventuelles menaces.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('scan_quick')}
+                className="mt-3 w-full rounded-lg bg-[#FACC15] px-2 py-1.5 text-[11px] font-bold text-[#0B0D12] transition hover:bg-yellow-300"
+              >
+                Lancer l’Analyse
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Vue d'ensemble */}
+        <div className="space-y-2.5">
+          <h2 className="text-xs font-bold tracking-wide text-zinc-200">
+            Vue d’ensemble du système
+          </h2>
+
+          {/* Protection Takkit */}
+          <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#10B981]/20 text-[#10B981]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                </div>
+                <span className="text-xs font-bold text-white">
+                  Protection Takkit
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#10B981]">
+                <Check className="h-3 w-3" /> Protégé
+              </span>
+            </div>
+            <p className="mt-2 text-[11px] font-medium text-zinc-300">
+              Surveillance des maliciels activée
+            </p>
+            <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-400">
+              <span>
+                TonssBase Cloud :{' '}
+                <strong className={cloudOk ? 'text-[#10B981]' : 'text-zinc-400'}>
+                  {cloudOk === null ? '...' : cloudOk ? 'À jour' : 'Hors ligne'}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={checkUpdates}
+                disabled={checking}
+                className="inline-flex items-center gap-1 font-semibold text-zinc-200 hover:text-white"
+              >
+                {checking && <RefreshCw className="h-2.5 w-2.5 animate-spin" />}
+                Vérifier
+              </button>
+            </div>
+          </div>
+
+          {/* 4 cartes système 2x2 */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div className="flex items-center gap-2">
+                <HardDrive className="h-4 w-4 text-zinc-300" />
+                <span className="text-xs font-bold text-white">Disque</span>
+              </div>
+              <p className="mt-1 text-[11px] text-amber-400">
+                Disponible : {stats.disk_free}
+              </p>
+              <button
+                type="button"
+                onClick={() => openMain('nav_trash')}
+                className="mt-1.5 text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                Libérer
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div className="flex items-center gap-2">
+                <MemoryStick className="h-4 w-4 text-zinc-300" />
+                <span className="text-xs font-bold text-white">Mémoire</span>
+              </div>
+              <p className="mt-1 text-[11px] text-zinc-400">
+                Disponible : {stats.ram_free}
+              </p>
+              <button
+                type="button"
+                onClick={() => openMain('nav_maintenance')}
+                className="mt-1.5 text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                Libérer
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <BatteryCharging className="h-4 w-4 text-[#10B981]" />
+                  <span className="text-xs font-bold text-white">Batterie</span>
+                </div>
+                <span className="font-mono text-[11px] text-zinc-200">
+                  {stats.battery}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-zinc-400">État normal</p>
+            </div>
+
+            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Cpu className="h-4 w-4 text-zinc-300" />
+                  <span className="text-xs font-bold text-white">Processeur</span>
+                </div>
+                <span className="font-mono text-[11px] text-amber-400">
+                  {stats.cpu_load}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-zinc-400">Charge active</p>
+            </div>
+          </div>
+
+          {/* Réseau / TonssProtect */}
+          <div className="flex items-center justify-between rounded-xl border border-[#232836] bg-[#181B26] px-3.5 py-2.5">
+            <div className="flex items-center gap-2">
+              <Wifi className="h-4 w-4 text-[#10B981]" />
+              <span className="text-xs font-bold text-white">Réseau & Protection</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => openMain('nav_telescope')}
+              className="text-[11px] font-semibold text-zinc-200 hover:text-white"
+            >
+              Inspecter
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Pied de fenêtre */}
+      <div className="mt-3 flex items-center justify-between border-t border-[#232836] pt-3">
+        <button
+          type="button"
+          onClick={() => openMain('nav_dashboard')}
+          className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E11D48]/15 text-[#EF4444] transition hover:bg-[#E11D48]/25"
+        >
+          <ShieldCheck className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => openMain('nav_dashboard')}
+          className="text-xs font-bold text-white transition hover:text-[#EF4444]"
+        >
+          Ouvrir Takkit
+        </button>
+        <button
+          type="button"
+          onClick={() => openMain('open_settings')}
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/5 hover:text-white"
+        >
+          <Settings className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}

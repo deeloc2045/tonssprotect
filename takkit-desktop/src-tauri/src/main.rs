@@ -7,7 +7,8 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
-use tauri::{Emitter, Manager};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{Emitter, Manager, PhysicalPosition, WindowEvent};
 use walkdir::WalkDir;
 
 const EICAR_SIGNATURE: &str =
@@ -796,6 +797,113 @@ async fn run_maintenance_task(task_id: String) -> Result<String, String> {
     .map_err(|e| e.to_string())?
 }
 
+#[derive(Serialize)]
+struct TraySystemStats {
+    disk_free: String,
+    ram_free: String,
+    cpu_load: String,
+    battery: String,
+}
+
+#[tauri::command]
+fn get_tray_system_stats() -> TraySystemStats {
+    #[cfg(target_os = "macos")]
+    let disk_free = Command::new("df")
+        .args(["-h", "/"])
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .nth(1)
+                .and_then(|l| l.split_whitespace().nth(3))
+                .map(|v| format!("{v}o"))
+                .unwrap_or_else(|| "N/A".to_string())
+        })
+        .unwrap_or_else(|_| "N/A".to_string());
+
+    #[cfg(not(target_os = "macos"))]
+    let disk_free = "Disponible".to_string();
+
+    #[cfg(target_os = "macos")]
+    let ram_free = Command::new("vm_stat")
+        .output()
+        .map(|o| {
+            let text = String::from_utf8_lossy(&o.stdout);
+            let mut free_pages: u64 = 0;
+            for line in text.lines() {
+                if line.starts_with("Pages free:") || line.starts_with("Pages inactive:") {
+                    if let Some(num) = line.split(':').nth(1) {
+                        free_pages += num.trim().trim_end_matches('.').parse::<u64>().unwrap_or(0);
+                    }
+                }
+            }
+            let gb = (free_pages * 4096) as f64 / (1024.0 * 1024.0 * 1024.0);
+            format!("{:.2} Go", gb)
+        })
+        .unwrap_or_else(|_| "N/A".to_string());
+
+    #[cfg(not(target_os = "macos"))]
+    let ram_free = "Disponible".to_string();
+
+    #[cfg(target_os = "macos")]
+    let cpu_load = Command::new("ps")
+        .args(["-A", "-o", "%cpu"])
+        .output()
+        .map(|o| {
+            let sum: f64 = String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .skip(1)
+                .filter_map(|l| l.trim().parse::<f64>().ok())
+                .sum();
+            let normalized = (sum / 4.0).min(100.0);
+            format!("{:.0} %", normalized)
+        })
+        .unwrap_or_else(|_| "—".to_string());
+
+    #[cfg(not(target_os = "macos"))]
+    let cpu_load = "—".to_string();
+
+    #[cfg(target_os = "macos")]
+    let battery = Command::new("pmset")
+        .args(["-g", "batt"])
+        .output()
+        .map(|o| {
+            let text = String::from_utf8_lossy(&o.stdout);
+            text.lines()
+                .nth(1)
+                .and_then(|l| l.split('\t').nth(1))
+                .and_then(|s| s.split(';').next())
+                .map(|s| s.trim().to_string())
+                .unwrap_or_else(|| "Secteur".to_string())
+        })
+        .unwrap_or_else(|_| "Secteur".to_string());
+
+    #[cfg(not(target_os = "macos"))]
+    let battery = "Secteur".to_string();
+
+    TraySystemStats {
+        disk_free,
+        ram_free,
+        cpu_load,
+        battery,
+    }
+}
+
+#[tauri::command]
+fn open_main_window(app: tauri::AppHandle, action: Option<String>) {
+    if let Some(tray) = app.get_webview_window("tray") {
+        let _ = tray.hide();
+    }
+    if let Some(main_win) = app.get_webview_window("main") {
+        let _ = main_win.unminimize();
+        let _ = main_win.show();
+        let _ = main_win.set_focus();
+    }
+    if let Some(act) = action {
+        let _ = app.emit("menu-action", act);
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -969,7 +1077,46 @@ fn main() {
                 .build()?;
 
             app.set_menu(menu)?;
+
+            // Icône dans la barre de menu macOS / zone de notification Windows
+            let mut tray_builder = TrayIconBuilder::new()
+                .tooltip("Takkit Antivirus — TonssProtect")
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        position,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(win) = app.get_webview_window("tray") {
+                            if win.is_visible().unwrap_or(false) {
+                                let _ = win.hide();
+                            } else {
+                                let x = (position.x as i32) - 190;
+                                let y = (position.y as i32) + 8;
+                                let _ = win.set_position(PhysicalPosition::new(x.max(12), y.max(12)));
+                                let _ = win.show();
+                                let _ = win.set_focus();
+                            }
+                        }
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon().cloned() {
+                tray_builder = tray_builder.icon(icon);
+            }
+            let _ = tray_builder.build(app)?;
+
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == "tray" {
+                if let WindowEvent::Focused(false) = event {
+                    let _ = window.hide();
+                }
+            }
         })
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();
@@ -1015,7 +1162,9 @@ fn main() {
             list_optimization_items,
             toggle_launch_agent,
             quit_process,
-            run_maintenance_task
+            run_maintenance_task,
+            get_tray_system_stats,
+            open_main_window
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au démarrage de Takkit Desktop");
