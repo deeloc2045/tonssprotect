@@ -24,6 +24,7 @@ import {
   PackageX,
   RefreshCw,
   Bug,
+  Eye,
   EyeOff,
   Trash,
   Telescope,
@@ -565,6 +566,7 @@ export default function App() {
   const [subEmail, setSubEmail] = useState<string>(() => localStorage.getItem('takkit_sub_email') ?? '');
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [localTrialStart] = useState<number>(() => {
@@ -1647,13 +1649,23 @@ export default function App() {
                 placeholder="Adresse e-mail"
                 className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3.5 py-2.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
               />
-              <input
-                type="password"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="Mot de passe"
-                className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3.5 py-2.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
-              />
+              <div className="relative">
+                <input
+                  type={showLoginPassword ? 'text' : 'password'}
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="Mot de passe"
+                  className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3.5 py-2.5 pr-10 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPassword((v) => !v)}
+                  aria-label={showLoginPassword ? 'Masquer' : 'Afficher'}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-zinc-400 hover:text-white"
+                >
+                  {showLoginPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                </button>
+              </div>
               {loginError && (
                 <p className="text-xs text-red-400">{loginError}</p>
               )}

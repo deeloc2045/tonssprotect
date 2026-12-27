@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { initializePaddle } from '@paddle/paddle-js';
-import { CreditCard, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { CreditCard, CheckCircle2, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 
 export function TakkitPricingSection() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loadingPlan, setLoadingPlan] = useState<'register' | 'monthly' | 'yearly' | null>(
     null
   );
@@ -165,13 +166,23 @@ export function TakkitPricingSection() {
               placeholder="E-mail (pour inscription / abonnement)"
               className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
             />
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Mot de passe (6+ car.)"
-              className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Mot de passe (6+ car.)"
+                className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 pr-11 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                className="absolute inset-y-0 right-0 flex items-center px-3.5 text-zinc-400 hover:text-white"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
           <button
             type="button"
