@@ -303,6 +303,83 @@ export default function TakkitPage() {
             <span className="font-mono text-zinc-500">macOS · Windows · Android</span>
           </div>
         </section>
+
+        {/* FORMULES & ABONNEMENTS */}
+        <section id="abonnements" className="pb-24">
+          <div className="mb-10 text-center">
+            <p className="font-mono text-xs uppercase tracking-widest text-amber-400">
+              Accès & Abonnement Takkit
+            </p>
+            <h2 className="mt-1 text-3xl font-bold tracking-tight text-white">
+              Commencez avec 7 jours gratuits.
+            </h2>
+            <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-400">
+              Un seul accès pour protéger votre Mac, votre PC Windows et votre appareil Android.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+            <div className="glass-panel rounded-2xl p-6">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#10B981]">
+                Découverte
+              </p>
+              <h3 className="mt-2 text-xl font-bold text-white">7 jours gratuits</h3>
+              <p className="mt-2 text-3xl font-extrabold text-white">
+                0 € <span className="text-xs font-normal text-zinc-400">/ 7 jours</span>
+              </p>
+              <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+                Accès complet à toutes les protections : analyse en temps réel, pare-feu strict, quarantaine et entretien.
+              </p>
+              <a
+                href="#telechargement"
+                className="mt-6 block rounded-xl border border-white/15 bg-white/[0.06] py-2.5 text-center text-xs font-semibold text-white transition hover:bg-white/[0.12]"
+              >
+                Démarrer l’essai gratuit
+              </a>
+            </div>
+
+            <div className="glass-panel rounded-2xl p-6">
+              <p className="text-xs font-semibold uppercase tracking-wider text-sky-400">
+                Souplesse
+              </p>
+              <h3 className="mt-2 text-xl font-bold text-white">Abonnement Mensuel</h3>
+              <p className="mt-2 text-3xl font-extrabold text-white">
+                4,99 € <span className="text-xs font-normal text-zinc-400">/ mois</span>
+              </p>
+              <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+                Protection continue sans engagement, mises à jour automatiques et pare-feu anti-pistage inclus.
+              </p>
+              <a
+                href="#telechargement"
+                className="mt-6 block rounded-xl border border-white/15 bg-white/[0.06] py-2.5 text-center text-xs font-semibold text-white transition hover:bg-white/[0.12]"
+              >
+                Choisir Mensuel
+              </a>
+            </div>
+
+            <div className="glass-elevated relative rounded-2xl border border-[#E11D48]/50 p-6 shadow-[0_0_32px_rgba(225,29,72,0.18)]">
+              <span className="absolute -top-3 right-5 rounded-full bg-[#E11D48] px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                Économisez 33 %
+              </span>
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+                Recommandé
+              </p>
+              <h3 className="mt-2 text-xl font-bold text-white">Abonnement Annuel</h3>
+              <p className="mt-2 text-3xl font-extrabold text-white">
+                39,99 € <span className="text-xs font-normal text-zinc-400">/ an</span>
+              </p>
+              <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+                Protection intégrale toute l’année sur macOS, Windows et Android avec support prioritaire.
+              </p>
+              <a
+                href="#telechargement"
+                className="mt-6 block rounded-xl bg-[#E11D48] py-2.5 text-center text-xs font-semibold text-white transition hover:bg-[#BE123C]"
+              >
+                Choisir Annuel
+              </a>
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer className="border-t border-white/[0.06] py-8">

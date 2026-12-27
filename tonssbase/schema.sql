@@ -276,7 +276,31 @@ VALUES (
 ON CONFLICT (sha256_hash) DO NOTHING;
 
 -- ============================================================================
--- 9. DROITS POSTGRESQL POUR TONSSBASE AUTO-HÉBERGÉ (authenticated / service_role)
+-- 9. ABONNEMENTS TAKKIT (7 JOURS GRATUITS, MENSUEL, ANNUEL)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.takkit_subscriptions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email text NOT NULL,
+  device_id text NOT NULL UNIQUE,
+  plan text NOT NULL CHECK (plan IN ('trial_7d', 'monthly', 'yearly')),
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'expired', 'cancelled')),
+  trial_used boolean NOT NULL DEFAULT false,
+  trial_ends_at timestamptz,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.takkit_subscriptions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "takkit_subscriptions_admin_all" ON public.takkit_subscriptions;
+CREATE POLICY "takkit_subscriptions_admin_all"
+  ON public.takkit_subscriptions FOR ALL
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- ============================================================================
+-- 10. DROITS POSTGRESQL POUR TONSSBASE AUTO-HÉBERGÉ (authenticated / service_role)
 -- ============================================================================
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
