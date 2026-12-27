@@ -361,6 +361,44 @@ export default function App() {
   const [scanScopeView, setScanScopeView] = useState<'smart' | 'system'>('smart');
   const [notifyThreats, setNotifyThreats] = useState<boolean>(() => localStorage.getItem('takkit_notify_threats') !== 'false');
   const [notifyReminders, setNotifyReminders] = useState<boolean>(() => localStorage.getItem('takkit_notify_reminders') !== 'false');
+  const [notifPrefs, setNotifPrefs] = useState<{
+    remindFreq: string;
+    diskThreshold: string;
+    trashThreshold: string;
+    junkThreshold: string;
+    uninstallPrompt: boolean;
+    frozenAppAlert: boolean;
+    lowRamAlert: boolean;
+    appUpdatesAlert: boolean;
+  }>(() => {
+    try {
+      const raw = localStorage.getItem('takkit_notif_prefs');
+      return raw
+        ? JSON.parse(raw)
+        : {
+            remindFreq: 'Toutes les semaines',
+            diskThreshold: '20 Go',
+            trashThreshold: '2 Go',
+            junkThreshold: '5 Go',
+            uninstallPrompt: true,
+            frozenAppAlert: true,
+            lowRamAlert: false,
+            appUpdatesAlert: true,
+          };
+    } catch {
+      return {
+        remindFreq: 'Toutes les semaines',
+        diskThreshold: '20 Go',
+        trashThreshold: '2 Go',
+        junkThreshold: '5 Go',
+        uninstallPrompt: true,
+        frozenAppAlert: true,
+        lowRamAlert: false,
+        appUpdatesAlert: true,
+      };
+    }
+  });
+  useEffect(() => { localStorage.setItem('takkit_notif_prefs', JSON.stringify(notifPrefs)); }, [notifPrefs]);
   const [showMenuBarIcon, setShowMenuBarIcon] = useState<boolean>(() => localStorage.getItem('takkit_menu_icon') !== 'false');
   const [exclusions, setExclusions] = useState<string[]>(() => {
     try {
@@ -2533,25 +2571,155 @@ export default function App() {
                 )}
 
                 {settingsTab === 'notifications' && (
-                  <div className="space-y-4">
-                    <label className="flex items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={notifyThreats}
-                        onChange={(e) => setNotifyThreats(e.target.checked)}
-                        className="h-4 w-4 accent-[#E11D48]"
-                      />
-                      <span>M’avertir dès qu’un virus, lien ou document suspect est bloqué</span>
-                    </label>
-                    <label className="flex items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={notifyReminders}
-                        onChange={(e) => setNotifyReminders(e.target.checked)}
-                        className="h-4 w-4 accent-[#E11D48]"
-                      />
-                      <span>Afficher les rappels de nettoyage et de maintenance</span>
-                    </label>
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+                    <div className="flex flex-col items-center pt-4 md:col-span-3">
+                      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-[0_0_28px_rgba(56,189,248,0.3)]">
+                        <Bell className="h-12 w-12" />
+                      </div>
+                      <p className="mt-3 text-sm font-semibold text-white">Notifications</p>
+                    </div>
+
+                    <div className="space-y-3.5 md:col-span-9">
+                      <p className="text-zinc-300">
+                        Takkit contrôle les éléments vitaux de votre appareil à votre place. Sélectionnez les éléments pour lesquels vous souhaitez recevoir des notifications.
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={notifyReminders}
+                            onChange={(e) => setNotifyReminders(e.target.checked)}
+                            className="h-4 w-4 accent-[#F59E0B]"
+                          />
+                          <span>Me rappeler régulièrement de lancer une analyse intelligente</span>
+                        </label>
+                        <select
+                          value={notifPrefs.remindFreq}
+                          onChange={(e) =>
+                            setNotifPrefs((p) => ({ ...p, remindFreq: e.target.value }))
+                          }
+                          className="rounded-lg border border-white/[0.12] bg-[#0B0D12] px-2 py-1 text-[11px] text-white outline-none"
+                        >
+                          <option>Tous les jours</option>
+                          <option>Toutes les semaines</option>
+                          <option>Tous les mois</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={notifyThreats}
+                          onChange={(e) => setNotifyThreats(e.target.checked)}
+                          className="h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <span>M’avertir dès qu’un virus, lien ou document suspect est bloqué</span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span>Avertir si l’espace libre est inférieur à</span>
+                        <select
+                          value={notifPrefs.diskThreshold}
+                          onChange={(e) =>
+                            setNotifPrefs((p) => ({ ...p, diskThreshold: e.target.value }))
+                          }
+                          className="rounded-lg border border-white/[0.12] bg-[#0B0D12] px-2 py-1 text-[11px] text-white outline-none"
+                        >
+                          <option>10 Go</option>
+                          <option>20 Go</option>
+                          <option>50 Go</option>
+                        </select>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span>Avertir si la corbeille dépasse</span>
+                        <select
+                          value={notifPrefs.trashThreshold}
+                          onChange={(e) =>
+                            setNotifPrefs((p) => ({ ...p, trashThreshold: e.target.value }))
+                          }
+                          className="rounded-lg border border-white/[0.12] bg-[#0B0D12] px-2 py-1 text-[11px] text-white outline-none"
+                        >
+                          <option>1 Go</option>
+                          <option>2 Go</option>
+                          <option>5 Go</option>
+                        </select>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span>Notifier si les fichiers inutiles dépassent</span>
+                        <select
+                          value={notifPrefs.junkThreshold}
+                          onChange={(e) =>
+                            setNotifPrefs((p) => ({ ...p, junkThreshold: e.target.value }))
+                          }
+                          className="rounded-lg border border-white/[0.12] bg-[#0B0D12] px-2 py-1 text-[11px] text-white outline-none"
+                        >
+                          <option>2 Go</option>
+                          <option>5 Go</option>
+                          <option>10 Go</option>
+                        </select>
+                      </div>
+
+                      <label className="flex items-start gap-2.5 pt-1">
+                        <input
+                          type="checkbox"
+                          checked={notifPrefs.uninstallPrompt}
+                          onChange={(e) =>
+                            setNotifPrefs((p) => ({ ...p, uninstallPrompt: e.target.checked }))
+                          }
+                          className="mt-0.5 h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <div>
+                          <p>Proposer de désinstaller correctement les applications</p>
+                          <p className="text-[11px] text-zinc-400">
+                            Lorsque vous supprimez une application, vous êtes invité à retirer ses fichiers associés.
+                          </p>
+                        </div>
+                      </label>
+
+                      <label className="flex items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={notifPrefs.frozenAppAlert}
+                          onChange={(e) =>
+                            setNotifPrefs((p) => ({ ...p, frozenAppAlert: e.target.checked }))
+                          }
+                          className="mt-0.5 h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <div>
+                          <p>Avertir lorsqu’une application est bloquée</p>
+                          <p className="text-[11px] text-zinc-400">
+                            Si une application ne répond plus, vous pouvez forcer facilement sa fermeture.
+                          </p>
+                        </div>
+                      </label>
+
+                      <label className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={notifPrefs.lowRamAlert}
+                          onChange={(e) =>
+                            setNotifPrefs((p) => ({ ...p, lowRamAlert: e.target.checked }))
+                          }
+                          className="h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <span>Avertir en cas de manque de mémoire vive</span>
+                      </label>
+
+                      <label className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={notifPrefs.appUpdatesAlert}
+                          onChange={(e) =>
+                            setNotifPrefs((p) => ({ ...p, appUpdatesAlert: e.target.checked }))
+                          }
+                          className="h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <span>Signaler lorsque les applications doivent être mises à jour</span>
+                      </label>
+                    </div>
                   </div>
                 )}
 
