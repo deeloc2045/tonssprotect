@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock, Loader2, AlertCircle } from 'lucide-react';
-import { TonssProtectLogo } from '@/components/brand/TonssProtectLogo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -48,7 +47,11 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-[#07080a] px-4 soc-grid-bg">
       <div className="w-full max-w-md rounded-2xl border border-[#232834] bg-[#0f1116] p-8 shadow-[0_0_50px_rgba(0,0,0,0.7)]">
         <div className="mb-7 flex flex-col items-center text-center">
-          <TonssProtectLogo className="mb-4 h-14 w-14" />
+          <img
+            src="/logo-tonssprotect.svg"
+            alt="Logo TonssProtect"
+            className="mb-4 h-16 w-16 object-contain"
+          />
           <h1 className="text-xl font-bold tracking-wider text-white uppercase">
             TonssProtect
           </h1>

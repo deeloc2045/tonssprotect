@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   title: 'TonssProtect — Centre de Commande Cybersécurité',
   description:
     'Plateforme SOC, audit de vulnérabilités et supervision VPS pour Tonss Production.',
+  icons: {
+    icon: '/logo-tonssprotect.svg',
+    shortcut: '/logo-tonssprotect.svg',
+    apple: '/logo-tonssprotect.svg',
+  },
 };
 
 export default function RootLayout({

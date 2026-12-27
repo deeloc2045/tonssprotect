@@ -10,7 +10,6 @@ import {
   LogOut,
   Lock,
 } from 'lucide-react';
-import { TonssProtectLogo } from '@/components/brand/TonssProtectLogo';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Vue d’ensemble', icon: LayoutDashboard },
@@ -26,7 +25,11 @@ export function Sidebar() {
     <aside className="flex h-screen w-64 flex-col border-r border-[#232834] bg-[#0b0d12] text-zinc-200">
       {/* En-tête Marque */}
       <div className="flex items-center gap-3 border-b border-[#232834] px-5 py-5">
-        <TonssProtectLogo className="h-10 w-10 shrink-0" />
+        <img
+          src="/logo-tonssprotect.svg"
+          alt="Logo TonssProtect"
+          className="h-9 w-9 shrink-0 object-contain"
+        />
         <div>
           <p className="text-sm font-bold tracking-wider text-white uppercase">
             TonssProtect
