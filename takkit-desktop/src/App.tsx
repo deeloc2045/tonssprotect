@@ -576,6 +576,10 @@ export default function App() {
         case 'open_settings':
           setTab('settings');
           break;
+        case 'open_disk_access':
+          setTab('settings');
+          setSettingsTab('disk');
+          break;
         case 'open_updates':
           setTab('updates');
           handleCheckUpdates();

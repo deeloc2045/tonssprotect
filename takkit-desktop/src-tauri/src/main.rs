@@ -1176,6 +1176,7 @@ fn main() {
 
             let view_protect = SubmenuBuilder::new(app, "Protection")
                 .item(&MenuItemBuilder::with_id("nav_malicious", "Fichiers malveillants").build(app)?)
+                .item(&MenuItemBuilder::with_id("nav_firewall", "Pare-feu strict").build(app)?)
                 .item(&MenuItemBuilder::with_id("nav_quarantine", "Quarantaine").build(app)?)
                 .item(&MenuItemBuilder::with_id("nav_privacy", "Confidentialité").build(app)?)
                 .build()?;
@@ -1239,7 +1240,7 @@ fn main() {
                         .build(app)?,
                 )
                 .item(
-                    &MenuItemBuilder::with_id("open_settings", "À propos de l’accès complet au disque")
+                    &MenuItemBuilder::with_id("open_disk_access", "À propos de l’accès complet au disque")
                         .build(app)?,
                 )
                 .separator()
@@ -1269,7 +1270,18 @@ fn main() {
             app.set_menu(menu)?;
 
             // Icône dans la barre de menu macOS / zone de notification Windows
+            let tray_menu = MenuBuilder::new(app)
+                .item(&MenuItemBuilder::with_id("nav_dashboard", "Ouvrir Takkit").build(app)?)
+                .item(&MenuItemBuilder::with_id("scan_quick", "Analyse rapide").build(app)?)
+                .item(&MenuItemBuilder::with_id("nav_firewall", "Pare-feu strict").build(app)?)
+                .item(&MenuItemBuilder::with_id("open_settings", "Réglages...").build(app)?)
+                .separator()
+                .item(&PredefinedMenuItem::quit(app, Some("Quitter Takkit"))?)
+                .build()?;
+
             let mut tray_builder = TrayIconBuilder::new()
+                .menu(&tray_menu)
+                .show_menu_on_left_click(false)
                 .tooltip("Takkit Antivirus — TonssProtect")
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click {
