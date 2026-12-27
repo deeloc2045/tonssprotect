@@ -363,6 +363,33 @@ export default function App() {
     }
   });
   const [scanScopeView, setScanScopeView] = useState<'smart' | 'system'>('smart');
+  const [systemSubItems, setSystemSubItems] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem('takkit_system_subitems');
+      return raw
+        ? JSON.parse(raw)
+        : {
+            old_updates: true,
+            doc_versions: true,
+            xcode_junk: true,
+            broken_login: true,
+            unused_dmg: true,
+            user_logs: true,
+            system_logs: true,
+          };
+    } catch {
+      return {
+        old_updates: true,
+        doc_versions: true,
+        xcode_junk: true,
+        broken_login: true,
+        unused_dmg: true,
+        user_logs: true,
+        system_logs: true,
+      };
+    }
+  });
+  useEffect(() => { localStorage.setItem('takkit_system_subitems', JSON.stringify(systemSubItems)); }, [systemSubItems]);
   const [notifyThreats, setNotifyThreats] = useState<boolean>(() => localStorage.getItem('takkit_notify_threats') !== 'false');
   const [notifyReminders, setNotifyReminders] = useState<boolean>(() => localStorage.getItem('takkit_notify_reminders') !== 'false');
   const [notifPrefs, setNotifPrefs] = useState<{
@@ -2540,43 +2567,80 @@ export default function App() {
                         <p className="mb-2 text-[11px] text-zinc-400">
                           {scanScopeView === 'smart'
                             ? 'Modules pris en compte dans l’analyse intelligente :'
-                            : 'Éléments système analysés :'}
+                            : 'Éléments à analyser dans le module Système :'}
                         </p>
-                        <div className="space-y-2 rounded-xl border border-white/[0.1] bg-[#0B0D12]/80 p-3.5">
-                          {(
-                            [
-                              { id: 'system', label: 'Système', icon: SlidersHorizontal, badge: 'bg-fuchsia-500/20 text-fuchsia-400' },
-                              { id: 'trash', label: 'Corbeilles', icon: Trash, badge: 'bg-emerald-500/20 text-emerald-400' },
-                              { id: 'attachments', label: 'Pièces jointes & documents', icon: FileSearch, badge: 'bg-sky-500/20 text-sky-400' },
-                              { id: 'malicious', label: 'Fichiers malveillants', icon: Bug, badge: 'bg-rose-500/20 text-rose-400' },
-                              { id: 'performance', label: 'Performances', icon: Wrench, badge: 'bg-amber-500/20 text-amber-400' },
-                            ] as const
-                          ).map((mod) => {
-                            const Icon = mod.icon;
-                            const checked = scanModules[mod.id] ?? true;
-                            return (
-                              <label
-                                key={mod.id}
-                                className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={(e) =>
-                                    setScanModules((prev) => ({
-                                      ...prev,
-                                      [mod.id]: e.target.checked,
-                                    }))
-                                  }
-                                  className="h-4 w-4 accent-[#F59E0B]"
-                                />
-                                <div className={`flex h-6 w-6 items-center justify-center rounded-full ${mod.badge}`}>
-                                  <Icon className="h-3.5 w-3.5" />
-                                </div>
-                                <span className="font-medium text-white">{mod.label}</span>
-                              </label>
-                            );
-                          })}
+                        <div className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-white/[0.1] bg-[#0B0D12]/80 p-3.5">
+                          {scanScopeView === 'smart'
+                            ? (
+                                [
+                                  { id: 'system', label: 'Système', icon: SlidersHorizontal, badge: 'bg-fuchsia-500/20 text-fuchsia-400' },
+                                  { id: 'trash', label: 'Corbeilles', icon: Trash, badge: 'bg-emerald-500/20 text-emerald-400' },
+                                  { id: 'attachments', label: 'Pièces jointes & documents', icon: FileSearch, badge: 'bg-sky-500/20 text-sky-400' },
+                                  { id: 'malicious', label: 'Fichiers malveillants', icon: Bug, badge: 'bg-rose-500/20 text-rose-400' },
+                                  { id: 'performance', label: 'Performances', icon: Wrench, badge: 'bg-amber-500/20 text-amber-400' },
+                                ] as const
+                              ).map((mod) => {
+                                const Icon = mod.icon;
+                                const checked = scanModules[mod.id] ?? true;
+                                return (
+                                  <label
+                                    key={mod.id}
+                                    className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) =>
+                                        setScanModules((prev) => ({
+                                          ...prev,
+                                          [mod.id]: e.target.checked,
+                                        }))
+                                      }
+                                      className="h-4 w-4 accent-[#F59E0B]"
+                                    />
+                                    <div className={`flex h-6 w-6 items-center justify-center rounded-full ${mod.badge}`}>
+                                      <Icon className="h-3.5 w-3.5" />
+                                    </div>
+                                    <span className="font-medium text-white">{mod.label}</span>
+                                  </label>
+                                );
+                              })
+                            : (
+                                [
+                                  { id: 'old_updates', label: 'Anciennes mises à jour', icon: RefreshCw, badge: 'bg-orange-500/20 text-orange-400' },
+                                  { id: 'doc_versions', label: 'Versions de documents', icon: FileSearch, badge: 'bg-emerald-500/20 text-emerald-400' },
+                                  { id: 'xcode_junk', label: 'Fichiers Xcode inutiles', icon: Wrench, badge: 'bg-sky-500/20 text-sky-400' },
+                                  { id: 'broken_login', label: 'Éléments d’ouverture endommagés', icon: FileWarning, badge: 'bg-amber-500/20 text-amber-400' },
+                                  { id: 'unused_dmg', label: 'Images disque inutilisées', icon: HardDrive, badge: 'bg-zinc-500/20 text-zinc-300' },
+                                  { id: 'user_logs', label: 'Fichiers d’historique utilisateur', icon: Clock, badge: 'bg-indigo-500/20 text-indigo-400' },
+                                  { id: 'system_logs', label: 'Fichiers d’historique système', icon: SlidersHorizontal, badge: 'bg-purple-500/20 text-purple-400' },
+                                ] as const
+                              ).map((sub) => {
+                                const Icon = sub.icon;
+                                const checked = systemSubItems[sub.id] ?? true;
+                                return (
+                                  <label
+                                    key={sub.id}
+                                    className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) =>
+                                        setSystemSubItems((prev) => ({
+                                          ...prev,
+                                          [sub.id]: e.target.checked,
+                                        }))
+                                      }
+                                      className="h-4 w-4 accent-[#F59E0B]"
+                                    />
+                                    <div className={`flex h-6 w-6 items-center justify-center rounded-full ${sub.badge}`}>
+                                      <Icon className="h-3.5 w-3.5" />
+                                    </div>
+                                    <span className="font-medium text-white">{sub.label}</span>
+                                  </label>
+                                );
+                              })}
                         </div>
                       </div>
                     </div>
