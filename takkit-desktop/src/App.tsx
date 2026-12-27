@@ -445,13 +445,13 @@ export default function App() {
   });
   useEffect(() => { localStorage.setItem('takkit_notif_prefs', JSON.stringify(notifPrefs)); }, [notifPrefs]);
   const [showMenuBarIcon, setShowMenuBarIcon] = useState<boolean>(() => localStorage.getItem('takkit_menu_icon') !== 'false');
-  const [menuSection, setMenuSection] = useState<'app' | 'recommendations' | 'drives'>('app');
-  const [menuWidgets, setMenuWidgets] = useState<{ recommendations: boolean; drives: boolean }>(() => {
+  const [menuSection, setMenuSection] = useState<'app' | 'recommendations' | 'dropbox' | 'drives'>('app');
+  const [menuWidgets, setMenuWidgets] = useState<{ recommendations: boolean; dropbox: boolean; drives: boolean }>(() => {
     try {
       const raw = localStorage.getItem('takkit_menu_widgets');
-      return raw ? JSON.parse(raw) : { recommendations: true, drives: true };
+      return raw ? JSON.parse(raw) : { recommendations: true, dropbox: true, drives: true };
     } catch {
-      return { recommendations: true, drives: true };
+      return { recommendations: true, dropbox: true, drives: true };
     }
   });
   useEffect(() => { localStorage.setItem('takkit_menu_widgets', JSON.stringify(menuWidgets)); }, [menuWidgets]);
@@ -2905,6 +2905,19 @@ export default function App() {
 
                       <button
                         type="button"
+                        onClick={() => setMenuSection('dropbox')}
+                        className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition ${
+                          menuSection === 'dropbox'
+                            ? 'bg-white/[0.12] text-white'
+                            : 'text-zinc-300 hover:bg-white/[0.04]'
+                        }`}
+                      >
+                        <Cloud className="h-4 w-4 text-sky-400" />
+                        <span className="font-medium">Dropbox</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => setMenuSection('drives')}
                         className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition ${
                           menuSection === 'drives'
@@ -2954,6 +2967,28 @@ export default function App() {
                                 checked={menuWidgets.recommendations}
                                 onChange={(e) =>
                                   setMenuWidgets((w) => ({ ...w, recommendations: e.target.checked }))
+                                }
+                                className="h-4 w-4 accent-[#F59E0B]"
+                              />
+                              <span className="font-medium text-white">Afficher dans le menu</span>
+                            </label>
+                          </>
+                        )}
+
+                        {menuSection === 'dropbox' && (
+                          <>
+                            <div>
+                              <h3 className="text-sm font-bold text-white">Dropbox</h3>
+                              <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
+                                Voyez d’un coup d’œil la quantité d’espace de stockage Dropbox restante.
+                              </p>
+                            </div>
+                            <label className="flex items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={menuWidgets.dropbox}
+                                onChange={(e) =>
+                                  setMenuWidgets((w) => ({ ...w, dropbox: e.target.checked }))
                                 }
                                 className="h-4 w-4 accent-[#F59E0B]"
                               />
@@ -3024,19 +3059,36 @@ export default function App() {
 
                           <div
                             className={`mt-2 grid grid-cols-2 gap-1.5 rounded-lg p-1 transition ${
-                              menuSection === 'drives'
+                              menuSection === 'drives' || menuSection === 'dropbox'
                                 ? 'border border-[#F59E0B] bg-[#F59E0B]/5'
                                 : 'border border-transparent'
                             }`}
                           >
-                            <div className="rounded-lg border border-white/[0.08] bg-[#13161F] p-1.5">
-                              <p className="font-semibold text-white">Disque</p>
-                              <p className="text-zinc-400">Disponible</p>
-                            </div>
-                            <div className="rounded-lg border border-white/[0.08] bg-[#13161F] p-1.5">
-                              <p className="font-semibold text-white">Mémoire</p>
-                              <p className="text-zinc-400">Optimisée</p>
-                            </div>
+                            {menuSection === 'dropbox' ? (
+                              <>
+                                <div className="rounded-lg border border-[#F59E0B]/60 bg-[#13161F] p-1.5">
+                                  <p className="font-semibold text-white">Dropbox</p>
+                                  <p className="text-zinc-400">
+                                    {menuWidgets.dropbox ? 'Espace suivi' : 'Masqué'}
+                                  </p>
+                                </div>
+                                <div className="rounded-lg border border-white/[0.08] bg-[#13161F] p-1.5">
+                                  <p className="font-semibold text-white">Corbeille</p>
+                                  <p className="text-zinc-400">Libérer</p>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <div className="rounded-lg border border-white/[0.08] bg-[#13161F] p-1.5">
+                                  <p className="font-semibold text-white">Disque</p>
+                                  <p className="text-zinc-400">Disponible</p>
+                                </div>
+                                <div className="rounded-lg border border-white/[0.08] bg-[#13161F] p-1.5">
+                                  <p className="font-semibold text-white">Mémoire</p>
+                                  <p className="text-zinc-400">Optimisée</p>
+                                </div>
+                              </>
+                            )}
                           </div>
 
                           <div className="mt-2 border-t border-white/[0.08] pt-1.5 text-center font-semibold text-zinc-300">
