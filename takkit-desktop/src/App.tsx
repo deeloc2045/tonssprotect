@@ -3049,21 +3049,57 @@ export default function App() {
                 )}
 
                 {settingsTab === 'disk' && (
-                  <div className="space-y-4">
-                    <p className="text-zinc-300">
-                      Takkit a besoin d’accéder à vos dossiers (Téléchargements, Bureau, Documents) pour détecter et isoler les menaces.
-                    </p>
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={verifyDiskAccess}
-                        className="rounded-xl bg-[#E11D48] px-4 py-2 font-semibold text-white hover:bg-[#EF4444]"
-                      >
-                        Vérifier l’accès au disque
-                      </button>
-                      {diskAccessStatus && (
-                        <span className="text-[#10B981]">{diskAccessStatus}</span>
-                      )}
+                  <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12">
+                    <div className="md:col-span-5">
+                      <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0B0D12]/90 p-4">
+                        <div className="space-y-2 opacity-60">
+                          <div className="flex items-center justify-between rounded-lg bg-white/[0.06] px-2.5 py-1.5">
+                            <span className="text-[11px] font-medium text-white">Takkit</span>
+                            <span className="h-3 w-6 rounded-full bg-sky-500/70" />
+                          </div>
+                          <div className="flex items-center justify-between rounded-lg bg-white/[0.04] px-2.5 py-1.5">
+                            <span className="text-[11px] text-zinc-400">Takkit Protection</span>
+                            <span className="h-3 w-6 rounded-full bg-sky-500/70" />
+                          </div>
+                          <div className="flex items-center justify-between rounded-lg bg-white/[0.04] px-2.5 py-1.5">
+                            <span className="text-[11px] text-zinc-400">Takkit Menu</span>
+                            <span className="h-3 w-6 rounded-full bg-sky-500/70" />
+                          </div>
+                        </div>
+
+                        <div className="mt-4 flex items-center justify-between">
+                          <span className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-[10px] font-semibold text-sky-300">
+                            Confidentialité & Sécurité
+                          </span>
+                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#10B981] text-white shadow-[0_0_20px_rgba(16,185,129,0.45)]">
+                            <CheckCircle2 className="h-6 w-6" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3 md:col-span-7">
+                      <h3 className="text-sm font-bold text-white">
+                        Accès complet au disque activé pour Takkit
+                      </h3>
+                      <p className="leading-relaxed text-zinc-300">
+                        La fonctionnalité Accès complet au disque permet de désigner les applications qui sont sans danger pour vos données.
+                      </p>
+                      <p className="leading-relaxed text-zinc-400">
+                        Vous pouvez désormais profiter pleinement de l’analyse complète. De notre côté, nous garantissons la confidentialité et la protection de vos données.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <button
+                          type="button"
+                          onClick={verifyDiskAccess}
+                          className="rounded-xl border border-white/[0.12] bg-white/[0.06] px-4 py-2 font-semibold text-white hover:bg-white/[0.1]"
+                        >
+                          Vérifier l’accès au disque
+                        </button>
+                        {diskAccessStatus && (
+                          <span className="text-[11px] text-[#10B981]">{diskAccessStatus}</span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )}
