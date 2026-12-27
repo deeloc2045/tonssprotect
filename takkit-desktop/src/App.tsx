@@ -569,8 +569,11 @@ export default function App() {
 
   async function refreshSubscription(targetUrl = apiUrl) {
     try {
+      const emailParam = subEmail.trim()
+        ? `&email=${encodeURIComponent(subEmail.trim().toLowerCase())}`
+        : '';
       const res = await fetch(
-        `${targetUrl.replace(/\/$/, '')}/api/takkit/subscription?device_id=${encodeURIComponent(deviceId)}`
+        `${targetUrl.replace(/\/$/, '')}/api/takkit/subscription?device_id=${encodeURIComponent(deviceId)}${emailParam}`
       );
       if (res.ok) {
         const data = await res.json();
@@ -583,6 +586,14 @@ export default function App() {
   }
 
   async function activatePlan(plan: 'trial_7d' | 'monthly' | 'yearly') {
+    if (plan === 'monthly' || plan === 'yearly') {
+      const checkoutUrl = `${apiUrl.replace(/\/$/, '')}/takkit#abonnements`;
+      window.open(checkoutUrl, '_blank');
+      setSubMessage(
+        'Le paiement par carte Visa (Stripe) s’ouvre sur le site vitrine Takkit. Cliquez ensuite sur "Vérifier mon accès".'
+      );
+      return;
+    }
     if (!subEmail.trim() || !subEmail.includes('@')) {
       setSubMessage('Veuillez saisir votre adresse e-mail pour activer l’accès.');
       return;
@@ -1543,6 +1554,13 @@ export default function App() {
                 placeholder="Votre adresse e-mail (ex: nom@exemple.com)"
                 className="flex-1 rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
               />
+              <button
+                type="button"
+                onClick={() => refreshSubscription()}
+                className="rounded-xl border border-white/[0.12] bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/[0.12]"
+              >
+                Vérifier mon accès
+              </button>
             </div>
 
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1567,7 +1585,7 @@ export default function App() {
               >
                 <p className="text-xs font-bold text-sky-400">Mensuel</p>
                 <p className="mt-0.5 text-base font-extrabold text-white">4,99 € / mois</p>
-                <p className="mt-0.5 text-[11px] text-zinc-400">Sans engagement</p>
+                <p className="mt-0.5 text-[11px] text-zinc-400">Carte Visa sur le site vitrine</p>
               </button>
 
               <button
@@ -1578,7 +1596,7 @@ export default function App() {
               >
                 <p className="text-xs font-bold text-amber-300">Annuel · -33 %</p>
                 <p className="mt-0.5 text-base font-extrabold text-white">39,99 € / an</p>
-                <p className="mt-0.5 text-[11px] text-zinc-300">Protection toute l’année</p>
+                <p className="mt-0.5 text-[11px] text-zinc-300">Carte Visa sur le site vitrine</p>
               </button>
             </div>
 

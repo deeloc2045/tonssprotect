@@ -64,7 +64,8 @@ export async function OPTIONS() {
 
 export async function GET(req: NextRequest) {
   const deviceId = req.nextUrl.searchParams.get('device_id')?.trim() ?? '';
-  if (!deviceId) {
+  const email = req.nextUrl.searchParams.get('email')?.trim().toLowerCase() ?? '';
+  if (!deviceId && !email) {
     return NextResponse.json(
       { active: false, status: 'none', plan: null, days_remaining: 0 },
       { headers: CORS_HEADERS }
@@ -74,11 +75,10 @@ export async function GET(req: NextRequest) {
   let record: SubscriptionRecord | null = null;
   try {
     const admin = createTonssBaseAdminClient();
-    const { data, error } = await admin
-      .from('takkit_subscriptions')
-      .select('*')
-      .eq('device_id', deviceId)
-      .maybeSingle();
+    const query = admin.from('takkit_subscriptions').select('*');
+    const { data, error } = email
+      ? await query.eq('email', email).order('expires_at', { ascending: false }).limit(1).maybeSingle()
+      : await query.eq('device_id', deviceId).maybeSingle();
     if (!error && data) {
       record = data as SubscriptionRecord;
     }
@@ -88,7 +88,11 @@ export async function GET(req: NextRequest) {
 
   if (!record) {
     const map = await readFallbackMap();
-    record = map[deviceId] ?? null;
+    if (email) {
+      record = Object.values(map).find((r) => r.email === email) ?? null;
+    } else {
+      record = map[deviceId] ?? null;
+    }
   }
 
   if (!record) {
