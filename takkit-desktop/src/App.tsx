@@ -451,6 +451,7 @@ export default function App() {
     }
   });
   const [selectedExclusion, setSelectedExclusion] = useState<string | null>(null);
+  const [exclusionModule, setExclusionModule] = useState<string>('system');
   const [diskAccessStatus, setDiskAccessStatus] = useState<string | null>(null);
 
   useEffect(() => { localStorage.setItem('takkit_sounds', String(soundEnabled)); }, [soundEnabled]);
@@ -3156,56 +3157,107 @@ export default function App() {
                 )}
 
                 {settingsTab === 'exclusions' && (
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     <p className="text-zinc-300">
-                      Les dossiers ajoutés ici seront ignorés lors des analyses automatiques et rapides :
+                      Consultez et gérez les éléments précédemment exclus des résultats d’analyse :
                     </p>
-                    <div className="overflow-hidden rounded-xl border border-white/[0.1] bg-[#0B0D12]/80">
-                      <div className="max-h-40 divide-y divide-white/[0.06] overflow-y-auto">
-                        {exclusions.length === 0 ? (
-                          <p className="px-3 py-4 text-center text-zinc-500">
-                            Aucun dossier exclu pour le moment.
-                          </p>
-                        ) : (
-                          exclusions.map((item) => (
+
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+                      {/* Liste des modules à gauche */}
+                      <div className="space-y-1 rounded-xl border border-white/[0.1] bg-[#0B0D12]/80 p-2 md:col-span-4">
+                        {(
+                          [
+                            { id: 'system', label: 'Système', icon: SlidersHorizontal, badge: 'bg-fuchsia-500/20 text-fuchsia-400' },
+                            { id: 'attachments', label: 'Pièces jointes', icon: FileSearch, badge: 'bg-sky-500/20 text-sky-400' },
+                            { id: 'malicious', label: 'Fichiers malveillants', icon: Bug, badge: 'bg-rose-500/20 text-rose-400' },
+                            { id: 'updates', label: 'Mise à jour', icon: RefreshCw, badge: 'bg-emerald-500/20 text-emerald-400' },
+                            { id: 'other', label: 'Autres fichiers', icon: FolderSearch, badge: 'bg-orange-500/20 text-orange-400' },
+                            { id: 'uninstall', label: 'Désinstallateur', icon: PackageX, badge: 'bg-blue-500/20 text-blue-400' },
+                          ] as const
+                        ).map((mod) => {
+                          const Icon = mod.icon;
+                          const active = exclusionModule === mod.id;
+                          return (
                             <button
-                              key={item}
+                              key={mod.id}
                               type="button"
-                              onClick={() => setSelectedExclusion(item)}
-                              className={`flex w-full px-3 py-2 text-left transition ${
-                                selectedExclusion === item
-                                  ? 'bg-[#E11D48]/20 text-white'
-                                  : 'hover:bg-white/[0.04]'
+                              onClick={() => setExclusionModule(mod.id)}
+                              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition ${
+                                active
+                                  ? 'bg-white/[0.12] text-white'
+                                  : 'text-zinc-300 hover:bg-white/[0.04]'
                               }`}
                             >
-                              <span className="truncate">{item}</span>
+                              <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${mod.badge}`}>
+                                <Icon className="h-3.5 w-3.5" />
+                              </div>
+                              <span className="truncate font-medium">{mod.label}</span>
                             </button>
-                          ))
-                        )}
+                          );
+                        })}
                       </div>
-                      <div className="flex items-center gap-1 border-t border-white/[0.08] bg-[#13161F]/80 px-2 py-1.5">
-                        <button
-                          type="button"
-                          onClick={addExclusionFolder}
-                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-zinc-200 hover:bg-white/[0.08]"
-                        >
-                          <Plus className="h-3.5 w-3.5" /> Ajouter un dossier
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (selectedExclusion) {
-                              setExclusions((prev) => prev.filter((x) => x !== selectedExclusion));
-                              setSelectedExclusion(null);
-                            }
-                          }}
-                          disabled={!selectedExclusion}
-                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-zinc-400 hover:bg-white/[0.08] disabled:opacity-40"
-                        >
-                          <Minus className="h-3.5 w-3.5" /> Retirer
-                        </button>
+
+                      {/* Liste d'éléments ignorés à droite */}
+                      <div className="flex flex-col justify-between rounded-xl border border-white/[0.1] bg-[#0B0D12]/80 p-3 md:col-span-8">
+                        <div>
+                          <p className="mb-2 text-[11px] font-medium text-zinc-300">
+                            Fichiers et applications à ignorer :
+                          </p>
+                          <div className="max-h-44 min-h-[140px] divide-y divide-white/[0.06] overflow-y-auto rounded-lg border border-white/[0.08] bg-[#13161F]/60">
+                            {exclusions.length === 0 ? (
+                              <p className="px-3 py-10 text-center text-zinc-500">
+                                Aucun élément exclu pour ce module.
+                              </p>
+                            ) : (
+                              exclusions.map((item) => (
+                                <button
+                                  key={item}
+                                  type="button"
+                                  onClick={() => setSelectedExclusion(item)}
+                                  className={`flex w-full px-3 py-2 text-left transition ${
+                                    selectedExclusion === item
+                                      ? 'bg-[#E11D48]/20 text-white'
+                                      : 'hover:bg-white/[0.04]'
+                                  }`}
+                                >
+                                  <span className="truncate">{item}</span>
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5 flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={addExclusionFolder}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.06] px-2.5 py-1 text-zinc-200 hover:bg-white/[0.1]"
+                            title="Ajouter un dossier"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (selectedExclusion) {
+                                setExclusions((prev) => prev.filter((x) => x !== selectedExclusion));
+                                setSelectedExclusion(null);
+                              }
+                            }}
+                            disabled={!selectedExclusion}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.06] px-2.5 py-1 text-zinc-300 hover:bg-white/[0.1] disabled:opacity-40"
+                            title="Retirer"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
+
+                    <p className="flex items-center gap-2 text-[11px] text-amber-400">
+                      <FileWarning className="h-3.5 w-3.5 shrink-0" />
+                      <span>Lancez une analyse pour que les modifications soient prises en compte.</span>
+                    </p>
                   </div>
                 )}
               </div>
