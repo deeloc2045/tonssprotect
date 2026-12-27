@@ -31,7 +31,16 @@ import {
   Shield,
   SlidersHorizontal,
   Wrench,
+  Link2,
 } from 'lucide-react';
+
+interface LinkCheckResult {
+  safe: boolean;
+  risk: string;
+  reason: string;
+}
+
+type ScanSchedule = 'daily' | 'weekly' | 'manual';
 
 interface ScannedFile {
   path: string;
@@ -272,6 +281,89 @@ export default function App() {
   const [maintenanceLoaded, setMaintenanceLoaded] = useState(false);
   const [maintenanceResults, setMaintenanceResults] = useState<Record<string, string>>({});
   const [runningTaskId, setRunningTaskId] = useState<string | null>(null);
+
+  const [backgroundProtection, setBackgroundProtection] = useState<boolean>(() => {
+    const saved = localStorage.getItem('takkit_bg_protection');
+    return saved === null ? true : saved === 'true';
+  });
+  const [scanSchedule, setScanSchedule] = useState<ScanSchedule>(() => {
+    const saved = localStorage.getItem('takkit_scan_schedule');
+    if (saved === 'daily' || saved === 'weekly' || saved === 'manual') return saved;
+    return 'daily';
+  });
+  const [linkInput, setLinkInput] = useState('');
+  const [linkResult, setLinkResult] = useState<LinkCheckResult | null>(null);
+  const [checkingLink, setCheckingLink] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem('takkit_bg_protection', String(backgroundProtection));
+    invoke('set_background_mode', { enabled: backgroundProtection }).catch(() => {});
+  }, [backgroundProtection]);
+
+  useEffect(() => {
+    localStorage.setItem('takkit_scan_schedule', scanSchedule);
+  }, [scanSchedule]);
+
+  async function runSilentBackgroundWatch() {
+    if (scanning) return;
+    try {
+      const paths = await invoke<string[]>('get_quick_scan_paths');
+      const allFiles: ScannedFile[] = [];
+      for (const zonePath of paths) {
+        try {
+          const zoneFiles = await invoke<ScannedFile[]>('scan_directory', { dirPath: zonePath });
+          allFiles.push(...zoneFiles);
+        } catch {
+          // ignore
+        }
+      }
+      const detected: ThreatFinding[] = allFiles
+        .filter((f) => f.local_suspicious)
+        .map((f) => ({
+          ...f,
+          threat_name: f.local_reason ?? 'Fichier ou document suspect détecté',
+          risk: 'élevé',
+        }));
+      setScannedCount(allFiles.length);
+      if (detected.length > 0) {
+        setFindings(detected);
+      }
+      setLastScanAt(
+        new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+      );
+      setLastScannedTarget('Protection automatique en arrière-plan');
+      localStorage.setItem('takkit_last_auto_scan', String(Date.now()));
+    } catch {
+      // ignore
+    }
+  }
+
+  useEffect(() => {
+    if (!backgroundProtection || scanSchedule === 'manual') return;
+    const intervalMs = scanSchedule === 'daily' ? 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000;
+
+    const checkSchedule = () => {
+      const last = Number(localStorage.getItem('takkit_last_auto_scan') ?? '0');
+      if (Date.now() - last >= intervalMs) {
+        runSilentBackgroundWatch();
+      }
+    };
+
+    checkSchedule();
+    const timer = setInterval(checkSchedule, 60_000);
+    return () => clearInterval(timer);
+  }, [backgroundProtection, scanSchedule]);
+
+  async function handleCheckLink() {
+    if (!linkInput.trim()) return;
+    setCheckingLink(true);
+    try {
+      const res = await invoke<LinkCheckResult>('check_link_safety', { url: linkInput });
+      setLinkResult(res);
+    } finally {
+      setCheckingLink(false);
+    }
+  }
 
   async function checkCloudConnection(targetUrl = apiUrl) {
     setCloudStatus('checking');
@@ -1153,6 +1245,72 @@ export default function App() {
                 </p>
               </div>
             )}
+
+            {/* Vérificateur de liens & documents */}
+            <div className="glass-panel rounded-2xl p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#38BDF8]/30 bg-[#38BDF8]/10 text-[#38BDF8]">
+                    <Link2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-white">
+                      Vérifier un lien ou un document
+                    </h2>
+                    <p className="text-xs text-zinc-400">
+                      Détecte les liens d’hameçonnage, téléchargements piégés et documents suspects
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => runManualScan(false)}
+                  disabled={scanning}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
+                >
+                  <FileSearch className="h-3.5 w-3.5 text-zinc-400" />
+                  Vérifier un document
+                </button>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <input
+                  type="url"
+                  value={linkInput}
+                  onChange={(e) => setLinkInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleCheckLink();
+                  }}
+                  placeholder="Collez un lien suspect ici (ex: https://...)"
+                  className="flex-1 rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]/60"
+                />
+                <button
+                  type="button"
+                  onClick={handleCheckLink}
+                  disabled={checkingLink || !linkInput.trim()}
+                  className="rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
+                >
+                  {checkingLink ? 'Vérification...' : 'Vérifier le lien'}
+                </button>
+              </div>
+
+              {linkResult && (
+                <div
+                  className={`mt-4 rounded-xl border p-3.5 text-xs ${
+                    linkResult.safe
+                      ? 'border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]'
+                      : 'border-red-500/40 bg-red-500/10 text-red-300'
+                  }`}
+                >
+                  <p className="font-semibold">
+                    {linkResult.safe
+                      ? 'Lien sûr'
+                      : `Attention · Risque ${linkResult.risk}`}
+                  </p>
+                  <p className="mt-1 opacity-90">{linkResult.reason}</p>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -1830,6 +1988,56 @@ export default function App() {
             </div>
 
             <div className="space-y-5 rounded-2xl border border-[#232836] bg-[#13161F] p-6">
+              <div className="flex items-center justify-between gap-4 border-b border-[#232836] pb-4">
+                <div>
+                  <p className="text-sm font-semibold text-white">
+                    Toujours tourner en arrière-plan
+                  </p>
+                  <p className="mt-0.5 text-xs text-zinc-400">
+                    Garde Takkit actif même lorsque la fenêtre est fermée pour détecter les virus, liens, fichiers et documents malveillants.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBackgroundProtection((v) => !v)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    backgroundProtection
+                      ? 'bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40'
+                      : 'bg-zinc-800 text-zinc-400 border border-zinc-700'
+                  }`}
+                >
+                  {backgroundProtection ? 'Activé' : 'Désactivé'}
+                </button>
+              </div>
+
+              <div className="border-b border-[#232836] pb-4">
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                  Analyse automatique planifiée
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: 'daily', label: 'Par jour (Quotidien)' },
+                      { id: 'weekly', label: 'Par semaine (Hebdomadaire)' },
+                      { id: 'manual', label: 'Manuel' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setScanSchedule(opt.id)}
+                      className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                        scanSchedule === opt.id
+                          ? 'border-[#E11D48] bg-[#E11D48]/15 text-white'
+                          : 'border-[#232836] bg-[#0B0D12] text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
                   Serveur de protection

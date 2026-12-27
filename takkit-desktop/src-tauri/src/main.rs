@@ -6,13 +6,23 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, PhysicalPosition, WindowEvent};
 use walkdir::WalkDir;
 
+static BACKGROUND_MODE: AtomicBool = AtomicBool::new(true);
+
 const EICAR_SIGNATURE: &str =
     "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+
+#[derive(Serialize)]
+struct LinkCheckResult {
+    safe: bool,
+    risk: String,
+    reason: String,
+}
 
 #[derive(Serialize)]
 struct ScannedFile {
@@ -890,6 +900,85 @@ fn get_tray_system_stats() -> TraySystemStats {
 }
 
 #[tauri::command]
+fn set_background_mode(enabled: bool) {
+    BACKGROUND_MODE.store(enabled, Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn check_link_safety(url: String) -> LinkCheckResult {
+    let trimmed = url.trim().to_lowercase();
+    if trimmed.is_empty() {
+        return LinkCheckResult {
+            safe: true,
+            risk: "aucun".to_string(),
+            reason: "Veuillez saisir un lien à vérifier.".to_string(),
+        };
+    }
+
+    let without_proto = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("http://"))
+        .unwrap_or(&trimmed);
+    let host = without_proto.split('/').next().unwrap_or("");
+    let host_no_port = host.split(':').next().unwrap_or("");
+
+    let mut warnings: Vec<&str> = Vec::new();
+
+    if trimmed.starts_with("http://") {
+        warnings.push("Connexion non sécurisée (sans chiffrement)");
+    }
+    if host.contains('@') {
+        warnings.push("Adresse trompeuse détectée");
+    }
+    if host_no_port.contains("xn--") {
+        warnings.push("Domaine masqué suspect");
+    }
+    if host_no_port
+        .split('.')
+        .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
+    {
+        warnings.push("Lien direct vers une adresse numérique");
+    }
+
+    let risky_tlds = [".tk", ".ml", ".ga", ".cf", ".gq", ".top", ".click", ".zip"];
+    if risky_tlds.iter().any(|tld| host_no_port.ends_with(tld)) {
+        warnings.push("Extension de domaine fréquemment utilisée pour l'hameçonnage");
+    }
+
+    let risky_exts = [
+        ".exe", ".scr", ".bat", ".cmd", ".ps1", ".vbs", ".apk", ".dmg", ".pkg", ".docm", ".xlsm",
+    ];
+    if risky_exts.iter().any(|ext| trimmed.ends_with(ext)) {
+        warnings.push("Téléchargement direct d'un fichier ou document potentiellement dangereux");
+    }
+
+    let lure_words = ["login", "verify", "secure-update", "wallet", "account-suspend", "paypal", "bank"];
+    if lure_words.iter().any(|w| trimmed.contains(w))
+        && (host_no_port.matches('.').count() >= 3 || host_no_port.contains('-'))
+    {
+        warnings.push("Suspicion d'imitation de page de connexion");
+    }
+
+    if warnings.is_empty() {
+        LinkCheckResult {
+            safe: true,
+            risk: "faible".to_string(),
+            reason: "Aucun signe suspect détecté sur ce lien.".to_string(),
+        }
+    } else {
+        LinkCheckResult {
+            safe: false,
+            risk: if warnings.len() >= 2 {
+                "élevé".to_string()
+            } else {
+                "moyen".to_string()
+            },
+            reason: warnings.join(" · "),
+        }
+    }
+}
+
+#[tauri::command]
 fn open_main_window(app: tauri::AppHandle, action: Option<String>) {
     if let Some(tray) = app.get_webview_window("tray") {
         let _ = tray.hide();
@@ -1116,6 +1205,13 @@ fn main() {
                 if let WindowEvent::Focused(false) = event {
                     let _ = window.hide();
                 }
+            } else if window.label() == "main" {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    if BACKGROUND_MODE.load(Ordering::Relaxed) {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                }
             }
         })
         .on_menu_event(|app, event| {
@@ -1164,7 +1260,9 @@ fn main() {
             quit_process,
             run_maintenance_task,
             get_tray_system_stats,
-            open_main_window
+            open_main_window,
+            set_background_mode,
+            check_link_safety
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au démarrage de Takkit Desktop");

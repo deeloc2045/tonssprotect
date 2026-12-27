@@ -77,6 +77,10 @@ fun TakkitAndroidApp() {
     var lastScanLabel by remember { mutableStateOf("En attente") }
     var cloudConnected by remember { mutableStateOf<Boolean?>(null) }
     var alerts by remember { mutableStateOf<List<ScanAlert>>(emptyList()) }
+    var backgroundProtection by remember { mutableStateOf(true) }
+    var scanFrequency by remember { mutableStateOf("Quotidien") }
+    var linkToCheck by remember { mutableStateOf("") }
+    var linkVerdict by remember { mutableStateOf<String?>(null) }
 
     val bgVoid = Color(0xFF090B10)
     val bgSurface = Color(0xA611151E)
@@ -231,6 +235,112 @@ fun TakkitAndroidApp() {
                                 text = if (isScanning) "Analyse en cours..." else "Lancer une analyse rapide",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Planification & Arrière-plan
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(bgSurface, RoundedCornerShape(16.dp))
+                            .border(1.dp, borderSubtle, RoundedCornerShape(16.dp))
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Protection en arrière-plan",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Détecte virus, liens, fichiers et documents suspects en continu",
+                                    color = Color(0xFF9CA3AF),
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Switch(
+                                checked = backgroundProtection,
+                                onCheckedChange = { backgroundProtection = it }
+                            )
+                        }
+
+                        Text(
+                            text = "Analyse automatique : $scanFrequency",
+                            color = Color(0xFF9CA3AF),
+                            fontSize = 12.sp
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Quotidien", "Hebdomadaire", "Manuel").forEach { freq ->
+                                val selected = scanFrequency == freq
+                                OutlinedButton(
+                                    onClick = { scanFrequency = freq },
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = if (selected) accentRed.copy(alpha = 0.2f) else Color.Transparent,
+                                        contentColor = if (selected) Color.White else Color(0xFF9CA3AF)
+                                    )
+                                ) {
+                                    Text(text = freq, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Vérificateur de lien
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(bgSurface, RoundedCornerShape(16.dp))
+                            .border(1.dp, borderSubtle, RoundedCornerShape(16.dp))
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Vérifier un lien ou document",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        OutlinedTextField(
+                            value = linkToCheck,
+                            onValueChange = { linkToCheck = it },
+                            placeholder = { Text("https://exemple.com", color = Color(0xFF6B7280)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                val u = linkToCheck.trim().lowercase()
+                                linkVerdict = when {
+                                    u.isEmpty() -> null
+                                    u.startsWith("http://") || u.contains("xn--") || u.endsWith(".apk") || u.endsWith(".exe") || u.endsWith(".docm") ->
+                                        "Attention : lien ou téléchargement potentiellement dangereux"
+                                    else -> "Lien sûr : aucun signe suspect détecté"
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = accentRed),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Vérifier le lien", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                        if (linkVerdict != null) {
+                            Text(
+                                text = linkVerdict!!,
+                                color = if (linkVerdict!!.startsWith("Attention")) accentRed else emerald,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     }

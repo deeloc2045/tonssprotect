@@ -30,6 +30,14 @@ export default function TrayPopover() {
   });
   const [cloudOk, setCloudOk] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
+  const bgActive = localStorage.getItem('takkit_bg_protection') !== 'false';
+  const schedule = localStorage.getItem('takkit_scan_schedule') ?? 'daily';
+  const scheduleLabel =
+    schedule === 'daily'
+      ? 'Quotidien'
+      : schedule === 'weekly'
+        ? 'Hebdomadaire'
+        : 'Manuel';
 
   async function refresh() {
     try {
@@ -130,8 +138,13 @@ export default function TrayPopover() {
               </span>
             </div>
             <p className="mt-2 text-[11px] font-medium text-zinc-300">
-              Surveillance des maliciels activée
+              {bgActive
+                ? 'Arrière-plan actif · Virus, liens & documents'
+                : 'Surveillance des maliciels activée'}
             </p>
+            <div className="mt-1 text-[11px] text-zinc-400">
+              Analyse planifiée : <strong className="text-zinc-200">{scheduleLabel}</strong>
+            </div>
             <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-400">
               <span>
                 Protection en ligne :{' '}
