@@ -524,6 +524,48 @@ export default function App() {
   const [selectedExclusion, setSelectedExclusion] = useState<string | null>(null);
   const [exclusionModule, setExclusionModule] = useState<string>('system');
   const [diskAccessStatus, setDiskAccessStatus] = useState<string | null>(null);
+  const [eventTheme, setEventTheme] = useState<{
+    theme_id: string;
+    title: string;
+    subtitle: string;
+    badge_text: string;
+    wallpaper_url: string;
+    gradient_from: string;
+    gradient_to: string;
+    accent_color: string;
+  }>(() => {
+    try {
+      const raw = localStorage.getItem('takkit_event_theme');
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // ignore
+    }
+    return {
+      theme_id: 'default',
+      title: 'Bienvenue dans Takkit',
+      subtitle: 'Commençons par analyser votre appareil en profondeur.',
+      badge_text: 'Protection active',
+      wallpaper_url: '',
+      gradient_from: '#1e1b4b',
+      gradient_to: '#4c1d95',
+      accent_color: '#38BDF8',
+    };
+  });
+
+  async function fetchEventTheme(targetUrl = apiUrl) {
+    try {
+      const res = await fetch(`${targetUrl.replace(/\/$/, '')}/api/takkit/theme`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.title) {
+          setEventTheme(data);
+          localStorage.setItem('takkit_event_theme', JSON.stringify(data));
+        }
+      }
+    } catch {
+      // garde le thème en cache
+    }
+  }
 
   useEffect(() => { localStorage.setItem('takkit_sounds', String(soundEnabled)); }, [soundEnabled]);
   useEffect(() => { localStorage.setItem('takkit_auto_update', String(autoUpdate)); }, [autoUpdate]);
@@ -638,6 +680,7 @@ export default function App() {
 
   useEffect(() => {
     checkCloudConnection();
+    fetchEventTheme();
     loadTrash();
     loadApps();
     loadOptimization();
@@ -1329,53 +1372,86 @@ export default function App() {
 
       {/* Zone principale droite */}
       <main className="flex-1 overflow-y-auto bg-transparent p-7">
-        {/* VUE : TABLEAU DE BORD */}
+        {/* VUE : TABLEAU DE BORD / ÉCRAN D'OUVERTURE */}
         {tab === 'dashboard' && (
           <div key="dashboard" className="tab-enter mx-auto max-w-4xl space-y-6">
-            <ModuleHero
-              title="Protection intelligente par Takkit"
-              subtitle="Surveillance en temps réel, analyse heuristique et base cloud TonssProtect."
-              features={[
-                {
-                  icon: ShieldCheck,
-                  title: 'Analyse rapide du système',
-                  desc: 'Contrôle en quelques secondes vos Téléchargements, Bureau et Documents.',
-                },
-                {
-                  icon: FolderSearch,
-                  title: 'Analyse manuelle ciblée',
-                  desc: 'Sélectionnez un dossier ou un fichier spécifique à vérifier.',
-                },
-              ]}
-              metaTop={`Dernière analyse : ${lastScanAt ?? 'En attente'}`}
-              metaBottom={`Protection en ligne : ${cloudStatus === 'connected' ? 'Active et à jour' : 'Mode local'}`}
-              accentGlowClass={
-                isProtected
-                  ? 'shield-glow-safe border-[#10B981]/40 bg-[#10B981]/10 text-[#10B981]'
-                  : 'shield-glow-alert border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]'
-              }
-              emblem={
-                isProtected ? (
-                  <ShieldCheck className="h-20 w-20" />
-                ) : (
-                  <ShieldAlert className="h-20 w-20" />
-                )
-              }
-              actionLabel="Analyser"
-              actionDisabled={scanning}
-              onAction={runQuickSystemScan}
-              secondaryAction={
+            <div
+              className="relative flex min-h-[480px] flex-col items-center justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-8 text-center shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+              style={{
+                background: eventTheme.wallpaper_url
+                  ? `linear-gradient(rgba(9,11,16,0.38), rgba(9,11,16,0.68)), url(${eventTheme.wallpaper_url}) center/cover no-repeat`
+                  : `radial-gradient(circle at 50% 22%, rgba(255,255,255,0.12), transparent 55%), linear-gradient(145deg, ${eventTheme.gradient_from}, ${eventTheme.gradient_to})`,
+              }}
+            >
+              {/* Barre supérieure : badge événement + bouton Assistant */}
+              <div className="flex w-full items-center justify-between">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      isProtected ? 'bg-[#10B981]' : 'bg-[#EF4444]'
+                    }`}
+                  />
+                  {eventTheme.badge_text}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('settings');
+                    setSettingsTab('assistant');
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
+                >
+                  <Bot className="h-3.5 w-3.5 text-sky-300" />
+                  Assistant
+                </button>
+              </div>
+
+              {/* Emblème central + Titre de bienvenue */}
+              <div className="my-6 flex flex-col items-center space-y-4">
+                <div className="relative flex h-32 w-32 items-center justify-center rounded-[32px] border border-white/20 bg-white/10 p-5 shadow-[0_18px_40px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+                  <img
+                    src="./logo-takkit.svg"
+                    alt="Logo Takkit Antivirus"
+                    className="h-full w-full object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
+                    {eventTheme.title}
+                  </h1>
+                  <p className="mx-auto max-w-md text-sm text-zinc-100/85">
+                    {eventTheme.subtitle}
+                  </p>
+                </div>
+              </div>
+
+              {/* Bouton circulaire Analyser + Analyse manuelle */}
+              <div className="flex flex-col items-center gap-3">
+                <button
+                  type="button"
+                  disabled={scanning}
+                  onClick={runQuickSystemScan}
+                  className="flex h-24 w-24 items-center justify-center rounded-full border-2 bg-black/30 text-sm font-bold text-white backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50"
+                  style={{
+                    borderColor: eventTheme.accent_color,
+                    boxShadow: `0 0 32px ${eventTheme.accent_color}55`,
+                  }}
+                >
+                  Analyser
+                </button>
                 <button
                   type="button"
                   onClick={() => runManualScan(true)}
                   disabled={scanning}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-3.5 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-md transition hover:bg-black/45 hover:text-white"
                 >
-                  <FolderSearch className="h-4 w-4 text-zinc-400" />
+                  <FolderSearch className="h-3.5 w-3.5" />
                   Analyse manuelle
                 </button>
-              }
-            />
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">

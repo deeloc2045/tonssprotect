@@ -1,0 +1,310 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Sidebar } from '@/components/layout/Sidebar';
+import { Sparkles, Check, Image as ImageIcon, RefreshCw } from 'lucide-react';
+
+interface TakkitEventTheme {
+  theme_id: string;
+  event_name: string;
+  title: string;
+  subtitle: string;
+  badge_text: string;
+  wallpaper_url: string;
+  gradient_from: string;
+  gradient_to: string;
+  accent_color: string;
+}
+
+const PRESETS: TakkitEventTheme[] = [
+  {
+    theme_id: 'default',
+    event_name: 'Takkit Classique',
+    title: 'Bienvenue dans Takkit',
+    subtitle: 'Commençons par analyser votre appareil en profondeur.',
+    badge_text: 'Protection active',
+    wallpaper_url: '',
+    gradient_from: '#1e1b4b',
+    gradient_to: '#4c1d95',
+    accent_color: '#38BDF8',
+  },
+  {
+    theme_id: 'christmas',
+    event_name: 'Fêtes de fin d’année',
+    title: 'Joyeuses Fêtes avec Takkit',
+    subtitle: 'Protégez vos appareils pendant toute la période des fêtes.',
+    badge_text: 'Édition Fêtes',
+    wallpaper_url: '',
+    gradient_from: '#3b0764',
+    gradient_to: '#9f1239',
+    accent_color: '#F59E0B',
+  },
+  {
+    theme_id: 'new_year',
+    event_name: 'Nouvel An',
+    title: 'Bonne Année en toute sécurité',
+    subtitle: 'Démarrez l’année avec une analyse complète de votre système.',
+    badge_text: 'Bonne Année',
+    wallpaper_url: '',
+    gradient_from: '#0f172a',
+    gradient_to: '#1d4ed8',
+    accent_color: '#FACC15',
+  },
+  {
+    theme_id: 'eid',
+    event_name: 'Ramadan & Aïd',
+    title: 'Takkit vous accompagne',
+    subtitle: 'Une protection sereine contre les virus, liens et documents piégés.',
+    badge_text: 'Édition Spéciale',
+    wallpaper_url: '',
+    gradient_from: '#064e3b',
+    gradient_to: '#1e293b',
+    accent_color: '#10B981',
+  },
+  {
+    theme_id: 'halloween',
+    event_name: 'Halloween',
+    title: 'Chassez les virus avec Takkit',
+    subtitle: 'Ne laissez aucun fichier malveillant hanter votre ordinateur.',
+    badge_text: 'Édition Automne',
+    wallpaper_url: '',
+    gradient_from: '#18181b',
+    gradient_to: '#7c2d12',
+    accent_color: '#FB923C',
+  },
+];
+
+export default function TakkitThemeAdminPage() {
+  const [theme, setTheme] = useState<TakkitEventTheme>(PRESETS[0]);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/takkit/theme')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.title) setTheme(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function handleSave() {
+    setSaving(true);
+    setStatus(null);
+    try {
+      const res = await fetch('/api/takkit/theme', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(theme),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setStatus(err.error ?? 'Erreur lors de la publication.');
+        return;
+      }
+      setStatus('Thème publié : Takkit affichera ce fond d’écran à l’ouverture.');
+    } catch {
+      setStatus('Erreur réseau lors de la publication.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="glass-canvas flex min-h-screen text-[#F8FAFC]">
+      <Sidebar />
+      <main className="flex-1 overflow-y-auto p-8">
+        <div className="mx-auto max-w-5xl space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-white">
+                Écran d’accueil Takkit & Événements
+              </h1>
+              <p className="mt-1 text-sm text-zinc-400">
+                Personnalisez le premier écran et le fond d’écran de Takkit pour les fêtes et événements.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#E11D48] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,72,0.3)] transition hover:bg-[#BE123C] disabled:opacity-50"
+            >
+              {saving ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              Publier sur Takkit
+            </button>
+          </div>
+
+          {status && (
+            <div className="rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 px-4 py-3 text-sm text-[#10B981]">
+              {status}
+            </div>
+          )}
+
+          {/* Modèles d'événements */}
+          <div className="glass-panel rounded-2xl p-5">
+            <p className="mb-3 text-xs font-semibold tracking-wider text-zinc-400 uppercase">
+              Modèles prêts pour les fêtes & événements
+            </p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              {PRESETS.map((preset) => {
+                const active = theme.theme_id === preset.theme_id;
+                return (
+                  <button
+                    key={preset.theme_id}
+                    type="button"
+                    onClick={() => setTheme(preset)}
+                    className={`rounded-xl border p-3 text-left transition ${
+                      active
+                        ? 'border-[#E11D48] bg-[#E11D48]/15 text-white'
+                        : 'border-white/[0.08] bg-[#0B0D12]/60 text-zinc-300 hover:border-white/20'
+                    }`}
+                  >
+                    <div
+                      className="mb-2 h-8 w-full rounded-lg border border-white/10"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.gradient_from}, ${preset.gradient_to})`,
+                      }}
+                    />
+                    <p className="truncate text-xs font-semibold">{preset.event_name}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Formulaire */}
+            <div className="glass-panel space-y-4 rounded-2xl p-6 lg:col-span-6">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Titre de bienvenue
+                </label>
+                <input
+                  type="text"
+                  value={theme.title}
+                  onChange={(e) => setTheme((t) => ({ ...t, title: e.target.value, theme_id: 'custom' }))}
+                  className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#E11D48]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Sous-titre
+                </label>
+                <input
+                  type="text"
+                  value={theme.subtitle}
+                  onChange={(e) => setTheme((t) => ({ ...t, subtitle: e.target.value, theme_id: 'custom' }))}
+                  className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#E11D48]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Badge événement
+                </label>
+                <input
+                  type="text"
+                  value={theme.badge_text}
+                  onChange={(e) => setTheme((t) => ({ ...t, badge_text: e.target.value, theme_id: 'custom' }))}
+                  className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#E11D48]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-zinc-400">
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  Image de fond d’écran (URL optionnelle)
+                </label>
+                <input
+                  type="url"
+                  value={theme.wallpaper_url}
+                  onChange={(e) => setTheme((t) => ({ ...t, wallpaper_url: e.target.value, theme_id: 'custom' }))}
+                  placeholder="https://.../fond-evenement.jpg"
+                  className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-[#E11D48]"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="mb-1 block text-[11px] text-zinc-400">Début dégradé</label>
+                  <input
+                    type="color"
+                    value={theme.gradient_from}
+                    onChange={(e) => setTheme((t) => ({ ...t, gradient_from: e.target.value }))}
+                    className="h-10 w-full cursor-pointer rounded-lg border border-white/10 bg-[#0B0D12]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-zinc-400">Fin dégradé</label>
+                  <input
+                    type="color"
+                    value={theme.gradient_to}
+                    onChange={(e) => setTheme((t) => ({ ...t, gradient_to: e.target.value }))}
+                    className="h-10 w-full cursor-pointer rounded-lg border border-white/10 bg-[#0B0D12]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-zinc-400">Couleur bouton</label>
+                  <input
+                    type="color"
+                    value={theme.accent_color}
+                    onChange={(e) => setTheme((t) => ({ ...t, accent_color: e.target.value }))}
+                    className="h-10 w-full cursor-pointer rounded-lg border border-white/10 bg-[#0B0D12]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Aperçu en direct */}
+            <div className="glass-panel flex flex-col justify-between overflow-hidden rounded-2xl p-5 lg:col-span-6">
+              <p className="mb-3 flex items-center gap-2 text-xs font-semibold text-zinc-400 uppercase">
+                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                Aperçu à l’ouverture de Takkit
+              </p>
+
+              <div
+                className="relative flex min-h-[340px] flex-col items-center justify-between overflow-hidden rounded-2xl border border-white/[0.12] p-6 text-center"
+                style={{
+                  background: theme.wallpaper_url
+                    ? `linear-gradient(rgba(9,11,16,0.45), rgba(9,11,16,0.65)), url(${theme.wallpaper_url}) center/cover no-repeat`
+                    : `linear-gradient(145deg, ${theme.gradient_from}, ${theme.gradient_to})`,
+                }}
+              >
+                <div className="flex w-full items-center justify-between">
+                  <span className="rounded-full border border-white/20 bg-black/25 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+                    {theme.badge_text}
+                  </span>
+                  <span className="rounded-full border border-white/20 bg-black/25 px-3 py-1 text-[11px] text-white backdrop-blur-md">
+                    Assistant
+                  </span>
+                </div>
+
+                <div className="my-6 space-y-3">
+                  <img
+                    src="/logo-takkit.svg"
+                    alt="Logo Takkit"
+                    className="mx-auto h-20 w-20 object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.45)]"
+                  />
+                  <h2 className="text-2xl font-bold text-white">{theme.title}</h2>
+                  <p className="text-xs text-zinc-200/90">{theme.subtitle}</p>
+                </div>
+
+                <div
+                  className="flex h-20 w-20 items-center justify-center rounded-full border-2 bg-black/30 text-xs font-bold text-white backdrop-blur-md"
+                  style={{
+                    borderColor: theme.accent_color,
+                    boxShadow: `0 0 28px ${theme.accent_color}55`,
+                  }}
+                >
+                  Analyser
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
