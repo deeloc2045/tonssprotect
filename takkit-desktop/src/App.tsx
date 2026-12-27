@@ -160,7 +160,7 @@ function ModuleHero({
   secondaryAction,
 }: ModuleHeroProps) {
   return (
-    <div className="flex min-h-[470px] flex-col justify-between rounded-2xl border border-[#232836] bg-gradient-to-br from-[#161925] via-[#13161F] to-[#0E1017] p-8 shadow-2xl">
+    <div className="glass-panel flex min-h-[470px] flex-col justify-between rounded-2xl p-8">
       <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-12">
         <div className="space-y-6 md:col-span-7">
           <div>
@@ -849,9 +849,9 @@ export default function App() {
   ];
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0B0D12] text-zinc-100">
+    <div className="glass-canvas flex h-screen w-screen overflow-hidden text-[#F8FAFC]">
       {/* Barre latérale gauche fixe (220px) */}
-      <aside className="flex w-[220px] shrink-0 flex-col justify-between border-r border-[#232836] bg-[#13161F]">
+      <aside className="glass-panel flex w-[220px] shrink-0 flex-col justify-between border-r border-white/[0.08]">
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="border-b border-[#232836] px-4 py-4">
             <div className="flex items-center gap-3">
@@ -967,7 +967,7 @@ export default function App() {
       </aside>
 
       {/* Zone principale droite */}
-      <main className="flex-1 overflow-y-auto bg-[#0B0D12] p-7">
+      <main className="flex-1 overflow-y-auto bg-transparent p-7">
         {/* VUE : TABLEAU DE BORD */}
         {tab === 'dashboard' && (
           <div key="dashboard" className="tab-enter mx-auto max-w-4xl space-y-6">

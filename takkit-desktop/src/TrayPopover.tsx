@@ -66,7 +66,7 @@ export default function TrayPopover() {
   }
 
   return (
-    <div className="flex h-screen w-screen flex-col justify-between overflow-hidden rounded-xl border border-[#232836] bg-[#11131C] p-4 text-zinc-100 shadow-2xl">
+    <div className="glass-canvas glass-elevated flex h-screen w-screen flex-col justify-between overflow-hidden rounded-xl p-4 text-[#F8FAFC]">
       <div className="space-y-4 overflow-y-auto pr-0.5">
         {/* Recommandations */}
         <div>

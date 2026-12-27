@@ -44,8 +44,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#07080a] px-4 soc-grid-bg">
-      <div className="w-full max-w-md rounded-2xl border border-[#232834] bg-[#0f1116] p-8 shadow-[0_0_50px_rgba(0,0,0,0.7)]">
+    <div className="flex min-h-screen items-center justify-center px-4 soc-grid-bg">
+      <div className="glass-elevated w-full max-w-md rounded-2xl p-8">
         <div className="mb-7 flex flex-col items-center text-center">
           <img
             src="/logo-tonssprotect.svg"
@@ -107,7 +107,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:opacity-60"
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-[#E11D48] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,72,0.22)] transition hover:bg-[#BE123C] disabled:opacity-60"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />

@@ -2,27 +2,59 @@
 
 @layer base {
   :root {
-    --bg-void: #07080a;
-    --bg-surface: #0f1116;
-    --bg-elevated: #161922;
-    --border-subtle: #232834;
-    --accent-alert: #ef4444;
-    --accent-gold: #f59e0b;
-    --accent-emerald: #10b981;
+    color-scheme: dark;
+    --bg-canvas: #090B10;
+    --glass-surface: rgba(17, 21, 30, 0.65);
+    --glass-elevated: rgba(23, 28, 40, 0.78);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --glass-border-hover: rgba(255, 255, 255, 0.16);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.36);
+    --accent-primary: #E11D48;
+    --accent-primary-hover: #BE123C;
+    --accent-primary-glow: rgba(225, 29, 72, 0.22);
+    --accent-amber: #F59E0B;
+    --status-safe: #10B981;
+    --status-safe-glow: rgba(16, 185, 129, 0.20);
+    --text-primary: #F8FAFC;
+    --text-secondary: #94A3B8;
   }
 
   html,
   body {
-    background-color: #07080a;
-    color: #f3f4f6;
-    color-scheme: dark;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
   }
 }
 
-/* Grille tactique SOC en arrière-plan */
+/* Arrière-plan avec halos radiaux diffus + grille tactique */
 .soc-grid-bg {
+  background-color: var(--bg-canvas);
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 32px 32px;
+    radial-gradient(ellipse 65% 50% at 15% 0%, rgba(225, 29, 72, 0.08), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 88% 15%, rgba(56, 189, 248, 0.05), transparent 70%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+.glass-panel {
+  background: var(--glass-surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+
+.glass-panel:hover {
+  border-color: var(--glass-border-hover);
+}
+
+.glass-elevated {
+  background: var(--glass-elevated);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
 }

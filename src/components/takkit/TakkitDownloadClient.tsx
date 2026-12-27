@@ -114,7 +114,7 @@ export function TakkitDownloadClient() {
   const active = RELEASES.find((r) => r.id === selected) ?? RELEASES[0];
 
   return (
-    <div className="rounded-3xl border border-[#232836] bg-[#11131C]/90 p-6 sm:p-10">
+    <div className="glass-panel rounded-3xl p-6 sm:p-10">
       {/* Sélecteur segmenté */}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#232836] pb-6">
         <div>

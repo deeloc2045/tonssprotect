@@ -40,7 +40,7 @@ function getBadge(entry: LogEntry) {
 
 export function SecurityLogs({ logs }: { logs: LogEntry[] }) {
   return (
-    <div className="rounded-xl border border-[#232834] bg-[#0f1116] p-5">
+    <div className="glass-panel rounded-xl p-5">
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h2 className="text-sm font-semibold tracking-wide text-white uppercase">

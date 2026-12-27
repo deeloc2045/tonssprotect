@@ -35,12 +35,12 @@ export const metadata = {
 
 export default function TakkitPage() {
   return (
-    <div className="min-h-screen bg-[#07080C] text-zinc-100 selection:bg-[#E11D48]/30 selection:text-white">
+    <div className="soc-grid-bg min-h-screen text-[#F8FAFC] selection:bg-[#E11D48]/30 selection:text-white">
       {/* Halo ambiant discret */}
       <div className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(225,29,72,0.14),transparent_65%)]" />
 
       {/* Navigation vitrine */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#07080C]/80 backdrop-blur-xl">
+      <header className="glass-elevated sticky top-0 z-30 border-b border-white/[0.08]">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link href="/takkit" className="flex items-center gap-3">
             <img

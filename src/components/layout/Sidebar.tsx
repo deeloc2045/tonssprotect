@@ -22,9 +22,9 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="flex h-screen w-64 flex-col border-r border-[#232834] bg-[#0b0d12] text-zinc-200">
+    <aside className="glass-panel flex h-screen w-64 flex-col border-r border-white/[0.08] text-zinc-200">
       {/* En-tête Marque */}
-      <div className="flex items-center gap-3 border-b border-[#232834] px-5 py-5">
+      <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-5">
         <img
           src="/logo-tonssprotect.svg"
           alt="Logo TonssProtect"
@@ -52,10 +52,10 @@ export function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${
                 active
-                  ? 'border border-red-500/30 bg-red-500/10 text-white'
-                  : 'text-zinc-400 hover:bg-[#161922] hover:text-zinc-100'
+                  ? 'border border-[#E11D48]/35 bg-[#E11D48]/12 text-white shadow-[0_0_20px_rgba(225,29,72,0.16)]'
+                  : 'text-[#94A3B8] hover:bg-white/[0.04] hover:text-[#F8FAFC]'
               }`}
             >
               <Icon className={`h-4 w-4 ${active ? 'text-red-400' : 'text-zinc-500'}`} />

@@ -78,9 +78,9 @@ fun TakkitAndroidApp() {
     var cloudConnected by remember { mutableStateOf<Boolean?>(null) }
     var alerts by remember { mutableStateOf<List<ScanAlert>>(emptyList()) }
 
-    val bgVoid = Color(0xFF0B0D12)
-    val bgSurface = Color(0xFF13161F)
-    val borderSubtle = Color(0xFF232836)
+    val bgVoid = Color(0xFF090B10)
+    val bgSurface = Color(0xA611151E)
+    val borderSubtle = Color(0x14FFFFFF)
     val accentRed = Color(0xFFE11D48)
     val emerald = Color(0xFF10B981)
 

@@ -66,7 +66,7 @@ export function KpiCards({
         return (
           <div
             key={card.label}
-            className={`rounded-xl border bg-[#0f1116] p-5 transition hover:border-zinc-700 ${card.border}`}
+            className={`glass-panel rounded-xl p-5 hover:-translate-y-0.5 ${card.border}`}
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium tracking-wide text-zinc-400 uppercase">
