@@ -376,6 +376,13 @@ export default function App() {
             unused_dmg: true,
             user_logs: true,
             system_logs: true,
+            lang_files: true,
+            sys_cache: true,
+            user_cache: true,
+            downloads: true,
+            deleted_users: true,
+            universal_binaries: true,
+            ios_backups: true,
           };
     } catch {
       return {
@@ -386,6 +393,13 @@ export default function App() {
         unused_dmg: true,
         user_logs: true,
         system_logs: true,
+        lang_files: true,
+        sys_cache: true,
+        user_cache: true,
+        downloads: true,
+        deleted_users: true,
+        universal_binaries: true,
+        ios_backups: true,
       };
     }
   });
@@ -2614,6 +2628,13 @@ export default function App() {
                                   { id: 'unused_dmg', label: 'Images disque inutilisées', icon: HardDrive, badge: 'bg-zinc-500/20 text-zinc-300' },
                                   { id: 'user_logs', label: 'Fichiers d’historique utilisateur', icon: Clock, badge: 'bg-indigo-500/20 text-indigo-400' },
                                   { id: 'system_logs', label: 'Fichiers d’historique système', icon: SlidersHorizontal, badge: 'bg-purple-500/20 text-purple-400' },
+                                  { id: 'lang_files', label: 'Fichiers de traduction', icon: Sparkles, badge: 'bg-sky-500/20 text-sky-400' },
+                                  { id: 'sys_cache', label: 'Fichiers cache système', icon: HardDrive, badge: 'bg-blue-500/20 text-blue-400' },
+                                  { id: 'user_cache', label: 'Fichiers cache utilisateur', icon: FolderSearch, badge: 'bg-amber-500/20 text-amber-400' },
+                                  { id: 'downloads', label: 'Téléchargements', icon: PackageX, badge: 'bg-cyan-500/20 text-cyan-400' },
+                                  { id: 'deleted_users', label: 'Utilisateurs supprimés', icon: EyeOff, badge: 'bg-zinc-500/20 text-zinc-300' },
+                                  { id: 'universal_binaries', label: 'Binaires universels', icon: Shield, badge: 'bg-rose-500/20 text-rose-400' },
+                                  { id: 'ios_backups', label: 'Sauvegardes d’appareil iOS', icon: RefreshCw, badge: 'bg-indigo-500/20 text-indigo-400' },
                                 ] as const
                               ).map((sub) => {
                                 const Icon = sub.icon;
