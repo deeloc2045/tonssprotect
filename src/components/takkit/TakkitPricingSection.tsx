@@ -6,7 +6,7 @@ import { CreditCard, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 export function TakkitPricingSection() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loadingPlan, setLoadingPlan] = useState<'monthly' | 'yearly' | null>(null);
+  const [loadingPlan, setLoadingPlan] = useState<'register' | 'monthly' | 'yearly' | null>(null);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
   );
@@ -31,6 +31,42 @@ export function TakkitPricingSection() {
       });
     }
   }, []);
+
+  async function handleRegisterAccount() {
+    if (!email.trim() || !email.includes('@') || password.length < 6) {
+      setMessage({
+        type: 'err',
+        text: 'Veuillez saisir un e-mail valide et un mot de passe (6 caractères min.) pour vous inscrire.',
+      });
+      return;
+    }
+    setLoadingPlan('register');
+    setMessage(null);
+    try {
+      const res = await fetch('/api/takkit/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+          mode: 'register',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMessage({ type: 'err', text: data.error ?? 'Inscription impossible.' });
+        return;
+      }
+      setMessage({
+        type: 'ok',
+        text: `Compte créé pour ${data.email} ! Vous pouvez maintenant choisir votre abonnement Mensuel ou Annuel.`,
+      });
+    } catch {
+      setMessage({ type: 'err', text: 'Erreur réseau lors de l’inscription.' });
+    } finally {
+      setLoadingPlan(null);
+    }
+  }
 
   async function handleStripeCheckout(plan: 'monthly' | 'yearly') {
     if (!email.trim() || !email.includes('@')) {
@@ -88,21 +124,32 @@ export function TakkitPricingSection() {
           Le téléchargement et l’accès gratuit de 7 jours ne nécessitent aucun compte. Pour un abonnement Mensuel ou Annuel par carte Visa (Stripe), créez votre compte ci-dessous.
         </p>
 
-        <div className="mx-auto mt-6 grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="E-mail (pour Mensuel / Annuel)"
-            className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
-          />
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Mot de passe (6+ car.)"
-            className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
-          />
+        <div className="mx-auto mt-6 flex max-w-xl flex-col gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="E-mail (pour inscription / abonnement)"
+              className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+            />
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Mot de passe (6+ car.)"
+              className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={loadingPlan !== null}
+            onClick={handleRegisterAccount}
+            className="mx-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12] disabled:opacity-50"
+          >
+            {loadingPlan === 'register' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            S’inscrire (Créer un compte Takkit)
+          </button>
         </div>
 
         {message && (

@@ -567,6 +567,27 @@ export default function App() {
   const [loginPassword, setLoginPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [localTrialStart] = useState<number>(() => {
+    const saved = localStorage.getItem('takkit_local_trial_start');
+    if (saved) return Number(saved);
+    const now = Date.now();
+    localStorage.setItem('takkit_local_trial_start', String(now));
+    return now;
+  });
+  const localTrialDaysLeft = Math.max(
+    0,
+    Math.ceil((localTrialStart + 7 * 86_400_000 - Date.now()) / 86_400_000)
+  );
+  const hasValidAccess = subscription.email
+    ? Boolean(subscription.active && subscription.days_remaining > 0)
+    : localTrialDaysLeft > 0;
+  const isPremiumLockedTab =
+    !hasValidAccess &&
+    (tab === 'firewall' ||
+      tab === 'optimization' ||
+      tab === 'maintenance' ||
+      tab === 'shredder' ||
+      tab === 'telescope');
 
   async function handleAccountLogin(e?: React.FormEvent) {
     if (e) e.preventDefault();
@@ -1452,13 +1473,19 @@ export default function App() {
                 </span>
               )}
 
-              {subscription.active && (
+              {hasValidAccess ? (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                  {subscription.plan === 'trial_7d'
-                    ? `Essai · ${subscription.days_remaining}j`
-                    : subscription.plan === 'monthly'
+                  {subscription.email && subscription.active
+                    ? subscription.plan === 'monthly'
                       ? `Mensuel · ${subscription.days_remaining}j`
-                      : `Annuel · ${subscription.days_remaining}j`}
+                      : subscription.plan === 'yearly'
+                        ? `Annuel · ${subscription.days_remaining}j`
+                        : `Essai · ${subscription.days_remaining}j`
+                    : `Essai · ${localTrialDaysLeft}j`}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold text-red-300">
+                  Expiré
                 </span>
               )}
             </div>
@@ -1543,13 +1570,15 @@ export default function App() {
           <div className="flex items-center justify-between">
             <span className="text-zinc-500">Abonnement</span>
             <span className="text-zinc-300">
-              {subscription.active
-                ? subscription.plan === 'trial_7d'
-                  ? `Essai (${subscription.days_remaining}j)`
-                  : subscription.plan === 'monthly'
+              {!hasValidAccess
+                ? 'Expiré'
+                : subscription.email && subscription.active
+                  ? subscription.plan === 'monthly'
                     ? `Mensuel (${subscription.days_remaining}j)`
-                    : `Annuel (${subscription.days_remaining}j)`
-                : 'Gratuit (7j)'}
+                    : subscription.plan === 'yearly'
+                      ? `Annuel (${subscription.days_remaining}j)`
+                      : `Essai (${subscription.days_remaining}j)`
+                  : `Gratuit (${localTrialDaysLeft}j)`}
             </span>
           </div>
           <div className="flex items-center justify-between">
@@ -1633,6 +1662,35 @@ export default function App() {
                 {loginLoading ? 'Connexion...' : 'Se connecter'}
               </button>
             </form>
+          </div>
+        )}
+
+        {/* VERROUILLAGE DES FONCTIONS AVANCÉES SI ESSAI OU ABONNEMENT EXPIRÉ */}
+        {isPremiumLockedTab && (
+          <div className="mx-auto max-w-xl rounded-2xl border border-red-500/35 bg-[#13161F]/90 p-8 text-center">
+            <Lock className="mx-auto mb-3 h-10 w-10 text-[#E11D48]" />
+            <h2 className="text-lg font-bold text-white">
+              Accès restreint — Essai ou abonnement expiré
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+              Votre période d’essai gratuit de 7 jours est terminée ou votre abonnement a expiré. L’analyse rapide reste disponible, mais les fonctions avancées (Pare-feu strict, Optimisation, Entretien, Télescope, Destructeur et réglages automatiques) nécessitent un abonnement actif.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setShowLoginModal(true)}
+                className="rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#EF4444]"
+              >
+                Se connecter
+              </button>
+              <button
+                type="button"
+                onClick={() => window.open(`${apiUrl.replace(/\/$/, '')}/takkit#abonnements`, '_blank')}
+                className="rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/[0.12]"
+              >
+                Renouveler sur le site vitrine
+              </button>
+            </div>
           </div>
         )}
 
@@ -3013,6 +3071,11 @@ export default function App() {
               <div className="p-6 text-xs text-zinc-200">
                 {settingsTab === 'general' && (
                   <div className="space-y-6">
+                    {!hasValidAccess && (
+                      <div className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-3 text-xs text-red-300">
+                        Essai terminé ou abonnement expiré : certains paramètres avancés sont verrouillés jusqu’au renouvellement.
+                      </div>
+                    )}
                     <div className="space-y-3 border-b border-white/[0.08] pb-5">
                       <label className="flex items-center gap-3">
                         <span className="w-36 text-right text-zinc-400">Sons :</span>
@@ -3029,9 +3092,10 @@ export default function App() {
                         <span className="w-36 text-right text-zinc-400">Arrière-plan :</span>
                         <input
                           type="checkbox"
-                          checked={backgroundProtection}
+                          disabled={!hasValidAccess}
+                          checked={hasValidAccess ? backgroundProtection : false}
                           onChange={(e) => setBackgroundProtection(e.target.checked)}
-                          className="h-4 w-4 accent-[#E11D48]"
+                          className="h-4 w-4 accent-[#E11D48] disabled:opacity-40"
                         />
                         <span>Toujours tourner en arrière-plan quand la fenêtre est fermée</span>
                       </label>

@@ -10,6 +10,7 @@ import {
   LogOut,
   Lock,
   Sparkles,
+  Users,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -18,6 +19,7 @@ const NAV_ITEMS = [
   { href: '/agents', label: 'Agents Serveurs (VPS)', icon: Server },
   { href: '/quarantine', label: 'Quarantaine & IP', icon: ShieldBan },
   { href: '/takkit-theme', label: 'Thème Takkit (Fêtes)', icon: Sparkles },
+  { href: '/takkit-users', label: 'Utilisateurs Takkit', icon: Users },
 ];
 
 export function Sidebar() {
