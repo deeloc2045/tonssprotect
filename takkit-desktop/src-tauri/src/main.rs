@@ -841,6 +841,9 @@ fn main() {
                 .build()?;
 
             let edit_menu = SubmenuBuilder::new(app, "Édition")
+                .item(&PredefinedMenuItem::undo(app, Some("Annuler"))?)
+                .item(&PredefinedMenuItem::redo(app, Some("Rétablir"))?)
+                .separator()
                 .item(&PredefinedMenuItem::cut(app, Some("Couper"))?)
                 .item(&PredefinedMenuItem::copy(app, Some("Copier"))?)
                 .item(&PredefinedMenuItem::paste(app, Some("Coller"))?)
