@@ -446,12 +446,32 @@ export default function App() {
   useEffect(() => { localStorage.setItem('takkit_notif_prefs', JSON.stringify(notifPrefs)); }, [notifPrefs]);
   const [showMenuBarIcon, setShowMenuBarIcon] = useState<boolean>(() => localStorage.getItem('takkit_menu_icon') !== 'false');
   const [menuSection, setMenuSection] = useState<'app' | 'recommendations' | 'dropbox' | 'drives'>('app');
-  const [menuWidgets, setMenuWidgets] = useState<{ recommendations: boolean; dropbox: boolean; drives: boolean }>(() => {
+  const [menuWidgets, setMenuWidgets] = useState<{
+    recommendations: boolean;
+    dropbox: boolean;
+    drives: boolean;
+    cleanOnEject: boolean;
+    scanLargeDrives: boolean;
+  }>(() => {
     try {
       const raw = localStorage.getItem('takkit_menu_widgets');
-      return raw ? JSON.parse(raw) : { recommendations: true, dropbox: true, drives: true };
+      return raw
+        ? { cleanOnEject: true, scanLargeDrives: true, ...JSON.parse(raw) }
+        : {
+            recommendations: true,
+            dropbox: true,
+            drives: true,
+            cleanOnEject: true,
+            scanLargeDrives: true,
+          };
     } catch {
-      return { recommendations: true, dropbox: true, drives: true };
+      return {
+        recommendations: true,
+        dropbox: true,
+        drives: true,
+        cleanOnEject: true,
+        scanLargeDrives: true,
+      };
     }
   });
   useEffect(() => { localStorage.setItem('takkit_menu_widgets', JSON.stringify(menuWidgets)); }, [menuWidgets]);
@@ -3002,19 +3022,34 @@ export default function App() {
                             <div>
                               <h3 className="text-sm font-bold text-white">Disques externes</h3>
                               <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
-                                Surveillez l’espace disponible et l’état de vos disques externes connectés depuis le menu rapide.
+                                Le menu de Takkit liste l’ensemble de vos périphériques de stockage externes pour y accéder facilement et supprimer les fichiers inutiles ou suspects.
                               </p>
                             </div>
                             <label className="flex items-center gap-2.5">
                               <input
                                 type="checkbox"
-                                checked={menuWidgets.drives}
+                                checked={menuWidgets.cleanOnEject}
                                 onChange={(e) =>
-                                  setMenuWidgets((w) => ({ ...w, drives: e.target.checked }))
+                                  setMenuWidgets((w) => ({ ...w, cleanOnEject: e.target.checked }))
                                 }
                                 className="h-4 w-4 accent-[#F59E0B]"
                               />
-                              <span className="font-medium text-white">Afficher dans le menu</span>
+                              <span className="font-medium text-white">
+                                Nettoyer automatiquement à l’éjection
+                              </span>
+                            </label>
+                            <label className="flex items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={menuWidgets.scanLargeDrives}
+                                onChange={(e) =>
+                                  setMenuWidgets((w) => ({ ...w, scanLargeDrives: e.target.checked }))
+                                }
+                                className="h-4 w-4 accent-[#F59E0B]"
+                              />
+                              <span className="font-medium text-white">
+                                Analyser les disques de plus de 128 Go
+                              </span>
                             </label>
                           </>
                         )}
