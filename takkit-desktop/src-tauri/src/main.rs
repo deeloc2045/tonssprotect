@@ -1080,6 +1080,29 @@ fn set_strict_firewall(enabled: bool) -> FirewallStatus {
 }
 
 #[tauri::command]
+fn open_full_disk_access_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("cmd")
+            .args(["/C", "start", "ms-settings:privacy-broadfilesystemaccess"])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    {
+        let _ = Command::new("xdg-open").arg("settings://privacy").spawn();
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn open_main_window(app: tauri::AppHandle, action: Option<String>) {
     if let Some(tray) = app.get_webview_window("tray") {
         let _ = tray.hide();
@@ -1377,7 +1400,8 @@ fn main() {
             set_background_mode,
             check_link_safety,
             get_firewall_status,
-            set_strict_firewall
+            set_strict_firewall,
+            open_full_disk_access_settings
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au démarrage de Takkit Desktop");

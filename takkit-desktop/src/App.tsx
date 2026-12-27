@@ -601,12 +601,17 @@ export default function App() {
   }
 
   async function verifyDiskAccess() {
-    setDiskAccessStatus('Vérification des dossiers en cours...');
+    setDiskAccessStatus('Ouverture des réglages système...');
     try {
+      await invoke('open_full_disk_access_settings');
       const paths = await invoke<string[]>('get_quick_scan_paths');
-      setDiskAccessStatus(`Accès autorisé (${paths.length} zones système prêtes pour l’analyse).`);
+      setDiskAccessStatus(
+        `Réglages ouverts — autorisez Takkit dans Accès complet au disque (${paths.length} zones prêtes).`
+      );
     } catch {
-      setDiskAccessStatus('Accès partiel : certains dossiers protégés nécessitent votre autorisation.');
+      setDiskAccessStatus(
+        'Impossible d’ouvrir automatiquement les réglages. Ouvrez Réglages Système > Confidentialité et sécurité > Accès complet au disque.'
+      );
     }
   }
 
