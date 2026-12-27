@@ -334,12 +334,33 @@ export default function App() {
         case 'nav_trash':
           setTab('trash');
           break;
+        case 'nav_uninstall':
+          setTab('uninstall');
+          break;
         case 'nav_telescope':
           setTab('telescope');
           break;
         case 'nav_shredder':
           setTab('shredder');
           break;
+        case 'nav_next': {
+          const order: Tab[] = [
+            'dashboard', 'scan', 'malicious', 'quarantine', 'privacy',
+            'optimization', 'maintenance', 'trash', 'uninstall', 'updates',
+            'telescope', 'shredder', 'settings',
+          ];
+          setTab((curr) => order[(order.indexOf(curr) + 1) % order.length]);
+          break;
+        }
+        case 'nav_prev': {
+          const order: Tab[] = [
+            'dashboard', 'scan', 'malicious', 'quarantine', 'privacy',
+            'optimization', 'maintenance', 'trash', 'uninstall', 'updates',
+            'telescope', 'shredder', 'settings',
+          ];
+          setTab((curr) => order[(order.indexOf(curr) - 1 + order.length) % order.length]);
+          break;
+        }
       }
     });
 

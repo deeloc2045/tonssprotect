@@ -872,17 +872,55 @@ fn main() {
                 )
                 .build()?;
 
-            let view_menu = SubmenuBuilder::new(app, "Présentation")
-                .item(&MenuItemBuilder::with_id("nav_dashboard", "Tableau de bord").build(app)?)
+            let view_clean = SubmenuBuilder::new(app, "Nettoyage")
+                .item(&MenuItemBuilder::with_id("nav_trash", "Corbeilles système").build(app)?)
+                .build()?;
+
+            let view_protect = SubmenuBuilder::new(app, "Protection")
                 .item(&MenuItemBuilder::with_id("nav_malicious", "Fichiers malveillants").build(app)?)
                 .item(&MenuItemBuilder::with_id("nav_quarantine", "Quarantaine").build(app)?)
                 .item(&MenuItemBuilder::with_id("nav_privacy", "Confidentialité").build(app)?)
-                .separator()
+                .build()?;
+
+            let view_perf = SubmenuBuilder::new(app, "Performances")
                 .item(&MenuItemBuilder::with_id("nav_optimization", "Optimisation").build(app)?)
                 .item(&MenuItemBuilder::with_id("nav_maintenance", "Entretien").build(app)?)
-                .separator()
+                .build()?;
+
+            let view_apps = SubmenuBuilder::new(app, "Applications")
+                .item(&MenuItemBuilder::with_id("nav_uninstall", "Désinstaller").build(app)?)
+                .item(&MenuItemBuilder::with_id("open_updates", "Mises à jour").build(app)?)
+                .build()?;
+
+            let view_files = SubmenuBuilder::new(app, "Fichiers")
                 .item(&MenuItemBuilder::with_id("nav_telescope", "Télescope").build(app)?)
                 .item(&MenuItemBuilder::with_id("nav_shredder", "Destructeur").build(app)?)
+                .build()?;
+
+            let view_menu = SubmenuBuilder::new(app, "Présentation")
+                .item(&MenuItemBuilder::with_id("nav_dashboard", "Tableau de bord").build(app)?)
+                .separator()
+                .item(&view_clean)
+                .item(&view_protect)
+                .item(&view_perf)
+                .item(&view_apps)
+                .item(&view_files)
+                .separator()
+                .item(
+                    &MenuItemBuilder::with_id("nav_next", "Module suivant")
+                        .accelerator("Alt+Down")
+                        .build(app)?,
+                )
+                .item(
+                    &MenuItemBuilder::with_id("nav_prev", "Module précédent")
+                        .accelerator("Alt+Up")
+                        .build(app)?,
+                )
+                .separator()
+                .item(&PredefinedMenuItem::fullscreen(
+                    app,
+                    Some("Activer le mode plein écran"),
+                )?)
                 .build()?;
 
             let window_menu = SubmenuBuilder::new(app, "Fenêtre")
