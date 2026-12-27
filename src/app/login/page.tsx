@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShieldAlert, Lock, Loader2, AlertCircle } from 'lucide-react';
+import { Lock, Loader2, AlertCircle } from 'lucide-react';
+import { TonssProtectLogo } from '@/components/brand/TonssProtectLogo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -47,9 +48,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-[#07080a] px-4 soc-grid-bg">
       <div className="w-full max-w-md rounded-2xl border border-[#232834] bg-[#0f1116] p-8 shadow-[0_0_50px_rgba(0,0,0,0.7)]">
         <div className="mb-7 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-red-500/40 bg-red-500/10 text-red-500 shadow-[0_0_25px_rgba(239,68,68,0.25)]">
-            <ShieldAlert className="h-6 w-6" />
-          </div>
+          <TonssProtectLogo className="mb-4 h-14 w-14" />
           <h1 className="text-xl font-bold tracking-wider text-white uppercase">
             TonssProtect
           </h1>

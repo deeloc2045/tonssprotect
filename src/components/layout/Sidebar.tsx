@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  ShieldAlert,
   LayoutDashboard,
   Radar,
   Server,
@@ -11,6 +10,7 @@ import {
   LogOut,
   Lock,
 } from 'lucide-react';
+import { TonssProtectLogo } from '@/components/brand/TonssProtectLogo';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Vue d’ensemble', icon: LayoutDashboard },
@@ -26,9 +26,7 @@ export function Sidebar() {
     <aside className="flex h-screen w-64 flex-col border-r border-[#232834] bg-[#0b0d12] text-zinc-200">
       {/* En-tête Marque */}
       <div className="flex items-center gap-3 border-b border-[#232834] px-5 py-5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-500 shadow-[0_0_20px_rgba(239,68,68,0.2)]">
-          <ShieldAlert className="h-5 w-5" />
-        </div>
+        <TonssProtectLogo className="h-10 w-10 shrink-0" />
         <div>
           <p className="text-sm font-bold tracking-wider text-white uppercase">
             TonssProtect
