@@ -33,7 +33,22 @@ import {
   Wrench,
   Link2,
   GlobeLock,
+  Bell,
+  HardDrive,
+  Ban,
+  PanelTop,
+  Plus,
+  Minus,
 } from 'lucide-react';
+
+type SettingsTab =
+  | 'general'
+  | 'scan'
+  | 'notifications'
+  | 'menu'
+  | 'protection'
+  | 'disk'
+  | 'exclusions';
 
 interface LinkCheckResult {
   safe: boolean;
@@ -317,6 +332,62 @@ export default function App() {
       .then((status) => setFirewallStatus(status))
       .catch(() => {});
   }, [strictFirewall]);
+
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => localStorage.getItem('takkit_sounds') !== 'false');
+  const [autoUpdate, setAutoUpdate] = useState<boolean>(() => localStorage.getItem('takkit_auto_update') === 'true');
+  const [betaUpdates, setBetaUpdates] = useState<boolean>(() => localStorage.getItem('takkit_beta_updates') === 'true');
+  const [protectedLangs, setProtectedLangs] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('takkit_protected_langs');
+      return raw ? JSON.parse(raw) : ['Français', 'Anglais'];
+    } catch {
+      return ['Français', 'Anglais'];
+    }
+  });
+  const [selectedLang, setSelectedLang] = useState<string | null>(null);
+  const [newLangInput, setNewLangInput] = useState('');
+  const [deepDocScan, setDeepDocScan] = useState<boolean>(() => localStorage.getItem('takkit_deep_docs') !== 'false');
+  const [notifyThreats, setNotifyThreats] = useState<boolean>(() => localStorage.getItem('takkit_notify_threats') !== 'false');
+  const [notifyReminders, setNotifyReminders] = useState<boolean>(() => localStorage.getItem('takkit_notify_reminders') !== 'false');
+  const [showMenuBarIcon, setShowMenuBarIcon] = useState<boolean>(() => localStorage.getItem('takkit_menu_icon') !== 'false');
+  const [exclusions, setExclusions] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('takkit_exclusions');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [selectedExclusion, setSelectedExclusion] = useState<string | null>(null);
+  const [diskAccessStatus, setDiskAccessStatus] = useState<string | null>(null);
+
+  useEffect(() => { localStorage.setItem('takkit_sounds', String(soundEnabled)); }, [soundEnabled]);
+  useEffect(() => { localStorage.setItem('takkit_auto_update', String(autoUpdate)); }, [autoUpdate]);
+  useEffect(() => { localStorage.setItem('takkit_beta_updates', String(betaUpdates)); }, [betaUpdates]);
+  useEffect(() => { localStorage.setItem('takkit_protected_langs', JSON.stringify(protectedLangs)); }, [protectedLangs]);
+  useEffect(() => { localStorage.setItem('takkit_deep_docs', String(deepDocScan)); }, [deepDocScan]);
+  useEffect(() => { localStorage.setItem('takkit_notify_threats', String(notifyThreats)); }, [notifyThreats]);
+  useEffect(() => { localStorage.setItem('takkit_notify_reminders', String(notifyReminders)); }, [notifyReminders]);
+  useEffect(() => { localStorage.setItem('takkit_menu_icon', String(showMenuBarIcon)); }, [showMenuBarIcon]);
+  useEffect(() => { localStorage.setItem('takkit_exclusions', JSON.stringify(exclusions)); }, [exclusions]);
+
+  async function addExclusionFolder() {
+    const selected = await open({ directory: true, multiple: false });
+    if (typeof selected === 'string' && !exclusions.includes(selected)) {
+      setExclusions((prev) => [...prev, selected]);
+    }
+  }
+
+  async function verifyDiskAccess() {
+    setDiskAccessStatus('Vérification des dossiers en cours...');
+    try {
+      const paths = await invoke<string[]>('get_quick_scan_paths');
+      setDiskAccessStatus(`Accès autorisé (${paths.length} zones système prêtes pour l’analyse).`);
+    } catch {
+      setDiskAccessStatus('Accès partiel : certains dossiers protégés nécessitent votre autorisation.');
+    }
+  }
 
   useEffect(() => {
     localStorage.setItem('takkit_bg_protection', String(backgroundProtection));
@@ -711,7 +782,10 @@ export default function App() {
           const zoneFiles = await invoke<ScannedFile[]>('scan_directory', {
             dirPath: zonePath,
           });
-          allFiles.push(...zoneFiles);
+          const filteredZoneFiles = zoneFiles.filter(
+            (f) => !exclusions.some((ex) => f.path.startsWith(ex))
+          );
+          allFiles.push(...filteredZoneFiles);
           setScannedCount(allFiles.length);
         } catch {
           // Ignore un dossier inaccessible
@@ -2130,100 +2204,373 @@ export default function App() {
           </div>
         )}
 
-        {/* VUE : PARAMÈTRES */}
+        {/* VUE : PARAMÈTRES (STYLE PRÉFÉRENCES MACOS) */}
         {tab === 'settings' && (
-          <div key="settings" className="tab-enter mx-auto max-w-2xl space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white">
-                Paramètres
-              </h1>
-              <p className="mt-1 text-sm text-zinc-400">
-                Configuration du moteur Takkit et connexion à TonssProtect Cloud
-              </p>
-            </div>
-
-            <div className="space-y-5 rounded-2xl border border-[#232836] bg-[#13161F] p-6">
-              <div className="flex items-center justify-between gap-4 border-b border-[#232836] pb-4">
-                <div>
-                  <p className="text-sm font-semibold text-white">
-                    Toujours tourner en arrière-plan
-                  </p>
-                  <p className="mt-0.5 text-xs text-zinc-400">
-                    Garde Takkit actif même lorsque la fenêtre est fermée pour détecter les virus, liens, fichiers et documents malveillants.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setBackgroundProtection((v) => !v)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    backgroundProtection
-                      ? 'bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40'
-                      : 'bg-zinc-800 text-zinc-400 border border-zinc-700'
-                  }`}
-                >
-                  {backgroundProtection ? 'Activé' : 'Désactivé'}
-                </button>
-              </div>
-
-              <div className="border-b border-[#232836] pb-4">
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                  Analyse automatique planifiée
-                </label>
-                <div className="grid grid-cols-3 gap-2">
+          <div key="settings" className="tab-enter mx-auto max-w-3xl space-y-5">
+            <div className="glass-panel overflow-hidden rounded-2xl">
+              {/* Barre d'icônes supérieure */}
+              <div className="border-b border-white/[0.08] bg-[#0B0D12]/60 px-4 py-3">
+                <p className="mb-3 text-center text-xs font-semibold text-zinc-300">
+                  {
+                    (
+                      {
+                        general: 'Général',
+                        scan: 'Analyse',
+                        notifications: 'Notifications',
+                        menu: 'Menu',
+                        protection: 'Protection',
+                        disk: 'Accès au disque',
+                        exclusions: 'Liste d’exclusion',
+                      } as Record<SettingsTab, string>
+                    )[settingsTab]
+                  }
+                </p>
+                <div className="grid grid-cols-7 gap-1">
                   {(
                     [
-                      { id: 'daily', label: 'Par jour (Quotidien)' },
-                      { id: 'weekly', label: 'Par semaine (Hebdomadaire)' },
-                      { id: 'manual', label: 'Manuel' },
+                      { id: 'general', label: 'Général', icon: Settings },
+                      { id: 'scan', label: 'Analyse', icon: Radar },
+                      { id: 'notifications', label: 'Notifications', icon: Bell },
+                      { id: 'menu', label: 'Menu', icon: PanelTop },
+                      { id: 'protection', label: 'Protection', icon: Shield },
+                      { id: 'disk', label: 'Accès disque', icon: HardDrive },
+                      { id: 'exclusions', label: 'Exclusions', icon: Ban },
                     ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setScanSchedule(opt.id)}
-                      className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
-                        scanSchedule === opt.id
-                          ? 'border-[#E11D48] bg-[#E11D48]/15 text-white'
-                          : 'border-[#232836] bg-[#0B0D12] text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                  ).map((item) => {
+                    const Icon = item.icon;
+                    const active = settingsTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSettingsTab(item.id)}
+                        className={`flex flex-col items-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-medium transition ${
+                          active
+                            ? 'bg-white/[0.09] text-[#F59E0B] shadow-inner'
+                            : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
+                        }`}
+                      >
+                        <Icon className="h-5 w-5" />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                  Serveur de protection
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    value={apiUrl}
-                    onChange={(e) => setApiUrl(e.target.value)}
-                    className="flex-1 rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#E11D48]/60"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => checkCloudConnection(apiUrl)}
-                    className="rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
-                  >
-                    Tester
-                  </button>
-                </div>
-              </div>
+              {/* Contenu de l'onglet actif */}
+              <div className="p-6 text-xs text-zinc-200">
+                {settingsTab === 'general' && (
+                  <div className="space-y-6">
+                    <div className="space-y-3 border-b border-white/[0.08] pb-5">
+                      <label className="flex items-center gap-3">
+                        <span className="w-36 text-right text-zinc-400">Sons :</span>
+                        <input
+                          type="checkbox"
+                          checked={soundEnabled}
+                          onChange={(e) => setSoundEnabled(e.target.checked)}
+                          className="h-4 w-4 accent-[#E11D48]"
+                        />
+                        <span>Signaler les principales actions de Takkit par un son</span>
+                      </label>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                  Dossier de quarantaine local
-                </label>
-                <input
-                  type="text"
-                  value={quarantineDir}
-                  onChange={(e) => setQuarantineDir(e.target.value)}
-                  className="w-full rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 font-mono text-sm text-white outline-none focus:border-[#E11D48]/60"
-                />
+                      <label className="flex items-center gap-3">
+                        <span className="w-36 text-right text-zinc-400">Arrière-plan :</span>
+                        <input
+                          type="checkbox"
+                          checked={backgroundProtection}
+                          onChange={(e) => setBackgroundProtection(e.target.checked)}
+                          className="h-4 w-4 accent-[#E11D48]"
+                        />
+                        <span>Toujours tourner en arrière-plan quand la fenêtre est fermée</span>
+                      </label>
+                    </div>
+
+                    <div className="space-y-3 border-b border-white/[0.08] pb-5">
+                      <label className="flex items-center gap-3">
+                        <span className="w-36 text-right text-zinc-400">Mises à jour :</span>
+                        <input
+                          type="checkbox"
+                          checked={autoUpdate}
+                          onChange={(e) => setAutoUpdate(e.target.checked)}
+                          className="h-4 w-4 accent-[#E11D48]"
+                        />
+                        <span>Mettre à jour Takkit automatiquement</span>
+                      </label>
+
+                      <div className="flex items-start gap-3">
+                        <span className="w-36 shrink-0" />
+                        <div>
+                          <label className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={betaUpdates}
+                              onChange={(e) => setBetaUpdates(e.target.checked)}
+                              className="h-4 w-4 accent-[#E11D48]"
+                            />
+                            <span>Proposer d’installer les versions bêta</span>
+                          </label>
+                          <p className="mt-1 max-w-md text-[11px] text-zinc-400">
+                            Remarque : les versions bêta peuvent inclure des nouveautés en cours de test.
+                          </p>
+                          <div className="mt-3 flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={handleCheckUpdates}
+                              disabled={checkingUpdates}
+                              className="rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 py-1.5 font-semibold text-white hover:bg-white/[0.1]"
+                            >
+                              {checkingUpdates ? 'Vérification...' : 'Rechercher des mises à jour'}
+                            </button>
+                            <span className="text-[11px] text-zinc-400">
+                              Dernière recherche : {lastUpdateCheck}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <p className="text-zinc-300">
+                        Ne pas supprimer les langues suivantes du système ni des applications :
+                      </p>
+                      <div className="overflow-hidden rounded-xl border border-white/[0.1] bg-[#0B0D12]/80">
+                        <div className="max-h-32 divide-y divide-white/[0.06] overflow-y-auto">
+                          {protectedLangs.map((lang) => (
+                            <button
+                              key={lang}
+                              type="button"
+                              onClick={() => setSelectedLang(lang)}
+                              className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition ${
+                                selectedLang === lang ? 'bg-[#E11D48]/20 text-white' : 'hover:bg-white/[0.04]'
+                              }`}
+                            >
+                              <span>{lang}</span>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-2 border-t border-white/[0.08] bg-[#13161F]/80 px-2 py-1.5">
+                          <input
+                            type="text"
+                            value={newLangInput}
+                            onChange={(e) => setNewLangInput(e.target.value)}
+                            placeholder="Ajouter une langue..."
+                            className="flex-1 bg-transparent px-1 text-[11px] text-white outline-none placeholder:text-zinc-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const trimmed = newLangInput.trim();
+                              if (trimmed && !protectedLangs.includes(trimmed)) {
+                                setProtectedLangs((prev) => [...prev, trimmed]);
+                                setNewLangInput('');
+                              }
+                            }}
+                            className="rounded p-1 text-zinc-300 hover:bg-white/[0.08]"
+                            title="Ajouter"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (selectedLang) {
+                                setProtectedLangs((prev) => prev.filter((l) => l !== selectedLang));
+                                setSelectedLang(null);
+                              }
+                            }}
+                            className="rounded p-1 text-zinc-300 hover:bg-white/[0.08]"
+                            title="Retirer"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {settingsTab === 'scan' && (
+                  <div className="space-y-5">
+                    <div>
+                      <p className="mb-2 font-semibold text-white">
+                        Fréquence de l’analyse automatique
+                      </p>
+                      <div className="grid grid-cols-3 gap-2">
+                        {(
+                          [
+                            { id: 'daily', label: 'Par jour (Quotidien)' },
+                            { id: 'weekly', label: 'Par semaine (Hebdomadaire)' },
+                            { id: 'manual', label: 'Manuel uniquement' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setScanSchedule(opt.id)}
+                            className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                              scanSchedule === opt.id
+                                ? 'border-[#E11D48] bg-[#E11D48]/15 text-white'
+                                : 'border-white/[0.08] bg-[#0B0D12] text-zinc-400 hover:text-zinc-200'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <label className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={deepDocScan}
+                        onChange={(e) => setDeepDocScan(e.target.checked)}
+                        className="h-4 w-4 accent-[#E11D48]"
+                      />
+                      <span>Analyser en profondeur les documents téléchargés et pièces jointes</span>
+                    </label>
+                  </div>
+                )}
+
+                {settingsTab === 'notifications' && (
+                  <div className="space-y-4">
+                    <label className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={notifyThreats}
+                        onChange={(e) => setNotifyThreats(e.target.checked)}
+                        className="h-4 w-4 accent-[#E11D48]"
+                      />
+                      <span>M’avertir dès qu’un virus, lien ou document suspect est bloqué</span>
+                    </label>
+                    <label className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={notifyReminders}
+                        onChange={(e) => setNotifyReminders(e.target.checked)}
+                        className="h-4 w-4 accent-[#E11D48]"
+                      />
+                      <span>Afficher les rappels de nettoyage et de maintenance</span>
+                    </label>
+                  </div>
+                )}
+
+                {settingsTab === 'menu' && (
+                  <div className="space-y-4">
+                    <label className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={showMenuBarIcon}
+                        onChange={(e) => setShowMenuBarIcon(e.target.checked)}
+                        className="h-4 w-4 accent-[#E11D48]"
+                      />
+                      <span>Afficher le menu rapide Takkit dans la barre des menus</span>
+                    </label>
+                    <p className="text-[11px] text-zinc-400">
+                      Permet de surveiller l’espace disque, la mémoire, le processeur et le pare-feu strict à tout moment.
+                    </p>
+                  </div>
+                )}
+
+                {settingsTab === 'protection' && (
+                  <div className="space-y-4">
+                    <label className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={strictFirewall}
+                        onChange={(e) => setStrictFirewall(e.target.checked)}
+                        className="h-4 w-4 accent-[#E11D48]"
+                      />
+                      <span>Activer le pare-feu strict anti-pistage et anti-virus web</span>
+                    </label>
+
+                    <div>
+                      <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                        Dossier de quarantaine local
+                      </label>
+                      <input
+                        type="text"
+                        value={quarantineDir}
+                        onChange={(e) => setQuarantineDir(e.target.value)}
+                        className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3 py-2 text-xs text-white outline-none focus:border-[#E11D48]/60"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {settingsTab === 'disk' && (
+                  <div className="space-y-4">
+                    <p className="text-zinc-300">
+                      Takkit a besoin d’accéder à vos dossiers (Téléchargements, Bureau, Documents) pour détecter et isoler les menaces.
+                    </p>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={verifyDiskAccess}
+                        className="rounded-xl bg-[#E11D48] px-4 py-2 font-semibold text-white hover:bg-[#EF4444]"
+                      >
+                        Vérifier l’accès au disque
+                      </button>
+                      {diskAccessStatus && (
+                        <span className="text-[#10B981]">{diskAccessStatus}</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {settingsTab === 'exclusions' && (
+                  <div className="space-y-3">
+                    <p className="text-zinc-300">
+                      Les dossiers ajoutés ici seront ignorés lors des analyses automatiques et rapides :
+                    </p>
+                    <div className="overflow-hidden rounded-xl border border-white/[0.1] bg-[#0B0D12]/80">
+                      <div className="max-h-40 divide-y divide-white/[0.06] overflow-y-auto">
+                        {exclusions.length === 0 ? (
+                          <p className="px-3 py-4 text-center text-zinc-500">
+                            Aucun dossier exclu pour le moment.
+                          </p>
+                        ) : (
+                          exclusions.map((item) => (
+                            <button
+                              key={item}
+                              type="button"
+                              onClick={() => setSelectedExclusion(item)}
+                              className={`flex w-full px-3 py-2 text-left transition ${
+                                selectedExclusion === item
+                                  ? 'bg-[#E11D48]/20 text-white'
+                                  : 'hover:bg-white/[0.04]'
+                              }`}
+                            >
+                              <span className="truncate">{item}</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 border-t border-white/[0.08] bg-[#13161F]/80 px-2 py-1.5">
+                        <button
+                          type="button"
+                          onClick={addExclusionFolder}
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-zinc-200 hover:bg-white/[0.08]"
+                        >
+                          <Plus className="h-3.5 w-3.5" /> Ajouter un dossier
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (selectedExclusion) {
+                              setExclusions((prev) => prev.filter((x) => x !== selectedExclusion));
+                              setSelectedExclusion(null);
+                            }
+                          }}
+                          disabled={!selectedExclusion}
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-zinc-400 hover:bg-white/[0.08] disabled:opacity-40"
+                        >
+                          <Minus className="h-3.5 w-3.5" /> Retirer
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
