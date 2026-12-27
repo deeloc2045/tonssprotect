@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { initializePaddle } from '@paddle/paddle-js';
 import { CreditCard, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 
 export function TakkitPricingSection() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loadingPlan, setLoadingPlan] = useState<'register' | 'monthly' | 'yearly' | null>(null);
+  const [loadingPlan, setLoadingPlan] = useState<'register' | 'monthly' | 'yearly' | null>(
+    null
+  );
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
   );
@@ -27,7 +30,7 @@ export function TakkitPricingSection() {
     } else if (payment === 'annule') {
       setMessage({
         type: 'err',
-        text: 'Le paiement par carte a été annulé. Vous pouvez réessayer à tout moment.',
+        text: 'Le paiement a été annulé. Vous pouvez réessayer à tout moment.',
       });
     }
   }, []);
@@ -68,11 +71,11 @@ export function TakkitPricingSection() {
     }
   }
 
-  async function handleStripeCheckout(plan: 'monthly' | 'yearly') {
+  async function handlePaddleCheckout(plan: 'monthly' | 'yearly') {
     if (!email.trim() || !email.includes('@')) {
       setMessage({
         type: 'err',
-        text: 'Veuillez saisir votre adresse e-mail avant de payer par carte Visa.',
+        text: 'Veuillez saisir votre adresse e-mail avant de payer.',
       });
       return;
     }
@@ -96,16 +99,45 @@ export function TakkitPricingSection() {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.url) {
+      if (!res.ok || !data?.client_token || !data?.price_id) {
         setMessage({
           type: 'err',
-          text: data?.error ?? 'Impossible d’ouvrir la page de paiement Stripe.',
+          text: data?.error ?? 'Impossible d’ouvrir le paiement Paddle.',
         });
         return;
       }
-      window.location.href = data.url;
+
+      const paddle = await initializePaddle({
+        environment: data.environment === 'production' ? 'production' : 'sandbox',
+        token: data.client_token,
+        eventCallback: (event) => {
+          if (event.name === 'checkout.completed') {
+            setMessage({
+              type: 'ok',
+              text: `Paiement confirmé pour ${data.email} ! Ouvrez Takkit et cliquez sur "Se connecter" pour charger votre abonnement.`,
+            });
+          }
+        },
+      });
+
+      if (!paddle) {
+        setMessage({ type: 'err', text: 'Impossible d’initialiser Paddle Checkout.' });
+        return;
+      }
+
+      paddle.Checkout.open({
+        items: [{ priceId: data.price_id, quantity: 1 }],
+        customer: { email: data.email },
+        customData: { email: data.email, plan: data.plan },
+        settings: {
+          displayMode: 'overlay',
+          theme: 'dark',
+          locale: 'fr',
+          successUrl: `${window.location.origin}/takkit?paiement=succes&plan=${data.plan}&email=${encodeURIComponent(data.email)}#abonnements`,
+        },
+      });
     } catch {
-      setMessage({ type: 'err', text: 'Erreur réseau vers Stripe.' });
+      setMessage({ type: 'err', text: 'Erreur réseau vers Paddle.' });
     } finally {
       setLoadingPlan(null);
     }
@@ -121,7 +153,7 @@ export function TakkitPricingSection() {
           7 jours gratuits sans compte, ou passez en Mensuel / Annuel.
         </h2>
         <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-400">
-          Le téléchargement et l’accès gratuit de 7 jours ne nécessitent aucun compte. Pour un abonnement Mensuel ou Annuel par carte Visa (Stripe), créez votre compte ci-dessous.
+          Le téléchargement et l’accès gratuit de 7 jours ne nécessitent aucun compte. Pour un abonnement Mensuel ou Annuel par carte bancaire (Paddle), créez votre compte ci-dessous.
         </p>
 
         <div className="mx-auto mt-6 flex max-w-xl flex-col gap-3">
@@ -198,7 +230,7 @@ export function TakkitPricingSection() {
         <div className="glass-panel flex flex-col justify-between rounded-2xl p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-sky-400">
-              Compte requis · Stripe Visa
+              Compte requis · Paddle
             </p>
             <h3 className="mt-2 text-xl font-bold text-white">Abonnement Mensuel</h3>
             <p className="mt-2 text-3xl font-extrabold text-white">
@@ -214,7 +246,7 @@ export function TakkitPricingSection() {
           <button
             type="button"
             disabled={loadingPlan !== null}
-            onClick={() => handleStripeCheckout('monthly')}
+            onClick={() => handlePaddleCheckout('monthly')}
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12] disabled:opacity-50"
           >
             {loadingPlan === 'monthly' ? (
@@ -222,7 +254,7 @@ export function TakkitPricingSection() {
             ) : (
               <CreditCard className="h-3.5 w-3.5" />
             )}
-            Payer par carte Visa (Mensuel)
+            Payer par carte (Mensuel)
           </button>
         </div>
 
@@ -232,7 +264,7 @@ export function TakkitPricingSection() {
           </span>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-              Compte requis · Stripe Visa
+              Compte requis · Paddle
             </p>
             <h3 className="mt-2 text-xl font-bold text-white">Abonnement Annuel</h3>
             <p className="mt-2 text-3xl font-extrabold text-white">
@@ -248,7 +280,7 @@ export function TakkitPricingSection() {
           <button
             type="button"
             disabled={loadingPlan !== null}
-            onClick={() => handleStripeCheckout('yearly')}
+            onClick={() => handlePaddleCheckout('yearly')}
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#E11D48] py-2.5 text-xs font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
           >
             {loadingPlan === 'yearly' ? (
@@ -256,7 +288,7 @@ export function TakkitPricingSection() {
             ) : (
               <CreditCard className="h-3.5 w-3.5" />
             )}
-            Payer par carte Visa (Annuel)
+            Payer par carte (Annuel)
           </button>
         </div>
       </div>

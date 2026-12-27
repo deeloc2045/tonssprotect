@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'node:crypto';
+import { Environment, EventName, Paddle } from '@paddle/paddle-node-sdk';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,88 +10,97 @@ export const dynamic = 'force-dynamic';
 
 const FALLBACK_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-subscriptions.json');
 
-function verifyStripeSignature(payload: string, sigHeader: string, secret: string): boolean {
-  const parts = sigHeader.split(',').reduce<Record<string, string>>((acc, item) => {
-    const [k, v] = item.split('=');
-    if (k && v) acc[k.trim()] = v.trim();
-    return acc;
-  }, {});
-  const timestamp = parts.t;
-  const v1 = parts.v1;
-  if (!timestamp || !v1) return false;
+async function saveSubscription(
+  email: string,
+  plan: 'monthly' | 'yearly',
+  status: 'active' | 'cancelled'
+) {
+  const days = plan === 'yearly' ? 365 : 30;
+  const expiresAt =
+    status === 'active'
+      ? new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
+      : new Date(Date.now() - 86_400_000).toISOString();
+  const deviceId = `web-${email}`;
 
-  const expected = crypto
-    .createHmac('sha256', secret)
-    .update(`${timestamp}.${payload}`, 'utf8')
-    .digest('hex');
+  const record = {
+    email,
+    device_id: deviceId,
+    plan,
+    status,
+    trial_used: true,
+    trial_ends_at: null,
+    expires_at: expiresAt,
+    updated_at: new Date().toISOString(),
+  };
 
   try {
-    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(v1));
+    const admin = createTonssBaseAdminClient();
+    await admin
+      .from('takkit_subscriptions')
+      .upsert(record, { onConflict: 'device_id' });
   } catch {
-    return false;
+    // fallback JSON
+  }
+
+  try {
+    const existing = JSON.parse(await fs.readFile(FALLBACK_FILE, 'utf8'));
+    existing[deviceId] = record;
+    await fs.writeFile(FALLBACK_FILE, JSON.stringify(existing, null, 2), 'utf8');
+  } catch {
+    await fs.writeFile(
+      FALLBACK_FILE,
+      JSON.stringify({ [deviceId]: record }, null, 2),
+      'utf8'
+    );
   }
 }
 
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
-  const sigHeader = req.headers.get('stripe-signature') ?? '';
-
-  if (webhookSecret && !verifyStripeSignature(rawBody, sigHeader, webhookSecret)) {
-    return NextResponse.json({ error: 'Signature Stripe invalide.' }, { status: 400 });
-  }
+  const apiKey = process.env.PADDLE_API_KEY?.trim() || 'paddle_placeholder';
+  const webhookSecret = process.env.PADDLE_WEBHOOK_SECRET?.trim() ?? '';
+  const sigHeader = req.headers.get('paddle-signature') ?? '';
 
   try {
-    const event = JSON.parse(rawBody);
-    if (event?.type === 'checkout.session.completed') {
-      const session = event.data?.object ?? {};
-      const email = String(
-        session?.metadata?.email ?? session?.customer_details?.email ?? ''
-      )
-        .trim()
-        .toLowerCase();
-      const plan = session?.metadata?.plan === 'yearly' ? 'yearly' : 'monthly';
-      const deviceId = String(session?.metadata?.device_id ?? `web-${email}`).trim();
+    const env =
+      process.env.NEXT_PUBLIC_PADDLE_ENV?.trim() === 'production'
+        ? Environment.production
+        : Environment.sandbox;
+    const paddle = new Paddle(apiKey, { environment: env });
 
-      if (email) {
-        const days = plan === 'yearly' ? 365 : 30;
-        const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-        const record = {
-          email,
-          device_id: deviceId,
-          plan,
-          status: 'active',
-          trial_used: true,
-          trial_ends_at: null,
-          expires_at: expiresAt,
-          updated_at: new Date().toISOString(),
-        };
+    let eventData: any;
+    if (webhookSecret && sigHeader) {
+      eventData = await paddle.webhooks.unmarshal(rawBody, webhookSecret, sigHeader);
+    } else if (!webhookSecret) {
+      eventData = JSON.parse(rawBody);
+    } else {
+      return NextResponse.json({ error: 'Signature Paddle manquante.' }, { status: 400 });
+    }
 
-        try {
-          const admin = createTonssBaseAdminClient();
-          await admin
-            .from('takkit_subscriptions')
-            .upsert(record, { onConflict: 'device_id' });
-        } catch {
-          // fallback JSON
-        }
+    const eventType = eventData?.eventType ?? eventData?.event_type;
+    const data = eventData?.data ?? {};
+    const customData = data?.customData ?? data?.custom_data ?? {};
+    const email = String(customData?.email ?? '').trim().toLowerCase();
+    const plan = customData?.plan === 'yearly' ? 'yearly' : 'monthly';
 
-        try {
-          const existing = JSON.parse(await fs.readFile(FALLBACK_FILE, 'utf8'));
-          existing[deviceId] = record;
-          await fs.writeFile(FALLBACK_FILE, JSON.stringify(existing, null, 2), 'utf8');
-        } catch {
-          await fs.writeFile(
-            FALLBACK_FILE,
-            JSON.stringify({ [deviceId]: record }, null, 2),
-            'utf8'
-          );
-        }
-      }
+    if (
+      email &&
+      (eventType === EventName.TransactionCompleted ||
+        eventType === EventName.SubscriptionActivated ||
+        eventType === EventName.SubscriptionUpdated ||
+        eventType === 'transaction.completed' ||
+        eventType === 'subscription.activated')
+    ) {
+      await saveSubscription(email, plan, 'active');
+    } else if (
+      email &&
+      (eventType === EventName.SubscriptionCanceled || eventType === 'subscription.canceled')
+    ) {
+      await saveSubscription(email, plan, 'cancelled');
     }
 
     return NextResponse.json({ received: true });
   } catch {
-    return NextResponse.json({ error: 'Webhook invalide.' }, { status: 400 });
+    return NextResponse.json({ error: 'Webhook Paddle invalide.' }, { status: 400 });
   }
 }
