@@ -348,6 +348,17 @@ export default function App() {
   const [selectedLang, setSelectedLang] = useState<string | null>(null);
   const [newLangInput, setNewLangInput] = useState('');
   const [deepDocScan, setDeepDocScan] = useState<boolean>(() => localStorage.getItem('takkit_deep_docs') !== 'false');
+  const [scanModules, setScanModules] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem('takkit_scan_modules');
+      return raw
+        ? JSON.parse(raw)
+        : { system: true, trash: true, attachments: true, malicious: true, performance: true };
+    } catch {
+      return { system: true, trash: true, attachments: true, malicious: true, performance: true };
+    }
+  });
+  const [scanScopeView, setScanScopeView] = useState<'smart' | 'system'>('smart');
   const [notifyThreats, setNotifyThreats] = useState<boolean>(() => localStorage.getItem('takkit_notify_threats') !== 'false');
   const [notifyReminders, setNotifyReminders] = useState<boolean>(() => localStorage.getItem('takkit_notify_reminders') !== 'false');
   const [showMenuBarIcon, setShowMenuBarIcon] = useState<boolean>(() => localStorage.getItem('takkit_menu_icon') !== 'false');
@@ -367,6 +378,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem('takkit_beta_updates', String(betaUpdates)); }, [betaUpdates]);
   useEffect(() => { localStorage.setItem('takkit_protected_langs', JSON.stringify(protectedLangs)); }, [protectedLangs]);
   useEffect(() => { localStorage.setItem('takkit_deep_docs', String(deepDocScan)); }, [deepDocScan]);
+  useEffect(() => { localStorage.setItem('takkit_scan_modules', JSON.stringify(scanModules)); }, [scanModules]);
   useEffect(() => { localStorage.setItem('takkit_notify_threats', String(notifyThreats)); }, [notifyThreats]);
   useEffect(() => { localStorage.setItem('takkit_notify_reminders', String(notifyReminders)); }, [notifyReminders]);
   useEffect(() => { localStorage.setItem('takkit_menu_icon', String(showMenuBarIcon)); }, [showMenuBarIcon]);
@@ -2392,7 +2404,95 @@ export default function App() {
 
                 {settingsTab === 'scan' && (
                   <div className="space-y-5">
-                    <div>
+                    <p className="text-zinc-300">
+                      Sélectionner les éléments à prendre en compte lors des analyses :
+                    </p>
+
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+                      {/* Colonne gauche */}
+                      <div className="space-y-2 md:col-span-4">
+                        <button
+                          type="button"
+                          onClick={() => setScanScopeView('smart')}
+                          className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition ${
+                            scanScopeView === 'smart'
+                              ? 'bg-white/[0.12] text-white'
+                              : 'text-zinc-400 hover:bg-white/[0.04]'
+                          }`}
+                        >
+                          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-500/20 text-sky-400">
+                            <Radar className="h-3.5 w-3.5" />
+                          </div>
+                          <span className="font-medium">Analyse intelligente</span>
+                        </button>
+
+                        <p className="px-2 pt-2 text-[11px] font-semibold text-zinc-500">
+                          Modules
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={() => setScanScopeView('system')}
+                          className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition ${
+                            scanScopeView === 'system'
+                              ? 'bg-white/[0.12] text-white'
+                              : 'text-zinc-400 hover:bg-white/[0.04]'
+                          }`}
+                        >
+                          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-fuchsia-500/20 text-fuchsia-400">
+                            <SlidersHorizontal className="h-3.5 w-3.5" />
+                          </div>
+                          <span className="font-medium">Système</span>
+                        </button>
+                      </div>
+
+                      {/* Panneau droit */}
+                      <div className="md:col-span-8">
+                        <p className="mb-2 text-[11px] text-zinc-400">
+                          {scanScopeView === 'smart'
+                            ? 'Modules pris en compte dans l’analyse intelligente :'
+                            : 'Éléments système analysés :'}
+                        </p>
+                        <div className="space-y-2 rounded-xl border border-white/[0.1] bg-[#0B0D12]/80 p-3.5">
+                          {(
+                            [
+                              { id: 'system', label: 'Système', icon: SlidersHorizontal, badge: 'bg-fuchsia-500/20 text-fuchsia-400' },
+                              { id: 'trash', label: 'Corbeilles', icon: Trash, badge: 'bg-emerald-500/20 text-emerald-400' },
+                              { id: 'attachments', label: 'Pièces jointes & documents', icon: FileSearch, badge: 'bg-sky-500/20 text-sky-400' },
+                              { id: 'malicious', label: 'Fichiers malveillants', icon: Bug, badge: 'bg-rose-500/20 text-rose-400' },
+                              { id: 'performance', label: 'Performances', icon: Wrench, badge: 'bg-amber-500/20 text-amber-400' },
+                            ] as const
+                          ).map((mod) => {
+                            const Icon = mod.icon;
+                            const checked = scanModules[mod.id] ?? true;
+                            return (
+                              <label
+                                key={mod.id}
+                                className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) =>
+                                    setScanModules((prev) => ({
+                                      ...prev,
+                                      [mod.id]: e.target.checked,
+                                    }))
+                                  }
+                                  className="h-4 w-4 accent-[#F59E0B]"
+                                />
+                                <div className={`flex h-6 w-6 items-center justify-center rounded-full ${mod.badge}`}>
+                                  <Icon className="h-3.5 w-3.5" />
+                                </div>
+                                <span className="font-medium text-white">{mod.label}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-white/[0.08] pt-4">
                       <p className="mb-2 font-semibold text-white">
                         Fréquence de l’analyse automatique
                       </p>
@@ -2408,7 +2508,7 @@ export default function App() {
                             key={opt.id}
                             type="button"
                             onClick={() => setScanSchedule(opt.id)}
-                            className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                               scanSchedule === opt.id
                                 ? 'border-[#E11D48] bg-[#E11D48]/15 text-white'
                                 : 'border-white/[0.08] bg-[#0B0D12] text-zinc-400 hover:text-zinc-200'
