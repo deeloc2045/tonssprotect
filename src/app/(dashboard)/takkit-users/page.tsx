@@ -102,11 +102,11 @@ export default function TakkitUsersAdminPage() {
                       <td className="px-4 py-3.5 font-semibold text-white">{u.email}</td>
                       <td className="px-4 py-3.5 text-zinc-300">
                         {u.plan === 'trial_7d'
-                          ? 'Essai 7 jours'
+                          ? 'Essai 7j (1 terminal)'
                           : u.plan === 'monthly'
-                            ? 'Mensuel'
+                            ? 'Mensuel (1 ordi + 1 portable)'
                             : u.plan === 'yearly'
-                              ? 'Annuel'
+                              ? 'Annuel (2 ordis + 1 portable)'
                               : 'Compte sans formule'}
                       </td>
                       <td className="px-4 py-3.5">

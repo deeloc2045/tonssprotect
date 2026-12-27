@@ -605,6 +605,9 @@ export default function App() {
           email: subEmail.trim().toLowerCase(),
           password: loginPassword,
           mode: 'login',
+          device_id: deviceId,
+          device_type: 'computer',
+          platform: navigator.platform.toLowerCase().includes('win') ? 'windows' : 'macos',
         }),
       });
       const data = await res.json().catch(() => ({}));

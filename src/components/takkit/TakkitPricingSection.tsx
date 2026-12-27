@@ -183,6 +183,9 @@ export function TakkitPricingSection() {
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
               Téléchargez Takkit et profitez immédiatement de 7 jours gratuits sans créer de compte.
             </p>
+            <p className="mt-2 text-[11px] font-semibold text-[#10B981]">
+              • 1 terminal au choix (1 ordinateur ou 1 portable)
+            </p>
           </div>
           <a
             href="#telechargement"
@@ -203,6 +206,9 @@ export function TakkitPricingSection() {
             </p>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
               Protection continue sans engagement, synchronisée avec votre compte Takkit.
+            </p>
+            <p className="mt-2 text-[11px] font-semibold text-sky-400">
+              • 1 ordinateur + 1 portable inclus
             </p>
           </div>
           <button
@@ -234,6 +240,9 @@ export function TakkitPricingSection() {
             </p>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
               Protection intégrale toute l’année sur macOS, Windows et Android avec votre compte Takkit.
+            </p>
+            <p className="mt-2 text-[11px] font-semibold text-amber-400">
+              • 2 ordinateurs + 1 portable inclus
             </p>
           </div>
           <button

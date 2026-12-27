@@ -4,12 +4,32 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createTonssBaseAdminClient } from '@/lib/tonssbase/server';
+import {
+  checkDeviceQuota,
+  TAKKIT_PLAN_QUOTAS,
+  type BoundTakkitDevice,
+  type TakkitDeviceType,
+  type TakkitPlanKey,
+} from '@/lib/takkit/plans';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const ACCOUNTS_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-accounts.json');
 const SUBS_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-subscriptions.json');
+const BINDINGS_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-device-bindings.json');
+
+async function readBindings(): Promise<Record<string, BoundTakkitDevice[]>> {
+  try {
+    return JSON.parse(await fs.readFile(BINDINGS_FILE, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+async function writeBindings(map: Record<string, BoundTakkitDevice[]>) {
+  await fs.writeFile(BINDINGS_FILE, JSON.stringify(map, null, 2), 'utf8');
+}
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -91,6 +111,10 @@ export async function POST(req: NextRequest) {
     const email = String(body?.email ?? '').trim().toLowerCase();
     const password = String(body?.password ?? '');
     const mode = body?.mode === 'register' ? 'register' : 'login';
+    const deviceId = String(body?.device_id ?? '').trim().slice(0, 120);
+    const deviceType: TakkitDeviceType =
+      body?.device_type === 'mobile' ? 'mobile' : 'computer';
+    const platform = String(body?.platform ?? 'desktop').slice(0, 30);
 
     if (!email || !email.includes('@') || password.length < 6) {
       return NextResponse.json(
@@ -132,7 +156,41 @@ export async function POST(req: NextRequest) {
     }
 
     const subscription = await findSubscriptionByEmail(email);
-    return NextResponse.json({ email, subscription }, { headers: CORS_HEADERS });
+    let devicesUsed: BoundTakkitDevice[] = [];
+
+    if (deviceId && subscription.active && subscription.plan) {
+      const planKey = (subscription.plan as TakkitPlanKey) || 'trial_7d';
+      const bindingsMap = await readBindings();
+      const existingDevices = bindingsMap[email] ?? [];
+      const check = checkDeviceQuota(planKey, existingDevices, deviceId, deviceType);
+      if (!check.allowed) {
+        return NextResponse.json(
+          { error: check.reason },
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+      if (!existingDevices.some((d) => d.device_id === deviceId)) {
+        existingDevices.push({
+          device_id: deviceId,
+          device_type: deviceType,
+          platform,
+          bound_at: new Date().toISOString(),
+        });
+        bindingsMap[email] = existingDevices;
+        await writeBindings(bindingsMap);
+      }
+      devicesUsed = existingDevices;
+    }
+
+    const quota =
+      subscription.plan && subscription.plan in TAKKIT_PLAN_QUOTAS
+        ? TAKKIT_PLAN_QUOTAS[subscription.plan as TakkitPlanKey]
+        : TAKKIT_PLAN_QUOTAS.trial_7d;
+
+    return NextResponse.json(
+      { email, subscription, quota, devices_used: devicesUsed },
+      { headers: CORS_HEADERS }
+    );
   } catch {
     return NextResponse.json(
       { error: 'Impossible de vérifier le compte pour le moment.' },
