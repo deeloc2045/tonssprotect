@@ -272,6 +272,21 @@ export default function App() {
   const [blockedCount, setBlockedCount] = useState(0);
   const [lastScanAt, setLastScanAt] = useState<string | null>(null);
   const [lastScannedTarget, setLastScannedTarget] = useState<string | null>(null);
+  const [expandedCard, setExpandedCard] = useState<'scanned' | 'threats' | 'history' | null>(null);
+  const [scannedFilesList, setScannedFilesList] = useState<ScannedFile[]>([]);
+  const [scanHistory, setScanHistory] = useState<
+    Array<{ id: string; date: string; mode: string; target: string; scanned: number; threats: number }>
+  >(() => {
+    try {
+      const raw = localStorage.getItem('takkit_scan_history');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem('takkit_scan_history', JSON.stringify(scanHistory));
+  }, [scanHistory]);
 
   const [findings, setFindings] = useState<ThreatFinding[]>([]);
   const [quarantined, setQuarantined] = useState<QuarantineRecord[]>([]);
@@ -1066,14 +1081,25 @@ export default function App() {
       }
 
       setFindings(detected);
+      setScannedFilesList(allFiles.slice(0, 80));
       setScanProgress(100);
       setCurrentTarget('Analyse terminée');
-      setLastScanAt(
-        new Date().toLocaleTimeString('fr-FR', {
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      );
+      const nowTime = new Date().toLocaleTimeString('fr-FR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setLastScanAt(nowTime);
+      setScanHistory((prev) => [
+        {
+          id: `${Date.now()}`,
+          date: `${new Date().toLocaleDateString('fr-FR')} ${nowTime}`,
+          mode: mode === 'rapide' ? 'Rapide' : 'Manuelle',
+          target: label,
+          scanned: allFiles.length,
+          threats: detected.length,
+        },
+        ...prev.slice(0, 29),
+      ]);
     } catch (err) {
       setScanError(
         typeof err === 'string' ? err : 'Impossible d’analyser la cible sélectionnée.'
@@ -1454,27 +1480,59 @@ export default function App() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
+              <button
+                type="button"
+                onClick={() =>
+                  setExpandedCard((curr) => (curr === 'scanned' ? null : 'scanned'))
+                }
+                className={`rounded-xl border p-5 text-left transition ${
+                  expandedCard === 'scanned'
+                    ? 'border-[#38BDF8] bg-[#13161F] shadow-[0_0_20px_rgba(56,189,248,0.18)]'
+                    : 'border-[#232836] bg-[#13161F] hover:border-white/20'
+                }`}
+              >
                 <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
                   <span>Fichiers analysés</span>
                   <Sparkles className="h-4 w-4 text-zinc-500" />
                 </div>
                 <p className="mt-2 text-2xl font-bold text-white">{scannedCount}</p>
                 <p className="mt-1 truncate text-xs text-zinc-500">
-                  {lastScannedTarget ?? 'Aucun scan effectué'}
+                  {lastScannedTarget ?? 'Aucun scan effectué'} · Cliquer pour voir
                 </p>
-              </div>
-              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setExpandedCard((curr) => (curr === 'threats' ? null : 'threats'))
+                }
+                className={`rounded-xl border p-5 text-left transition ${
+                  expandedCard === 'threats'
+                    ? 'border-[#E11D48] bg-[#13161F] shadow-[0_0_20px_rgba(225,29,72,0.18)]'
+                    : 'border-[#232836] bg-[#13161F] hover:border-white/20'
+                }`}
+              >
                 <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
                   <span>Menaces bloquées</span>
                   <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
                 </div>
                 <p className="mt-2 text-2xl font-bold text-white">{blockedCount}</p>
                 <p className="mt-1 text-xs text-zinc-500">
-                  {quarantined.length} en quarantaine
+                  {quarantined.length} en quarantaine · Cliquer pour voir
                 </p>
-              </div>
-              <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setExpandedCard((curr) => (curr === 'history' ? null : 'history'))
+                }
+                className={`rounded-xl border p-5 text-left transition ${
+                  expandedCard === 'history'
+                    ? 'border-[#10B981] bg-[#13161F] shadow-[0_0_20px_rgba(16,185,129,0.18)]'
+                    : 'border-[#232836] bg-[#13161F] hover:border-white/20'
+                }`}
+              >
                 <div className="flex items-center justify-between text-xs font-medium text-zinc-400">
                   <span>Dernier scan</span>
                   <Clock className="h-4 w-4 text-[#10B981]" />
@@ -1482,9 +1540,216 @@ export default function App() {
                 <p className="mt-2 text-2xl font-bold text-white">
                   {lastScanAt ?? '—'}
                 </p>
-                <p className="mt-1 text-xs text-zinc-500">Prêt</p>
-              </div>
+                <p className="mt-1 text-xs text-zinc-500">
+                  {scanHistory.length} rapport(s) · Cliquer pour voir
+                </p>
+              </button>
             </div>
+
+            {/* Panneau dépliable des rapports & suppression */}
+            {expandedCard === 'scanned' && (
+              <div className="glass-panel rounded-2xl p-5">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-white">
+                      Rapport · Fichiers analysés ({scannedFilesList.length})
+                    </h2>
+                    <p className="text-xs text-zinc-400">
+                      Consultez les derniers fichiers vérifiés ou effacez ce rapport.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScannedFilesList([]);
+                      setScannedCount(0);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/20"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Vider le rapport
+                  </button>
+                </div>
+                {scannedFilesList.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-zinc-500">
+                    Aucun fichier dans ce rapport pour le moment.
+                  </p>
+                ) : (
+                  <div className="max-h-64 divide-y divide-white/[0.06] overflow-y-auto rounded-xl border border-white/[0.08] bg-[#0B0D12]/70">
+                    {scannedFilesList.map((file) => (
+                      <div
+                        key={file.path}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-white">{file.name}</p>
+                          <p className="truncate text-[11px] text-zinc-500">{file.path}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScannedFilesList((prev) =>
+                              prev.filter((f) => f.path !== file.path)
+                            )
+                          }
+                          className="shrink-0 rounded-lg border border-white/[0.08] px-2.5 py-1 text-[11px] text-zinc-300 hover:border-red-500/40 hover:text-red-400"
+                        >
+                          Supprimer
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {expandedCard === 'threats' && (
+              <div className="glass-panel rounded-2xl p-5">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-white">
+                      Rapport · Menaces bloquées ({findings.length + quarantined.length})
+                    </h2>
+                    <p className="text-xs text-zinc-400">
+                      Isolez ou supprimez définitivement les menaces détectées.
+                    </p>
+                  </div>
+                  {quarantined.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        for (const q of quarantined) {
+                          await handlePermanentDelete(q);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Tout supprimer
+                    </button>
+                  )}
+                </div>
+                {findings.length === 0 && quarantined.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-zinc-500">
+                    Aucune menace détectée ni en quarantaine.
+                  </p>
+                ) : (
+                  <div className="max-h-64 divide-y divide-white/[0.06] overflow-y-auto rounded-xl border border-white/[0.08] bg-[#0B0D12]/70">
+                    {findings.map((item) => (
+                      <div
+                        key={item.path}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-red-300">
+                            {item.threat_name}
+                          </p>
+                          <p className="truncate text-[11px] text-zinc-400">{item.path}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleQuarantine(item)}
+                          className="shrink-0 rounded-lg bg-[#E11D48] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#EF4444]"
+                        >
+                          Isoler
+                        </button>
+                      </div>
+                    ))}
+                    {quarantined.map((q) => (
+                      <div
+                        key={q.quarantine_path}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-white">{q.file_name}</p>
+                          <p className="truncate text-[11px] text-zinc-500">
+                            {q.threat_name} · {q.quarantined_at}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleRestore(q)}
+                            className="rounded-lg border border-white/[0.1] px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-white/[0.08]"
+                          >
+                            Restaurer
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePermanentDelete(q)}
+                            className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-300 hover:bg-red-500/20"
+                          >
+                            Supprimer
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {expandedCard === 'history' && (
+              <div className="glass-panel rounded-2xl p-5">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-white">
+                      Rapport · Historique des analyses ({scanHistory.length})
+                    </h2>
+                    <p className="text-xs text-zinc-400">
+                      Historique détaillé de vos analyses rapides et manuelles.
+                    </p>
+                  </div>
+                  {scanHistory.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScanHistory([]);
+                        setLastScanAt(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Effacer l’historique
+                    </button>
+                  )}
+                </div>
+                {scanHistory.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-zinc-500">
+                    Aucun rapport d’analyse enregistré pour le moment.
+                  </p>
+                ) : (
+                  <div className="max-h-64 divide-y divide-white/[0.06] overflow-y-auto rounded-xl border border-white/[0.08] bg-[#0B0D12]/70">
+                    {scanHistory.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-white">
+                            Analyse {entry.mode} · {entry.date}
+                          </p>
+                          <p className="truncate text-[11px] text-zinc-400">
+                            {entry.target} · {entry.scanned} fichier(s) · {entry.threats} menace(s)
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScanHistory((prev) =>
+                              prev.filter((item) => item.id !== entry.id)
+                            )
+                          }
+                          className="shrink-0 rounded-lg border border-white/[0.08] px-2.5 py-1 text-[11px] text-zinc-300 hover:border-red-500/40 hover:text-red-400"
+                        >
+                          Supprimer
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
