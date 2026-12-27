@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createTonssBaseAdminClient } from '@/lib/tonssbase/server';
+import { authenticateTakkitAccount } from '@/lib/takkit/accounts';
 import {
   checkDeviceQuota,
   TAKKIT_PLAN_QUOTAS,
@@ -15,7 +15,6 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const ACCOUNTS_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-accounts.json');
 const SUBS_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-subscriptions.json');
 const BINDINGS_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-device-bindings.json');
 
@@ -36,22 +35,6 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 };
-
-function hashPassword(password: string, salt: string): string {
-  return crypto.scryptSync(password, salt, 32).toString('hex');
-}
-
-async function readAccounts(): Promise<Record<string, { email: string; salt: string; hash: string }>> {
-  try {
-    return JSON.parse(await fs.readFile(ACCOUNTS_FILE, 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-async function writeAccounts(map: Record<string, { email: string; salt: string; hash: string }>) {
-  await fs.writeFile(ACCOUNTS_FILE, JSON.stringify(map, null, 2), 'utf8');
-}
 
 async function findSubscriptionByEmail(email: string) {
   try {
@@ -123,36 +106,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const accounts = await readAccounts();
-    const existing = accounts[email];
-
-    if (mode === 'register') {
-      if (existing) {
-        const expected = hashPassword(password, existing.salt);
-        if (expected !== existing.hash) {
-          return NextResponse.json(
-            { error: 'Un compte existe déjà avec cet e-mail (mot de passe incorrect).' },
-            { status: 409, headers: CORS_HEADERS }
-          );
-        }
-      } else {
-        const salt = crypto.randomBytes(16).toString('hex');
-        accounts[email] = { email, salt, hash: hashPassword(password, salt) };
-        await writeAccounts(accounts);
-      }
-    } else {
-      if (!existing) {
-        return NextResponse.json(
-          { error: 'Aucun compte Takkit trouvé avec cet e-mail.' },
-          { status: 401, headers: CORS_HEADERS }
-        );
-      }
-      if (hashPassword(password, existing.salt) !== existing.hash) {
-        return NextResponse.json(
-          { error: 'Mot de passe incorrect.' },
-          { status: 401, headers: CORS_HEADERS }
-        );
-      }
+    const authResult = await authenticateTakkitAccount(email, password, mode);
+    if (!authResult.ok) {
+      return NextResponse.json(
+        { error: authResult.error },
+        { status: authResult.status ?? 401, headers: CORS_HEADERS }
+      );
     }
 
     const subscription = await findSubscriptionByEmail(email);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authenticateTakkitAccount } from '@/lib/takkit/accounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -52,18 +53,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Crée ou vérifie le compte Takkit avant l'ouverture du checkout Paddle
-    const loginUrl = new URL('/api/takkit/login', req.url);
-    const accRes = await fetch(loginUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, mode: 'register' }),
-    });
-    if (!accRes.ok) {
-      const errData = await accRes.json().catch(() => ({}));
+    // Crée ou vérifie le compte Takkit directement en mémoire/disque (sans auto-fetch HTTP)
+    const authResult = await authenticateTakkitAccount(email, password, 'register');
+    if (!authResult.ok) {
       return NextResponse.json(
-        { error: errData.error ?? 'Vérification du compte impossible.' },
-        { status: accRes.status }
+        { error: authResult.error ?? 'Vérification du compte impossible.' },
+        { status: authResult.status ?? 409 }
       );
     }
 
