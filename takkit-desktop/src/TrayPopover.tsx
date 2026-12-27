@@ -240,7 +240,7 @@ export default function TrayPopover() {
         >
           <img
             src="./logo-takkit.svg"
-            alt="Logo Takkit"
+            alt="Logo Takkit Antivirus"
             className="h-7 w-7 object-contain"
           />
         </button>

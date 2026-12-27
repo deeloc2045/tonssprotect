@@ -26,6 +26,11 @@ export const metadata = {
   title: 'Takkit — Antivirus & Protection Système par Tonss Production',
   description:
     'Protégez votre Mac, PC Windows et smartphone Android gratuitement avec Takkit. Moteur natif rapide, quarantaine locale, destructeur sécurisé et signatures TonssProtect.',
+  icons: {
+    icon: '/logo-takkit.svg',
+    shortcut: '/logo-takkit.svg',
+    apple: '/logo-takkit.svg',
+  },
 };
 
 export default function TakkitPage() {
@@ -40,7 +45,7 @@ export default function TakkitPage() {
           <Link href="/takkit" className="flex items-center gap-3">
             <img
               src="/logo-takkit.svg"
-              alt="Logo Takkit"
+              alt="Logo Takkit Antivirus"
               className="h-9 w-9 shrink-0 object-contain"
             />
             <div className="leading-tight">
@@ -125,6 +130,14 @@ export default function TakkitPage() {
               {/* Corps aperçu */}
               <div className="grid grid-cols-12">
                 <div className="col-span-4 border-r border-[#232836] bg-[#13161F]/70 p-3 text-[11px]">
+                  <div className="mb-2.5 flex items-center gap-2">
+                    <img
+                      src="/logo-takkit.svg"
+                      alt="Logo Takkit Antivirus"
+                      className="h-6 w-6 shrink-0 object-contain"
+                    />
+                    <span className="font-bold text-white">Takkit</span>
+                  </div>
                   <div className="mb-3 flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-[#10B981]" />
                     <span className="font-semibold text-[#10B981]">Protégé</span>
