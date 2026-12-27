@@ -5,9 +5,8 @@ import { CreditCard, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 
 export function TakkitPricingSection() {
   const [email, setEmail] = useState('');
-  const [loadingPlan, setLoadingPlan] = useState<'trial_7d' | 'monthly' | 'yearly' | null>(
-    null
-  );
+  const [password, setPassword] = useState('');
+  const [loadingPlan, setLoadingPlan] = useState<'monthly' | 'yearly' | null>(null);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
   );
@@ -23,7 +22,7 @@ export function TakkitPricingSection() {
         type: 'ok',
         text: `Paiement confirmé pour ${paidEmail ?? 'votre compte'} (${
           paidPlan === 'yearly' ? 'Abonnement Annuel' : 'Abonnement Mensuel'
-        }). Ouvrez Takkit pour profiter de votre protection.`,
+        }). Ouvrez Takkit et cliquez sur "Se connecter" pour charger votre abonnement.`,
       });
     } else if (payment === 'annule') {
       setMessage({
@@ -33,44 +32,18 @@ export function TakkitPricingSection() {
     }
   }, []);
 
-  async function handleStartTrial() {
-    if (!email.trim() || !email.includes('@')) {
-      setMessage({ type: 'err', text: 'Veuillez saisir votre adresse e-mail.' });
-      return;
-    }
-    setLoadingPlan('trial_7d');
-    setMessage(null);
-    try {
-      const res = await fetch('/api/takkit/subscription', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          device_id: `web-${email.trim().toLowerCase()}`,
-          email: email.trim().toLowerCase(),
-          plan: 'trial_7d',
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setMessage({ type: 'err', text: data.error ?? 'Activation impossible.' });
-        return;
-      }
-      setMessage({
-        type: 'ok',
-        text: 'Essai gratuit de 7 jours activé ! Téléchargez Takkit et connectez-vous avec votre e-mail.',
-      });
-    } catch {
-      setMessage({ type: 'err', text: 'Erreur réseau lors de l’activation.' });
-    } finally {
-      setLoadingPlan(null);
-    }
-  }
-
   async function handleStripeCheckout(plan: 'monthly' | 'yearly') {
     if (!email.trim() || !email.includes('@')) {
       setMessage({
         type: 'err',
         text: 'Veuillez saisir votre adresse e-mail avant de payer par carte Visa.',
+      });
+      return;
+    }
+    if (password.length < 6) {
+      setMessage({
+        type: 'err',
+        text: 'Veuillez saisir un mot de passe (6 caractères min.) pour créer ou connecter votre compte Takkit.',
       });
       return;
     }
@@ -82,6 +55,7 @@ export function TakkitPricingSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
+          password,
           plan,
         }),
       });
@@ -108,18 +82,25 @@ export function TakkitPricingSection() {
           Accès & Abonnement Takkit
         </p>
         <h2 className="mt-1 text-3xl font-bold tracking-tight text-white">
-          Commencez avec 7 jours gratuits.
+          7 jours gratuits sans compte, ou passez en Mensuel / Annuel.
         </h2>
         <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-400">
-          Paiement sécurisé par carte Visa / Mastercard via Stripe. Un seul accès pour macOS, Windows et Android.
+          Le téléchargement et l’accès gratuit de 7 jours ne nécessitent aucun compte. Pour un abonnement Mensuel ou Annuel par carte Visa (Stripe), créez votre compte ci-dessous.
         </p>
 
-        <div className="mx-auto mt-6 max-w-md">
+        <div className="mx-auto mt-6 grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Votre adresse e-mail pour activer Takkit..."
+            placeholder="E-mail (pour Mensuel / Annuel)"
+            className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+          />
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Mot de passe (6+ car.)"
             className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
           />
         </div>
@@ -146,38 +127,35 @@ export function TakkitPricingSection() {
         <div className="glass-panel flex flex-col justify-between rounded-2xl p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#10B981]">
-              Découverte
+              Sans compte requis
             </p>
             <h3 className="mt-2 text-xl font-bold text-white">7 jours gratuits</h3>
             <p className="mt-2 text-3xl font-extrabold text-white">
               0 € <span className="text-xs font-normal text-zinc-400">/ 7 jours</span>
             </p>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-              Accès complet à toutes les protections : analyse en temps réel, pare-feu strict, quarantaine et entretien.
+              Téléchargez Takkit et profitez immédiatement de 7 jours gratuits sans créer de compte.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={loadingPlan !== null}
-            onClick={handleStartTrial}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12] disabled:opacity-50"
+          <a
+            href="#telechargement"
+            className="mt-6 flex w-full items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12]"
           >
-            {loadingPlan === 'trial_7d' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            Démarrer l’essai gratuit
-          </button>
+            Télécharger gratuitement
+          </a>
         </div>
 
         <div className="glass-panel flex flex-col justify-between rounded-2xl p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-sky-400">
-              Souplesse · 7j gratuits inclus
+              Compte requis · Stripe Visa
             </p>
             <h3 className="mt-2 text-xl font-bold text-white">Abonnement Mensuel</h3>
             <p className="mt-2 text-3xl font-extrabold text-white">
               4,99 € <span className="text-xs font-normal text-zinc-400">/ mois</span>
             </p>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-              Protection continue sans engagement, paiement sécurisé par carte Visa / Mastercard via Stripe.
+              Protection continue sans engagement, synchronisée avec votre compte Takkit.
             </p>
           </div>
           <button
@@ -201,14 +179,14 @@ export function TakkitPricingSection() {
           </span>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-              Recommandé · 7j gratuits inclus
+              Compte requis · Stripe Visa
             </p>
             <h3 className="mt-2 text-xl font-bold text-white">Abonnement Annuel</h3>
             <p className="mt-2 text-3xl font-extrabold text-white">
               39,99 € <span className="text-xs font-normal text-zinc-400">/ an</span>
             </p>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-              Protection intégrale toute l’année sur macOS, Windows et Android par carte Visa / Mastercard via Stripe.
+              Protection intégrale toute l’année sur macOS, Windows et Android avec votre compte Takkit.
             </p>
           </div>
           <button

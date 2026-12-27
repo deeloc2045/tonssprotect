@@ -563,6 +563,54 @@ export default function App() {
     return { active: false, plan: null, status: 'none', days_remaining: 0 };
   });
   const [subEmail, setSubEmail] = useState<string>(() => localStorage.getItem('takkit_sub_email') ?? '');
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  async function handleAccountLogin(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    if (!subEmail.trim() || !subEmail.includes('@') || !loginPassword) {
+      setLoginError('Veuillez saisir votre e-mail et votre mot de passe.');
+      return;
+    }
+    setLoginLoading(true);
+    setLoginError(null);
+    try {
+      const res = await fetch(`${apiUrl.replace(/\/$/, '')}/api/takkit/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: subEmail.trim().toLowerCase(),
+          password: loginPassword,
+          mode: 'login',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLoginError(data.error ?? 'Identifiants invalides.');
+        return;
+      }
+      localStorage.setItem('takkit_sub_email', data.email);
+      if (data.subscription) {
+        setSubscription(data.subscription);
+        localStorage.setItem('takkit_subscription', JSON.stringify(data.subscription));
+      }
+      setLoginPassword('');
+      setShowLoginModal(false);
+    } catch {
+      setLoginError('Impossible de joindre le serveur.');
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  function handleAccountLogout() {
+    localStorage.removeItem('takkit_sub_email');
+    localStorage.removeItem('takkit_subscription');
+    setSubEmail('');
+    setSubscription({ active: false, plan: null, status: 'none', days_remaining: 0 });
+  }
 
   async function refreshSubscription(targetUrl = apiUrl) {
     try {
@@ -1456,8 +1504,31 @@ export default function App() {
                   : subscription.plan === 'monthly'
                     ? `Mensuel (${subscription.days_remaining}j)`
                     : `Annuel (${subscription.days_remaining}j)`
-                : 'Standard'}
+                : 'Gratuit (7j)'}
             </span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-500">Compte</span>
+            {subscription.email ? (
+              <button
+                type="button"
+                onClick={handleAccountLogout}
+                className="font-medium text-zinc-300 hover:text-white"
+              >
+                Déconnexion
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginError(null);
+                  setShowLoginModal(true);
+                }}
+                className="font-semibold text-[#F59E0B] hover:text-amber-300"
+              >
+                Se connecter
+              </button>
+            )}
           </div>
           <div className="flex items-center justify-between">
             <span className="text-zinc-500">Base virus</span>
@@ -1468,6 +1539,56 @@ export default function App() {
 
       {/* Zone principale droite */}
       <main className="flex-1 overflow-y-auto bg-transparent p-7">
+        {/* MODAL CONNEXION COMPTE TAKKIT (POUR CHARGER ABONNEMENT MENSUEL / ANNUEL) */}
+        {showLoginModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+            <form
+              onSubmit={handleAccountLogin}
+              className="glass-elevated w-full max-w-sm space-y-4 rounded-2xl p-6"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-white">
+                  Connexion à votre compte Takkit
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowLoginModal(false)}
+                  className="text-xs text-zinc-400 hover:text-white"
+                >
+                  Fermer
+                </button>
+              </div>
+              <p className="text-xs text-zinc-400">
+                Connectez-vous pour charger votre abonnement Mensuel ou Annuel souscrit sur le site.
+              </p>
+              <input
+                type="email"
+                value={subEmail}
+                onChange={(e) => setSubEmail(e.target.value)}
+                placeholder="Adresse e-mail"
+                className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3.5 py-2.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+              />
+              <input
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Mot de passe"
+                className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3.5 py-2.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+              />
+              {loginError && (
+                <p className="text-xs text-red-400">{loginError}</p>
+              )}
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full rounded-xl bg-[#E11D48] py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
+              >
+                {loginLoading ? 'Connexion...' : 'Se connecter'}
+              </button>
+            </form>
+          </div>
+        )}
+
         {/* VUE : TABLEAU DE BORD / ÉCRAN D'OUVERTURE */}
         {tab === 'dashboard' && (
           <div key="dashboard" className="tab-enter mx-auto max-w-4xl space-y-6">

@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const email = String(body?.email ?? '').trim().toLowerCase();
+    const password = String(body?.password ?? '');
     const plan = String(body?.plan ?? 'monthly');
     const deviceId = String(body?.device_id ?? '').trim();
 
@@ -25,6 +26,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: 'Veuillez saisir une adresse e-mail valide.' },
         { status: 400 }
+      );
+    }
+
+    if (password.length < 6) {
+      return NextResponse.json(
+        { error: 'Veuillez créer ou saisir un mot de passe (6 caractères min.) pour votre compte Takkit.' },
+        { status: 400 }
+      );
+    }
+
+    // Crée ou vérifie le compte Takkit avant le paiement Stripe
+    const loginUrl = new URL('/api/takkit/login', req.url);
+    const accRes = await fetch(loginUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, mode: 'register' }),
+    });
+    if (!accRes.ok) {
+      const errData = await accRes.json().catch(() => ({}));
+      return NextResponse.json(
+        { error: errData.error ?? 'Vérification du compte impossible.' },
+        { status: accRes.status }
       );
     }
 
