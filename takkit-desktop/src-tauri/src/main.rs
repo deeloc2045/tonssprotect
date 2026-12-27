@@ -7,6 +7,8 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Instant;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, PhysicalPosition, WindowEvent};
@@ -14,6 +16,7 @@ use walkdir::WalkDir;
 
 static BACKGROUND_MODE: AtomicBool = AtomicBool::new(true);
 static STRICT_FIREWALL_MODE: AtomicBool = AtomicBool::new(true);
+static NET_COUNTER: Mutex<Option<(u64, u64, Instant)>> = Mutex::new(None);
 
 const EICAR_SIGNATURE: &str =
     "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
@@ -823,6 +826,18 @@ struct TraySystemStats {
     ram_free: String,
     cpu_load: String,
     battery: String,
+    wifi_name: String,
+    wifi_up: String,
+    wifi_down: String,
+    connected_devices: Vec<String>,
+}
+
+fn format_rate(bytes_per_sec: f64) -> String {
+    if bytes_per_sec >= 1024.0 * 1024.0 {
+        format!("{:.1} Mo/s", bytes_per_sec / (1024.0 * 1024.0))
+    } else {
+        format!("{:.0} ko/s", (bytes_per_sec / 1024.0).max(0.0))
+    }
 }
 
 #[tauri::command]
@@ -866,19 +881,30 @@ fn get_tray_system_stats() -> TraySystemStats {
     let ram_free = "Disponible".to_string();
 
     #[cfg(target_os = "macos")]
-    let cpu_load = Command::new("ps")
-        .args(["-A", "-o", "%cpu"])
-        .output()
-        .map(|o| {
-            let sum: f64 = String::from_utf8_lossy(&o.stdout)
-                .lines()
-                .skip(1)
-                .filter_map(|l| l.trim().parse::<f64>().ok())
-                .sum();
-            let normalized = (sum / 4.0).min(100.0);
-            format!("{:.0} %", normalized)
-        })
-        .unwrap_or_else(|_| "—".to_string());
+    let cpu_load = {
+        let cores = Command::new("sysctl")
+            .args(["-n", "hw.ncpu"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<f64>().ok())
+            .filter(|&c| c > 0.0)
+            .unwrap_or(4.0);
+
+        Command::new("ps")
+            .args(["-A", "-o", "%cpu"])
+            .output()
+            .map(|o| {
+                let sum: f64 = String::from_utf8_lossy(&o.stdout)
+                    .lines()
+                    .skip(1)
+                    .filter_map(|l| l.trim().replace(',', ".").parse::<f64>().ok())
+                    .filter(|&v| v >= 0.0)
+                    .sum();
+                let normalized = (sum / cores).clamp(0.0, 100.0);
+                format!("{:.0} %", normalized)
+            })
+            .unwrap_or_else(|_| "0 %".to_string())
+    };
 
     #[cfg(not(target_os = "macos"))]
     let cpu_load = "—".to_string();
@@ -901,11 +927,100 @@ fn get_tray_system_stats() -> TraySystemStats {
     #[cfg(not(target_os = "macos"))]
     let battery = "Secteur".to_string();
 
+    #[cfg(target_os = "macos")]
+    let wifi_name = Command::new("networksetup")
+        .args(["-getairportnetwork", "en0"])
+        .output()
+        .map(|o| {
+            let text = String::from_utf8_lossy(&o.stdout);
+            text.split(':')
+                .nth(1)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty() && !s.contains("not associated"))
+                .unwrap_or_else(|| "Wi-Fi".to_string())
+        })
+        .unwrap_or_else(|_| "Wi-Fi".to_string());
+
+    #[cfg(not(target_os = "macos"))]
+    let wifi_name = "Wi-Fi".to_string();
+
+    #[cfg(target_os = "macos")]
+    let (wifi_up, wifi_down) = {
+        let mut ibytes: u64 = 0;
+        let mut obytes: u64 = 0;
+        if let Ok(out) = Command::new("netstat").args(["-ibn"]).output() {
+            let text = String::from_utf8_lossy(&out.stdout);
+            for line in text.lines() {
+                if line.starts_with("en0 ") && line.contains("<Link#") {
+                    let cols: Vec<&str> = line.split_whitespace().collect();
+                    if cols.len() >= 10 {
+                        ibytes = cols[6].parse::<u64>().unwrap_or(0);
+                        obytes = cols[9].parse::<u64>().unwrap_or(0);
+                        break;
+                    }
+                }
+            }
+        }
+        let mut guard = NET_COUNTER.lock().unwrap();
+        let now = Instant::now();
+        let result = if let Some((prev_in, prev_out, prev_t)) = *guard {
+            let secs = now.duration_since(prev_t).as_secs_f64().max(0.5);
+            let down_rate = ibytes.saturating_sub(prev_in) as f64 / secs;
+            let up_rate = obytes.saturating_sub(prev_out) as f64 / secs;
+            (format_rate(up_rate), format_rate(down_rate))
+        } else {
+            ("0 ko/s".to_string(), "0 ko/s".to_string())
+        };
+        *guard = Some((ibytes, obytes, now));
+        result
+    };
+
+    #[cfg(not(target_os = "macos"))]
+    let (wifi_up, wifi_down) = ("0 ko/s".to_string(), "0 ko/s".to_string());
+
+    #[cfg(target_os = "macos")]
+    let connected_devices = {
+        let mut devices: Vec<String> = Vec::new();
+        if let Ok(entries) = fs::read_dir("/Volumes") {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                if !name.starts_with("Macintosh HD") && !name.starts_with('.') {
+                    devices.push(name);
+                }
+            }
+        }
+        if let Ok(out) = Command::new("ioreg")
+            .args(["-r", "-c", "AppleDeviceManagementHIDEventService", "-l"])
+            .output()
+        {
+            let text = String::from_utf8_lossy(&out.stdout);
+            for line in text.lines() {
+                if line.contains("\"Product\" =") {
+                    if let Some(val) = line.split('=').nth(1) {
+                        let clean = val.trim().trim_matches('"').to_string();
+                        if !clean.is_empty() && !devices.contains(&clean) {
+                            devices.push(clean);
+                        }
+                    }
+                }
+            }
+        }
+        devices.truncate(4);
+        devices
+    };
+
+    #[cfg(not(target_os = "macos"))]
+    let connected_devices = Vec::new();
+
     TraySystemStats {
         disk_free,
         ram_free,
         cpu_load,
         battery,
+        wifi_name,
+        wifi_up,
+        wifi_down,
+        connected_devices,
     }
 }
 

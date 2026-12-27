@@ -19,6 +19,10 @@ interface TrayStats {
   ram_free: string;
   cpu_load: string;
   battery: string;
+  wifi_name: string;
+  wifi_up: string;
+  wifi_down: string;
+  connected_devices: string[];
 }
 
 export default function TrayPopover() {
@@ -27,7 +31,13 @@ export default function TrayPopover() {
     ram_free: '—',
     cpu_load: '—',
     battery: '—',
+    wifi_name: 'Wi-Fi',
+    wifi_up: '0 ko/s',
+    wifi_down: '0 ko/s',
+    connected_devices: [],
   });
+  const [testingSpeed, setTestingSpeed] = useState(false);
+  const [speedResult, setSpeedResult] = useState<string | null>(null);
   const [cloudOk, setCloudOk] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
   const bgActive = localStorage.getItem('takkit_bg_protection') !== 'false';
@@ -60,6 +70,25 @@ export default function TrayPopover() {
       setCloudOk(false);
     } finally {
       setChecking(false);
+    }
+  }
+
+  async function testWifiSpeed() {
+    setTestingSpeed(true);
+    setSpeedResult(null);
+    const start = performance.now();
+    try {
+      await fetch(
+        'https://tonssprotect.tonssproduction.com/api/takkit/check-hash?sha256=275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f',
+        { cache: 'no-store' }
+      );
+      const ms = Math.round(performance.now() - start);
+      setSpeedResult(`Latence : ${ms} ms`);
+      await refresh();
+    } catch {
+      setSpeedResult('Hors ligne');
+    } finally {
+      setTestingSpeed(false);
     }
   }
 
@@ -237,19 +266,50 @@ export default function TrayPopover() {
             </div>
           </div>
 
-          {/* Réseau / TonssProtect */}
-          <div className="flex items-center justify-between rounded-xl border border-[#232836] bg-[#181B26] px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              <Wifi className="h-4 w-4 text-[#10B981]" />
-              <span className="text-xs font-bold text-white">Réseau & Protection</span>
+          {/* Wi-Fi & Appareils connectés */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div className="flex items-center gap-2">
+                <Wifi className="h-4 w-4 text-[#10B981]" />
+                <span className="truncate text-xs font-bold text-white">
+                  {stats.wifi_name}
+                </span>
+              </div>
+              <div className="mt-1.5 space-y-0.5 text-[11px] text-zinc-300">
+                <p>↑ {stats.wifi_up}</p>
+                <p>↓ {stats.wifi_down}</p>
+              </div>
+              <div className="mt-2 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={testWifiSpeed}
+                  disabled={testingSpeed}
+                  className="text-[11px] font-semibold text-zinc-200 hover:text-white"
+                >
+                  {testingSpeed ? 'Test...' : 'Tester la vitesse'}
+                </button>
+              </div>
+              {speedResult && (
+                <p className="mt-1 text-[10px] text-[#10B981]">{speedResult}</p>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => openMain('nav_telescope')}
-              className="text-[11px] font-semibold text-zinc-200 hover:text-white"
-            >
-              Inspecter
-            </button>
+
+            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <p className="text-xs font-bold text-white">Appareils connectés</p>
+              {stats.connected_devices.length === 0 ? (
+                <p className="mt-2 text-[11px] text-zinc-400">
+                  Aucun appareil connecté
+                </p>
+              ) : (
+                <ul className="mt-1.5 space-y-1 text-[11px] text-zinc-300">
+                  {stats.connected_devices.map((dev) => (
+                    <li key={dev} className="truncate">
+                      • {dev}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
       </div>
