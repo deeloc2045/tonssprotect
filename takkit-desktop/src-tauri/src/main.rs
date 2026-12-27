@@ -852,10 +852,16 @@ fn main() {
 
             let action_menu = SubmenuBuilder::new(app, "Action")
                 .item(
-                    &MenuItemBuilder::with_id("scan_quick", "Lancer une analyse rapide")
+                    &MenuItemBuilder::with_id("scan_quick", "Analyser")
                         .accelerator("CmdOrCtrl+R")
                         .build(app)?,
                 )
+                .item(
+                    &MenuItemBuilder::with_id("scan_quick", "Tout analyser")
+                        .accelerator("CmdOrCtrl+Shift+R")
+                        .build(app)?,
+                )
+                .separator()
                 .item(
                     &MenuItemBuilder::with_id("nav_trash", "Vider la corbeille système")
                         .build(app)?,
