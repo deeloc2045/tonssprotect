@@ -404,6 +404,38 @@ export default function App() {
   const [showMenuBarIcon, setShowMenuBarIcon] = useState<boolean>(() => localStorage.getItem('takkit_menu_icon') !== 'false');
   const [assistantSilent, setAssistantSilent] = useState<boolean>(() => localStorage.getItem('takkit_assistant_silent') === 'true');
   useEffect(() => { localStorage.setItem('takkit_assistant_silent', String(assistantSilent)); }, [assistantSilent]);
+  const [protectionPrefs, setProtectionPrefs] = useState<{
+    realtime: boolean;
+    scanDmg: boolean;
+    depth: number;
+    scanAttachments: boolean;
+    scanArchives: boolean;
+    scanUsb: boolean;
+  }>(() => {
+    try {
+      const raw = localStorage.getItem('takkit_protection_prefs');
+      return raw
+        ? JSON.parse(raw)
+        : {
+            realtime: true,
+            scanDmg: true,
+            depth: 2,
+            scanAttachments: true,
+            scanArchives: true,
+            scanUsb: true,
+          };
+    } catch {
+      return {
+        realtime: true,
+        scanDmg: true,
+        depth: 2,
+        scanAttachments: true,
+        scanArchives: true,
+        scanUsb: true,
+      };
+    }
+  });
+  useEffect(() => { localStorage.setItem('takkit_protection_prefs', JSON.stringify(protectionPrefs)); }, [protectionPrefs]);
   const [exclusions, setExclusions] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('takkit_exclusions');
@@ -2853,27 +2885,165 @@ export default function App() {
                 )}
 
                 {settingsTab === 'protection' && (
-                  <div className="space-y-4">
-                    <label className="flex items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={strictFirewall}
-                        onChange={(e) => setStrictFirewall(e.target.checked)}
-                        className="h-4 w-4 accent-[#E11D48]"
-                      />
-                      <span>Activer le pare-feu strict anti-pistage et anti-virus web</span>
-                    </label>
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+                    <div className="flex flex-col items-center pt-2 text-center md:col-span-3">
+                      <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-white/[0.12] bg-[#0B0D12] p-3 shadow-lg">
+                        <img
+                          src="./logo-takkit.svg"
+                          alt="Logo Takkit"
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+                      <p className="mt-3 text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+                        Technologie
+                      </p>
+                      <p className="text-[11px] font-semibold text-white">TonssProtect Engine</p>
+                    </div>
 
-                    <div>
-                      <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
-                        Dossier de quarantaine local
+                    <div className="space-y-4 md:col-span-9">
+                      <p className="text-zinc-300">
+                        Pour une protection maximale, profitez de la surveillance en temps réel, de l’analyse en arrière-plan et du pare-feu strict de Takkit.
+                      </p>
+
+                      <label className="flex items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={protectionPrefs.realtime}
+                          onChange={(e) =>
+                            setProtectionPrefs((p) => ({ ...p, realtime: e.target.checked }))
+                          }
+                          className="mt-0.5 h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <div>
+                          <p className="font-medium text-white">Activer la surveillance en temps réel</p>
+                          <p className="text-[11px] text-zinc-400">
+                            Takkit détecte les menaces actives et vous permet de les isoler instantanément.
+                          </p>
+                        </div>
                       </label>
-                      <input
-                        type="text"
-                        value={quarantineDir}
-                        onChange={(e) => setQuarantineDir(e.target.value)}
-                        className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3 py-2 text-xs text-white outline-none focus:border-[#E11D48]/60"
-                      />
+
+                      <label className="flex items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={backgroundProtection}
+                          onChange={(e) => setBackgroundProtection(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <div>
+                          <p className="font-medium text-white">Détecter les menaces en arrière-plan</p>
+                          <p className="text-[11px] text-zinc-400">
+                            Détecte les virus, liens, fichiers et documents suspects avant même qu’ils ne deviennent actifs.
+                          </p>
+                        </div>
+                      </label>
+
+                      <label className="flex items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={strictFirewall}
+                          onChange={(e) => setStrictFirewall(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <div>
+                          <p className="font-medium text-white">Pare-feu strict & Anti-pistage web</p>
+                          <p className="text-[11px] text-zinc-400">
+                            Bloque les traceurs publicitaires, sites pièges et connexions non sécurisées lors de la navigation.
+                          </p>
+                        </div>
+                      </label>
+
+                      <label className="flex items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={protectionPrefs.scanDmg}
+                          onChange={(e) =>
+                            setProtectionPrefs((p) => ({ ...p, scanDmg: e.target.checked }))
+                          }
+                          className="mt-0.5 h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <div>
+                          <p className="font-medium text-white">Analyser les images disque (DMG / installateurs)</p>
+                          <p className="text-[11px] text-zinc-400">
+                            Vérifie le contenu des paquets téléchargés avant leur ouverture.
+                          </p>
+                        </div>
+                      </label>
+
+                      <div className="border-t border-white/[0.08] pt-4">
+                        <p className="font-semibold text-white">
+                          Configuration de l’analyse des fichiers malveillants
+                        </p>
+                        <p className="mt-1 text-[11px] text-zinc-400">
+                          Ajustez le niveau entre vitesse d’exécution et analyse approfondie :
+                        </p>
+                        <div className="mt-3">
+                          <input
+                            type="range"
+                            min={1}
+                            max={3}
+                            step={1}
+                            value={protectionPrefs.depth}
+                            onChange={(e) =>
+                              setProtectionPrefs((p) => ({ ...p, depth: Number(e.target.value) }))
+                            }
+                            className="w-full accent-[#F59E0B]"
+                          />
+                          <div className="mt-1 flex justify-between text-[11px] text-zinc-400">
+                            <span>Priorité à la vitesse</span>
+                            <span className="text-[#F59E0B]">Recommandé</span>
+                            <span>Analyse plus approfondie</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 border-t border-white/[0.08] pt-4">
+                        <p className="font-semibold text-white">Options d’analyse</p>
+                        <label className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={protectionPrefs.scanAttachments}
+                            onChange={(e) =>
+                              setProtectionPrefs((p) => ({ ...p, scanAttachments: e.target.checked }))
+                            }
+                            className="h-4 w-4 accent-[#F59E0B]"
+                          />
+                          <span>Analyser les pièces jointes</span>
+                        </label>
+                        <label className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={protectionPrefs.scanArchives}
+                            onChange={(e) =>
+                              setProtectionPrefs((p) => ({ ...p, scanArchives: e.target.checked }))
+                            }
+                            className="h-4 w-4 accent-[#F59E0B]"
+                          />
+                          <span>Analyser les archives</span>
+                        </label>
+                        <label className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={protectionPrefs.scanUsb}
+                            onChange={(e) =>
+                              setProtectionPrefs((p) => ({ ...p, scanUsb: e.target.checked }))
+                            }
+                            className="h-4 w-4 accent-[#F59E0B]"
+                          />
+                          <span>Analyser les supports USB</span>
+                        </label>
+                      </div>
+
+                      <div className="border-t border-white/[0.08] pt-4">
+                        <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                          Dossier de quarantaine local
+                        </label>
+                        <input
+                          type="text"
+                          value={quarantineDir}
+                          onChange={(e) => setQuarantineDir(e.target.value)}
+                          className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3 py-2 text-xs text-white outline-none focus:border-[#E11D48]/60"
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
