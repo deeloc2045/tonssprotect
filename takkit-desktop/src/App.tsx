@@ -657,6 +657,46 @@ export default function App() {
     };
   });
 
+  const [threatsBaseCount, setThreatsBaseCount] = useState<number | null>(null);
+
+  async function syncWithTonssProtectCloud(targetUrl = apiUrl) {
+    try {
+      const res = await fetch(`${targetUrl.replace(/\/$/, '')}/api/takkit/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          device_id: deviceId,
+          email: subEmail.trim().toLowerCase(),
+          platform: navigator.platform.toLowerCase().includes('win') ? 'windows' : 'macos',
+          app_version: '1.0.0',
+          scanned_count: scannedCount,
+          threats_found: findings.length,
+          strict_firewall: strictFirewall,
+          background_mode: backgroundProtection,
+        }),
+      });
+      if (!res.ok) {
+        setCloudStatus('offline');
+        return;
+      }
+      const data = await res.json();
+      setCloudStatus(data.cloud_status === 'connected' ? 'connected' : 'offline');
+      if (typeof data.threats_count === 'number') {
+        setThreatsBaseCount(data.threats_count);
+      }
+      if (data.theme?.title) {
+        setEventTheme(data.theme);
+        localStorage.setItem('takkit_event_theme', JSON.stringify(data.theme));
+      }
+      if (data.subscription && (data.subscription.active || subEmail.trim())) {
+        setSubscription(data.subscription);
+        localStorage.setItem('takkit_subscription', JSON.stringify(data.subscription));
+      }
+    } catch {
+      setCloudStatus('offline');
+    }
+  }
+
   async function fetchEventTheme(targetUrl = apiUrl) {
     try {
       const res = await fetch(`${targetUrl.replace(/\/$/, '')}/api/takkit/theme`);
@@ -792,6 +832,10 @@ export default function App() {
     checkCloudConnection();
     fetchEventTheme();
     refreshSubscription();
+    syncWithTonssProtectCloud();
+    const syncTimer = setInterval(() => {
+      syncWithTonssProtectCloud();
+    }, 5 * 60_000);
     loadTrash();
     loadApps();
     loadOptimization();
@@ -876,6 +920,7 @@ export default function App() {
     });
 
     return () => {
+      clearInterval(syncTimer);
       unlistenPromise.then((unlisten) => unlisten());
     };
   }, []);
@@ -1532,7 +1577,9 @@ export default function App() {
           </div>
           <div className="flex items-center justify-between">
             <span className="text-zinc-500">Base virus</span>
-            <span className="text-zinc-300">À jour</span>
+            <span className="text-zinc-300">
+              {threatsBaseCount !== null ? `${threatsBaseCount} sig.` : 'À jour'}
+            </span>
           </div>
         </div>
       </aside>

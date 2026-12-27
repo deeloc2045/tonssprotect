@@ -78,12 +78,30 @@ export default function TakkitThemeAdminPage() {
   const [theme, setTheme] = useState<TakkitEventTheme>(PRESETS[0]);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [syncedDevices, setSyncedDevices] = useState<
+    Array<{
+      device_id: string;
+      email: string | null;
+      platform: string;
+      app_version: string;
+      scanned_count: number;
+      threats_found: number;
+      strict_firewall: boolean;
+      last_sync_at: string;
+    }>
+  >([]);
 
   useEffect(() => {
     fetch('/api/takkit/theme')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data?.title) setTheme(data);
+      })
+      .catch(() => {});
+    fetch('/api/takkit/sync?admin=1')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.devices)) setSyncedDevices(data.devices);
       })
       .catch(() => {});
   }, []);
@@ -302,6 +320,46 @@ export default function TakkitThemeAdminPage() {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Appareils Takkit synchronisés avec TonssProtect Cloud */}
+          <div className="glass-panel rounded-2xl p-6">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-bold text-white">
+                  Appareils Takkit synchronisés ({syncedDevices.length})
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Synchronisation en temps réel entre le site vitrine, l’app Takkit et TonssProtect Cloud.
+                </p>
+              </div>
+            </div>
+            {syncedDevices.length === 0 ? (
+              <p className="py-4 text-xs text-zinc-500">
+                Aucun appareil Takkit connecté pour le moment.
+              </p>
+            ) : (
+              <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-[#0B0D12]/60">
+                {syncedDevices.map((dev) => (
+                  <div
+                    key={dev.device_id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
+                  >
+                    <div>
+                      <p className="font-semibold text-white">
+                        {dev.platform} · {dev.email ?? 'Accès gratuit (sans compte)'}
+                      </p>
+                      <p className="text-[11px] text-zinc-400">
+                        {dev.scanned_count} fichier(s) analysé(s) · {dev.threats_found} menace(s) · Pare-feu {dev.strict_firewall ? 'Strict' : 'Pause'}
+                      </p>
+                    </div>
+                    <span className="text-[11px] text-[#10B981]">
+                      Synchronisé
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </main>

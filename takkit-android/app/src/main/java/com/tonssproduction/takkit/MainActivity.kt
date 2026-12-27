@@ -584,7 +584,7 @@ private fun checkHashWithTonssProtect(sha256: String): String? {
 
 private suspend fun checkCloudHealth(): Boolean = withContext(Dispatchers.IO) {
     try {
-        val url = URL("$TONSSPROTECT_API?sha256=$EICAR_TEST_HASH")
+        val url = URL("https://tonssprotect.tonssproduction.com/api/takkit/sync?device_id=android")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 4000
