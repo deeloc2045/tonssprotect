@@ -69,6 +69,15 @@ export async function POST(req: NextRequest) {
     }
 
     const priceId = plan === 'monthly' ? priceMonthly : priceYearly;
+    if (!priceId.startsWith('pri_')) {
+      return NextResponse.json(
+        {
+          error: `Paddle : l’identifiant configuré (${priceId}) n’est pas un Price ID valide (il doit commencer par "pri_", pas "pro_").`,
+        },
+        { status: 400 }
+      );
+    }
+
     let transactionId: string | undefined;
 
     if (apiKey) {
@@ -85,10 +94,18 @@ export async function POST(req: NextRequest) {
         });
         transactionId = txn.id;
       } catch (err: any) {
+        const fieldErrors = Array.isArray(err?.errors)
+          ? err.errors
+              .map((e: any) => `${e.field ?? 'champ'}: ${e.message ?? ''}`)
+              .join(' · ')
+          : '';
         const detail =
-          err?.detail || err?.message || 'Erreur API Paddle lors de la création de transaction.';
+          fieldErrors ||
+          err?.detail ||
+          err?.message ||
+          'Erreur API Paddle lors de la création de transaction.';
         return NextResponse.json(
-          { error: `Paddle : ${detail}` },
+          { error: `Paddle (${environment}) : ${detail}` },
           { status: 502 }
         );
       }
