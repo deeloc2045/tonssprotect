@@ -1,7 +1,56 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+const RAW_SECRET =
+  process.env.ADMIN_SECRET_PATH ||
+  process.env.NEXT_PUBLIC_ADMIN_SECRET_PATH ||
+  process.env.VITE_ADMIN_SECRET_PATH ||
+  '/gestion-tonssbase-9k4x7m2q';
+
+const ADMIN_SECRET_PATH = RAW_SECRET.startsWith('/') ? RAW_SECRET : `/${RAW_SECRET}`;
+
+const TRAP_PREFIXES = [
+  '/admin',
+  '/wp-admin',
+  '/wp-login.php',
+  '/dashboard',
+  '/login-admin',
+  '/login',
+];
+
+function notFoundResponse() {
+  return new NextResponse('404 Not Found', {
+    status: 404,
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'X-Robots-Tag': 'noindex, nofollow, noarchive',
+    },
+  });
+}
+
 export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // 1. Blocage immédiat (404 neutre) des routes prévisibles / scanners
+  if (
+    TRAP_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    )
+  ) {
+    return notFoundResponse();
+  }
+
+  // 2. Routes publiques ou authentifiées par clé API / Stripe
+  if (
+    pathname.startsWith('/api/agent/') ||
+    pathname.startsWith('/api/auth/') ||
+    pathname.startsWith('/api/takkit/') ||
+    pathname.startsWith('/takkit') ||
+    pathname.startsWith('/downloads/')
+  ) {
+    return NextResponse.next({ request });
+  }
+
   let response = NextResponse.next({ request });
 
   const url =
@@ -11,7 +60,7 @@ export async function middleware(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !anonKey) {
-    return response;
+    return notFoundResponse();
   }
 
   const supabase = createServerClient(url, anonKey, {
@@ -33,36 +82,26 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
-
-  // Les routes /api/agent/*, /api/auth/*, /takkit, /api/takkit/* et /downloads/* sont publiques ou authentifiées par clé
-  if (
-    pathname.startsWith('/api/agent/') ||
-    pathname.startsWith('/api/auth/') ||
-    pathname.startsWith('/api/takkit/') ||
-    pathname.startsWith('/takkit') ||
-    pathname.startsWith('/downloads/')
-  ) {
-    return response;
+  // 3. Accès via la route secrète d'administration
+  if (pathname === ADMIN_SECRET_PATH || pathname.startsWith(`${ADMIN_SECRET_PATH}/`)) {
+    const targetUrl = request.nextUrl.clone();
+    targetUrl.pathname = user ? '/' : '/login';
+    const rewriteRes = NextResponse.rewrite(targetUrl);
+    rewriteRes.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return rewriteRes;
   }
 
-  if (!user && pathname !== '/login') {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = '/login';
-    return NextResponse.redirect(loginUrl);
+  // 4. Aucun accès admin sans session valide -> 404 neutre
+  if (!user) {
+    return notFoundResponse();
   }
 
-  if (user && pathname === '/login') {
-    const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = '/';
-    return NextResponse.redirect(homeUrl);
-  }
-
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   return response;
 }
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

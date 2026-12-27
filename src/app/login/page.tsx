@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock, Loader2, AlertCircle } from 'lucide-react';
 
@@ -8,8 +8,19 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [websiteUrl, setWebsiteUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let meta = document.querySelector('meta[name="robots"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'robots');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', 'noindex, nofollow, noarchive');
+  }, []);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -23,14 +34,13 @@ export default function LoginPage() {
         body: JSON.stringify({
           email: email.trim(),
           password,
+          website_url: websiteUrl,
         }),
       });
       const data = await res.json();
 
       if (!res.ok) {
-        setError(
-          `Identifiants invalides ou accès administrateur non autorisé (${data.error ?? res.status}).`
-        );
+        setError(data.error ?? 'Identifiants invalides ou accès non autorisé.');
         setLoading(false);
         return;
       }
@@ -38,7 +48,7 @@ export default function LoginPage() {
       router.push('/');
       router.refresh();
     } catch {
-      setError('Impossible de joindre le serveur d’authentification TonssBase.');
+      setError('Impossible de joindre le serveur d’authentification.');
       setLoading(false);
     }
   }
@@ -68,6 +78,20 @@ export default function LoginPage() {
         )}
 
         <form onSubmit={handleLogin} className="space-y-4">
+          {/* Champ piège Honeypot invisible pour bloquer les robots */}
+          <div style={{ display: 'none' }} aria-hidden="true">
+            <label htmlFor="website_url">Website URL</label>
+            <input
+              id="website_url"
+              name="website_url"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={websiteUrl}
+              onChange={(e) => setWebsiteUrl(e.target.value)}
+            />
+          </div>
+
           <div>
             <label
               htmlFor="email"

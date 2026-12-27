@@ -300,6 +300,26 @@ CREATE POLICY "takkit_subscriptions_admin_all"
   WITH CHECK (public.is_admin());
 
 -- ============================================================================
+-- 10. JOURNAL D'AUDIT SÉCURITÉ (HONEYPOT / RATE LIMITING / CONNEXIONS)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_type text NOT NULL,
+  ip_address text,
+  email text,
+  details jsonb DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "audit_logs_admin_only" ON public.audit_logs;
+CREATE POLICY "audit_logs_admin_only"
+  ON public.audit_logs FOR ALL
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- ============================================================================
 -- 10. DROITS POSTGRESQL POUR TONSSBASE AUTO-HÉBERGÉ (authenticated / service_role)
 -- ============================================================================
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
