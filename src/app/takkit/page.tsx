@@ -180,12 +180,11 @@ export default function TakkitPage() {
             <div className="rounded-2xl border border-[#232836] bg-[#11131C] p-6">
               <Radar className="mb-4 h-6 w-6 text-[#EF4444]" />
               <h3 className="text-lg font-bold text-white">
-                Analyse rapide & manuelle SHA-256
+                Analyse rapide & ciblée
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                Scanne en quelques secondes les zones critiques (Téléchargements,
-                Bureau, Documents, agents de démarrage) ou cible un dossier /
-                fichier précis avec vérification parallèle sur TonssBase Cloud.
+                Vérifiez en quelques secondes vos dossiers importants (Téléchargements,
+                Bureau, Documents) ou choisissez un fichier précis à contrôler.
               </p>
             </div>
 
@@ -209,61 +208,61 @@ export default function TakkitPage() {
                 icon: Bug,
                 color: 'text-[#EF4444]',
                 title: 'Fichiers malveillants',
-                desc: 'Détection EICAR, webshells et signatures connues.',
+                desc: 'Détecte et bloque les virus et fichiers suspects.',
               },
               {
                 icon: Lock,
                 color: 'text-[#10B981]',
                 title: 'Quarantaine locale',
-                desc: 'Isolation sans droits (000), restauration ou suppression.',
+                desc: 'Isole les menaces sur votre appareil en toute sécurité.',
               },
               {
                 icon: EyeOff,
                 color: 'text-sky-400',
                 title: 'Confidentialité',
-                desc: 'Audit et nettoyage des caches, logs et fichiers temporaires.',
+                desc: 'Nettoie les caches, traces et fichiers temporaires.',
               },
               {
                 icon: SlidersHorizontal,
                 color: 'text-purple-400',
                 title: 'Optimisation',
-                desc: 'Contrôle des LaunchAgents et des processus gourmands.',
+                desc: 'Allège le démarrage et ferme les tâches inutiles.',
               },
               {
                 icon: Wrench,
                 color: 'text-fuchsia-400',
                 title: 'Entretien (8 tâches)',
-                desc: 'Cache DNS, S.M.A.R.T., Spotlight, LaunchServices, RAM.',
+                desc: 'Répare les lenteurs et maintient votre système fluide.',
               },
               {
                 icon: Trash,
                 color: 'text-emerald-400',
                 title: 'Corbeilles système',
-                desc: 'Analyse de taille et vidage complet sans erreur Finder.',
+                desc: 'Libère de l’espace en vidant toutes les corbeilles.',
               },
               {
                 icon: PackageX,
                 color: 'text-amber-400',
                 title: 'Désinstallateur',
-                desc: 'Inventaire complet des apps et suppression propre.',
+                desc: 'Supprime proprement les applications inutiles.',
               },
               {
                 icon: Telescope,
                 color: 'text-violet-400',
                 title: 'Télescope Système',
-                desc: 'Inspection des ports TCP en écoute et processus actifs.',
+                desc: 'Surveille l’activité de votre appareil en direct.',
               },
               {
                 icon: Flame,
                 color: 'text-rose-400',
-                title: 'Destructeur 3 passes',
-                desc: 'Écrasement binaire irréversible de fichiers sensibles.',
+                title: 'Destructeur sécurisé',
+                desc: 'Efface vos fichiers sensibles de façon irréversible.',
               },
               {
                 icon: Smartphone,
                 color: 'text-cyan-400',
                 title: 'Protection Android',
-                desc: 'Audit des permissions SMS/Overlay et scan des .apk.',
+                desc: 'Vérifie vos applications et fichiers téléchargés.',
               },
             ].map((item) => {
               const Icon = item.icon;
@@ -285,8 +284,8 @@ export default function TakkitPage() {
           <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#232836] bg-[#11131C] px-6 py-4 text-xs text-zinc-400">
             <span className="inline-flex items-center gap-2 text-zinc-200">
               <RefreshCw className="h-4 w-4 text-[#10B981]" />
-              <strong>Mises à jour temps réel :</strong> Synchronisation continue des
-              signatures SHA-256 avec TonssProtect Cloud.
+              <strong>Mises à jour automatiques :</strong> Protection toujours à jour
+              grâce à TonssProtect.
             </span>
             <span className="font-mono text-zinc-500">macOS · Windows · Android</span>
           </div>

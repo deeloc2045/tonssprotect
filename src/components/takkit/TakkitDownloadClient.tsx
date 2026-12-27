@@ -6,8 +6,6 @@ import {
   Laptop,
   Monitor,
   Smartphone,
-  Copy,
-  Check,
   ShieldCheck,
 } from 'lucide-react';
 
@@ -31,37 +29,37 @@ const RELEASES: ReleaseItem[] = [
     id: 'macos',
     label: 'macOS',
     name: 'Takkit pour macOS',
-    tagline: 'Binaire universel Apple Silicon (M1–M4) & Intel',
+    tagline: 'Compatible Mac Apple Silicon (M1–M4) & Intel',
     version: 'v1.0.0',
     size: '14,2 Mo',
     format: '.dmg',
     downloadUrl: '/downloads/takkit-1.0.0-universal.dmg',
-    sha256: 'a8f5f167f44f4964e6c998dee827110c4b9e2b31d84e90c3f7c812e9a1b2c3d4',
-    requirements: 'macOS 12 Monterey ou supérieur',
+    sha256: '',
+    requirements: 'macOS 12 ou plus récent',
   },
   {
     id: 'windows',
     label: 'Windows',
     name: 'Takkit pour Windows',
-    tagline: 'Installateur natif 64-bit (x64) avec icône barre des tâches',
+    tagline: 'Pour PC Windows avec protection dans la barre des tâches',
     version: 'v1.0.0',
     size: '12,8 Mo',
     format: '.exe',
     downloadUrl: '/downloads/takkit-1.0.0-setup.exe',
-    sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    requirements: 'Windows 10 / 11 (64-bit)',
+    sha256: '',
+    requirements: 'Windows 10 ou Windows 11',
   },
   {
     id: 'android',
     label: 'Android',
     name: 'Takkit pour Android',
-    tagline: 'Audit des permissions sensibles & scan des fichiers APK',
+    tagline: 'Vérification des applications et des fichiers téléchargés',
     version: 'v1.0.0',
     size: '18,5 Mo',
     format: '.apk',
     downloadUrl: '/downloads/takkit-1.0.0.apk',
-    sha256: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
-    requirements: 'Android 9.0 (API 28) ou supérieur',
+    sha256: '',
+    requirements: 'Android 9.0 ou plus récent',
   },
 ];
 
@@ -113,21 +111,7 @@ export function TakkitHeroCta() {
 export function TakkitDownloadClient() {
   const [selected, setSelected] = useState<PlatformId>('macos');
   const [detected, setDetected] = useState<PlatformId>('macos');
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    const os = detectOs();
-    setSelected(os);
-    setDetected(os);
-  }, []);
-
   const active = RELEASES.find((r) => r.id === selected) ?? RELEASES[0];
-
-  async function copySha() {
-    await navigator.clipboard.writeText(active.sha256);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
 
   return (
     <div className="rounded-3xl border border-[#232836] bg-[#11131C]/90 p-6 sm:p-10">
@@ -192,39 +176,13 @@ export function TakkitDownloadClient() {
               Taille : <strong className="text-zinc-200">{active.size}</strong>
             </span>
             <span>
-              Format : <strong className="font-mono text-zinc-200">{active.format}</strong>
-            </span>
-            <span>
-              Prérequis : <strong className="text-zinc-200">{active.requirements}</strong>
+              Compatibilité : <strong className="text-zinc-200">{active.requirements}</strong>
             </span>
           </div>
 
-          {/* Empreinte SHA-256 */}
-          <div className="rounded-xl border border-[#232836] bg-[#0B0D12] p-3.5">
-            <div className="mb-1 flex items-center justify-between text-[11px] text-zinc-500">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
-                Vérification d’intégrité SHA-256
-              </span>
-              <button
-                type="button"
-                onClick={copySha}
-                className="inline-flex items-center gap-1 text-amber-400 hover:underline"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-3 w-3" /> Copié
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" /> Copier
-                  </>
-                )}
-              </button>
-            </div>
-            <p className="break-all font-mono text-[11px] text-zinc-400">
-              {active.sha256}
-            </p>
+          <div className="inline-flex items-center gap-2 rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 text-xs text-zinc-300">
+            <ShieldCheck className="h-4 w-4 text-[#10B981]" />
+            <span>Installation vérifiée, sans publicité et sans compte requis</span>
           </div>
         </div>
 

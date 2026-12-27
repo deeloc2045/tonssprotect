@@ -143,7 +143,7 @@ fun TakkitAndroidApp() {
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "TonssProtect Engine · $TAKKIT_VERSION",
+                        text = "Protection Mobile · $TAKKIT_VERSION",
                         color = Color(0xFF9CA3AF),
                         fontSize = 12.sp
                     )
@@ -279,10 +279,10 @@ fun TakkitAndroidApp() {
                             fontSize = 13.sp
                         )
                         Text(
-                            text = "TonssProtect Cloud : ${
+                            text = "Protection en ligne : ${
                                 when (cloudConnected) {
-                                    true -> "Connecté"
-                                    false -> "Hors ligne"
+                                    true -> "Active"
+                                    false -> "Mode local"
                                     null -> "Vérification..."
                                 }
                             }",

@@ -416,13 +416,13 @@ export default function App() {
   }
 
   const MAINTENANCE_TASKS = [
-    { id: 'dns_flush', title: 'Vider le cache DNS', desc: 'Résout les problèmes de connexion réseau et DNS.' },
-    { id: 'disk_info', title: 'Vérifier l’état S.M.A.R.T. du disque', desc: 'Contrôle la santé du volume principal macOS.' },
-    { id: 'spotlight_status', title: 'Vérifier l’index Spotlight', desc: 'Contrôle l’état d’indexation des recherches.' },
-    { id: 'launch_services', title: 'Reconstruire LaunchServices', desc: 'Corrige les associations de fichiers et icônes.' },
-    { id: 'free_ram', title: 'Libérer la mémoire tampon', desc: 'Synchronise les écritures disque et la RAM.' },
-    { id: 'font_cache', title: 'Vider le cache des polices', desc: 'Élimine les erreurs d’affichage typographique.' },
-    { id: 'logs_cleanup', title: 'Purger les journaux utilisateur', desc: 'Supprime les anciens logs dans ~/Library/Logs.' },
+    { id: 'dns_flush', title: 'Vider le cache réseau', desc: 'Résout les problèmes de connexion internet.' },
+    { id: 'disk_info', title: 'Vérifier la santé du disque', desc: 'Contrôle le bon fonctionnement du disque principal.' },
+    { id: 'spotlight_status', title: 'Vérifier la recherche Spotlight', desc: 'Contrôle l’indexation des recherches.' },
+    { id: 'launch_services', title: 'Réparer les associations d’apps', desc: 'Corrige les icônes et ouvertures de fichiers.' },
+    { id: 'free_ram', title: 'Libérer la mémoire vive', desc: 'Optimise la mémoire disponible du système.' },
+    { id: 'font_cache', title: 'Vider le cache des polices', desc: 'Élimine les erreurs d’affichage.' },
+    { id: 'logs_cleanup', title: 'Nettoyer les journaux système', desc: 'Supprime les anciens historiques système.' },
     { id: 'tmp_cleanup', title: 'Nettoyer les fichiers temporaires', desc: 'Supprime les fichiers temporaires inutiles.' },
   ];
 
@@ -933,13 +933,13 @@ export default function App() {
 
         <div className="space-y-1.5 border-t border-[#232836] px-4 py-3 text-[11px] text-zinc-400">
           <div className="flex items-center justify-between">
-            <span className="text-zinc-500">Moteur</span>
+            <span className="text-zinc-500">Version</span>
             <span className="font-mono text-zinc-300">v1.0.0</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1 text-zinc-500">
               <Cloud className="h-3 w-3" />
-              TonssBase
+              Protection
             </span>
             <span
               className={`font-medium ${
@@ -951,14 +951,14 @@ export default function App() {
               }`}
             >
               {cloudStatus === 'connected'
-                ? 'Connecté'
+                ? 'Active'
                 : cloudStatus === 'checking'
                   ? 'Synchro...'
-                  : 'Hors ligne'}
+                  : 'Locale'}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-zinc-500">Signatures</span>
+            <span className="text-zinc-500">Base virus</span>
             <span className="text-zinc-300">À jour</span>
           </div>
         </div>
@@ -976,16 +976,16 @@ export default function App() {
                 {
                   icon: ShieldCheck,
                   title: 'Analyse rapide du système',
-                  desc: 'Contrôle en quelques secondes vos Téléchargements, Bureau, Documents et agents de démarrage.',
+                  desc: 'Contrôle en quelques secondes vos Téléchargements, Bureau et Documents.',
                 },
                 {
                   icon: FolderSearch,
                   title: 'Analyse manuelle ciblée',
-                  desc: 'Sélectionnez un dossier ou un fichier spécifique pour vérifier son empreinte SHA-256.',
+                  desc: 'Sélectionnez un dossier ou un fichier spécifique à vérifier.',
                 },
               ]}
               metaTop={`Dernière analyse : ${lastScanAt ?? 'En attente'}`}
-              metaBottom={`Base TonssProtect : ${cloudStatus === 'connected' ? 'Connectée et à jour' : 'Mode local'}`}
+              metaBottom={`Protection en ligne : ${cloudStatus === 'connected' ? 'Active et à jour' : 'Mode local'}`}
               accentGlowClass={
                 isProtected
                   ? 'shield-glow-safe border-[#10B981]/40 bg-[#10B981]/10 text-[#10B981]'
@@ -1830,7 +1830,7 @@ export default function App() {
             <div className="space-y-5 rounded-2xl border border-[#232836] bg-[#13161F] p-6">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                  URL API TonssProtect
+                  Serveur de protection
                 </label>
                 <div className="flex gap-2">
                   <input

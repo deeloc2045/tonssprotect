@@ -134,9 +134,9 @@ export default function TrayPopover() {
             </p>
             <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-400">
               <span>
-                TonssBase Cloud :{' '}
+                Protection en ligne :{' '}
                 <strong className={cloudOk ? 'text-[#10B981]' : 'text-zinc-400'}>
-                  {cloudOk === null ? '...' : cloudOk ? 'À jour' : 'Hors ligne'}
+                  {cloudOk === null ? '...' : cloudOk ? 'À jour' : 'Mode local'}
                 </strong>
               </span>
               <button
