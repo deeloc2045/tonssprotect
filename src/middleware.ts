@@ -40,11 +40,12 @@ export async function middleware(request: NextRequest) {
     return notFoundResponse();
   }
 
-  // 2. Routes publiques ou authentifiées par clé API / Stripe
+  // 2. Routes publiques ou authentifiées par clé API / Paddle
   if (
     pathname.startsWith('/api/agent/') ||
     pathname.startsWith('/api/auth/') ||
     pathname.startsWith('/api/takkit/') ||
+    pathname.startsWith('/api/webhooks/') ||
     pathname.startsWith('/takkit') ||
     pathname.startsWith('/downloads/')
   ) {

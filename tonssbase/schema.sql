@@ -320,6 +320,28 @@ CREATE POLICY "audit_logs_admin_only"
   WITH CHECK (public.is_admin());
 
 -- ============================================================================
+-- 11. TABLE SUBSCRIPTIONS (PADDLE -> TONSSBASE)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.subscriptions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  provider text NOT NULL DEFAULT 'paddle',
+  customer_id text,
+  subscription_id text UNIQUE,
+  variant_id text,
+  status text NOT NULL, -- 'active', 'on_trial', 'paused', 'past_due', 'canceled'
+  current_period_end timestamptz,
+  updated_at timestamptz DEFAULT now()
+);
+
+ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view own subscription" ON public.subscriptions;
+CREATE POLICY "Users can view own subscription"
+  ON public.subscriptions FOR SELECT
+  USING (auth.uid() = user_id);
+
+-- ============================================================================
 -- 10. DROITS POSTGRESQL POUR TONSSBASE AUTO-HÉBERGÉ (authenticated / service_role)
 -- ============================================================================
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
