@@ -7,7 +7,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use walkdir::WalkDir;
 
 const EICAR_SIGNATURE: &str =
@@ -924,8 +924,14 @@ fn main() {
                 .build()?;
 
             let window_menu = SubmenuBuilder::new(app, "Fenêtre")
-                .item(&PredefinedMenuItem::minimize(app, Some("Réduire"))?)
-                .item(&PredefinedMenuItem::maximize(app, Some("Zoom"))?)
+                .item(&PredefinedMenuItem::minimize(app, Some("Placer dans le Dock"))?)
+                .item(&PredefinedMenuItem::maximize(app, Some("Réduire/Agrandir"))?)
+                .item(&MenuItemBuilder::with_id("win_center", "Centrer").build(app)?)
+                .separator()
+                .item(
+                    &MenuItemBuilder::with_id("win_focus", "Tout ramener au premier plan")
+                        .build(app)?,
+                )
                 .build()?;
 
             let help_menu = SubmenuBuilder::new(app, "Aide")
@@ -951,7 +957,20 @@ fn main() {
             Ok(())
         })
         .on_menu_event(|app, event| {
-            let _ = app.emit("menu-action", event.id().as_ref());
+            let id = event.id().as_ref();
+            if id == "win_center" {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.center();
+                }
+                return;
+            }
+            if id == "win_focus" {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.set_focus();
+                }
+                return;
+            }
+            let _ = app.emit("menu-action", id);
         })
         .invoke_handler(tauri::generate_handler![
             get_quick_scan_paths,
