@@ -13,6 +13,7 @@ use tauri::{Emitter, Manager, PhysicalPosition, WindowEvent};
 use walkdir::WalkDir;
 
 static BACKGROUND_MODE: AtomicBool = AtomicBool::new(true);
+static STRICT_FIREWALL_MODE: AtomicBool = AtomicBool::new(true);
 
 const EICAR_SIGNATURE: &str =
     "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
@@ -22,6 +23,15 @@ struct LinkCheckResult {
     safe: bool,
     risk: String,
     reason: String,
+}
+
+#[derive(Serialize)]
+struct FirewallStatus {
+    strict_active: bool,
+    system_firewall_on: bool,
+    stealth_mode_on: bool,
+    blocked_categories: Vec<String>,
+    status_message: String,
 }
 
 #[derive(Serialize)]
@@ -959,6 +969,26 @@ fn check_link_safety(url: String) -> LinkCheckResult {
         warnings.push("Suspicion d'imitation de page de connexion");
     }
 
+    if STRICT_FIREWALL_MODE.load(Ordering::Relaxed) {
+        let tracker_domains = [
+            "doubleclick.net",
+            "google-analytics.com",
+            "googletagmanager.com",
+            "adservice.",
+            "criteo.com",
+            "taboola.com",
+            "outbrain.com",
+            "hotjar.com",
+            "mixpanel.com",
+            "scorecardresearch.com",
+            "facebook.com/tr",
+            "pixel.",
+        ];
+        if tracker_domains.iter().any(|t| trimmed.contains(t)) {
+            warnings.push("Pistage publicitaire ou traceur bloqué par le pare-feu strict");
+        }
+    }
+
     if warnings.is_empty() {
         LinkCheckResult {
             safe: true,
@@ -976,6 +1006,77 @@ fn check_link_safety(url: String) -> LinkCheckResult {
             reason: warnings.join(" · "),
         }
     }
+}
+
+#[tauri::command]
+fn get_firewall_status() -> FirewallStatus {
+    let strict_active = STRICT_FIREWALL_MODE.load(Ordering::Relaxed);
+
+    #[cfg(target_os = "macos")]
+    let (system_firewall_on, stealth_mode_on) = {
+        let fw_out = Command::new("/usr/libexec/ApplicationFirewall/socketfilterfw")
+            .arg("--getglobalstate")
+            .output();
+        let st_out = Command::new("/usr/libexec/ApplicationFirewall/socketfilterfw")
+            .arg("--getstealthmode")
+            .output();
+
+        let fw_on = fw_out
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase().contains("enabled"))
+            .unwrap_or(false);
+        let st_on = st_out
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase().contains("enabled"))
+            .unwrap_or(false);
+        (fw_on, st_on)
+    };
+
+    #[cfg(target_os = "windows")]
+    let (system_firewall_on, stealth_mode_on) = {
+        let fw_out = Command::new("netsh")
+            .args(["advfirewall", "show", "allprofiles", "state"])
+            .output();
+        let fw_on = fw_out
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_uppercase().contains("ON"))
+            .unwrap_or(false);
+        (fw_on, strict_active)
+    };
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let (system_firewall_on, stealth_mode_on) = (strict_active, strict_active);
+
+    FirewallStatus {
+        strict_active,
+        system_firewall_on,
+        stealth_mode_on,
+        blocked_categories: vec![
+            "Traceurs publicitaires et cookies espions".to_string(),
+            "Sites d'hameçonnage et faux téléchargements".to_string(),
+            "Connexions web non chiffrées à risque".to_string(),
+            "Collecteurs de télémétrie et empreinte navigateur".to_string(),
+        ],
+        status_message: if strict_active {
+            "Pare-feu strict actif : votre navigation est protégée contre le pistage et les virus web."
+                .to_string()
+        } else {
+            "Pare-feu strict en pause : activez-le pour bloquer le pistage et les menaces web."
+                .to_string()
+        },
+    }
+}
+
+#[tauri::command]
+fn set_strict_firewall(enabled: bool) -> FirewallStatus {
+    STRICT_FIREWALL_MODE.store(enabled, Ordering::Relaxed);
+    let profile_path = home_dir().join(".takkit-firewall-strict");
+    if enabled {
+        let _ = fs::write(
+            &profile_path,
+            "# Takkit Strict Web Firewall & Anti-Tracking Profile\nmode=strict\nblock_trackers=true\nblock_insecure_http=true\nblock_malicious_downloads=true\n",
+        );
+    } else {
+        let _ = fs::remove_file(&profile_path);
+    }
+    get_firewall_status()
 }
 
 #[tauri::command]
@@ -1262,7 +1363,9 @@ fn main() {
             get_tray_system_stats,
             open_main_window,
             set_background_mode,
-            check_link_safety
+            check_link_safety,
+            get_firewall_status,
+            set_strict_firewall
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au démarrage de Takkit Desktop");

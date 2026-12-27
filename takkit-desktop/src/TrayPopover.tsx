@@ -31,6 +31,7 @@ export default function TrayPopover() {
   const [cloudOk, setCloudOk] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
   const bgActive = localStorage.getItem('takkit_bg_protection') !== 'false';
+  const strictFirewall = localStorage.getItem('takkit_strict_firewall') !== 'false';
   const schedule = localStorage.getItem('takkit_scan_schedule') ?? 'daily';
   const scheduleLabel =
     schedule === 'daily'
@@ -142,8 +143,17 @@ export default function TrayPopover() {
                 ? 'Arrière-plan actif · Virus, liens & documents'
                 : 'Surveillance des maliciels activée'}
             </p>
-            <div className="mt-1 text-[11px] text-zinc-400">
-              Analyse planifiée : <strong className="text-zinc-200">{scheduleLabel}</strong>
+            <div className="mt-1 flex items-center justify-between text-[11px] text-zinc-400">
+              <span>
+                Analyse planifiée : <strong className="text-zinc-200">{scheduleLabel}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => openMain('nav_firewall')}
+                className={`font-semibold ${strictFirewall ? 'text-[#10B981]' : 'text-amber-400'}`}
+              >
+                Pare-feu : {strictFirewall ? 'Strict' : 'Pause'}
+              </button>
             </div>
             <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-400">
               <span>

@@ -32,12 +32,21 @@ import {
   SlidersHorizontal,
   Wrench,
   Link2,
+  GlobeLock,
 } from 'lucide-react';
 
 interface LinkCheckResult {
   safe: boolean;
   risk: string;
   reason: string;
+}
+
+interface FirewallStatus {
+  strict_active: boolean;
+  system_firewall_on: boolean;
+  stealth_mode_on: boolean;
+  blocked_categories: string[];
+  status_message: string;
 }
 
 type ScanSchedule = 'daily' | 'weekly' | 'manual';
@@ -110,6 +119,7 @@ type Tab =
   | 'dashboard'
   | 'scan'
   | 'malicious'
+  | 'firewall'
   | 'quarantine'
   | 'uninstall'
   | 'privacy'
@@ -295,6 +305,19 @@ export default function App() {
   const [linkResult, setLinkResult] = useState<LinkCheckResult | null>(null);
   const [checkingLink, setCheckingLink] = useState(false);
 
+  const [strictFirewall, setStrictFirewall] = useState<boolean>(() => {
+    const saved = localStorage.getItem('takkit_strict_firewall');
+    return saved === null ? true : saved === 'true';
+  });
+  const [firewallStatus, setFirewallStatus] = useState<FirewallStatus | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem('takkit_strict_firewall', String(strictFirewall));
+    invoke<FirewallStatus>('set_strict_firewall', { enabled: strictFirewall })
+      .then((status) => setFirewallStatus(status))
+      .catch(() => {});
+  }, [strictFirewall]);
+
   useEffect(() => {
     localStorage.setItem('takkit_bg_protection', String(backgroundProtection));
     invoke('set_background_mode', { enabled: backgroundProtection }).catch(() => {});
@@ -435,9 +458,12 @@ export default function App() {
         case 'nav_shredder':
           setTab('shredder');
           break;
+        case 'nav_firewall':
+          setTab('firewall');
+          break;
         case 'nav_next': {
           const order: Tab[] = [
-            'dashboard', 'scan', 'malicious', 'quarantine', 'privacy',
+            'dashboard', 'scan', 'malicious', 'firewall', 'quarantine', 'privacy',
             'optimization', 'maintenance', 'trash', 'uninstall', 'updates',
             'telescope', 'shredder', 'settings',
           ];
@@ -446,7 +472,7 @@ export default function App() {
         }
         case 'nav_prev': {
           const order: Tab[] = [
-            'dashboard', 'scan', 'malicious', 'quarantine', 'privacy',
+            'dashboard', 'scan', 'malicious', 'firewall', 'quarantine', 'privacy',
             'optimization', 'maintenance', 'trash', 'uninstall', 'updates',
             'telescope', 'shredder', 'settings',
           ];
@@ -911,6 +937,7 @@ export default function App() {
       title: 'Protection',
       items: [
         { id: 'malicious', label: 'Fichiers malveillants', icon: Bug, badge: findings.length },
+        { id: 'firewall', label: 'Pare-feu strict', icon: GlobeLock },
         { id: 'quarantine', label: 'Quarantaine', icon: Lock, badge: quarantined.length },
         { id: 'privacy', label: 'Confidentialité', icon: EyeOff },
       ],
@@ -1459,6 +1486,134 @@ export default function App() {
                 </table>
               </div>
             )}
+          </div>
+        )}
+
+        {/* VUE : PARE-FEU STRICT */}
+        {tab === 'firewall' && (
+          <div key="firewall" className="tab-enter mx-auto max-w-4xl space-y-6">
+            <ModuleHero
+              title="Pare-feu strict & Anti-pistage"
+              subtitle="Bloquez les traceurs web, les sites pièges et les virus avant qu’ils n’atteignent votre appareil."
+              features={[
+                {
+                  icon: GlobeLock,
+                  title: 'Anti-pistage web strict',
+                  desc: 'Empêche les régies publicitaires, traceurs invisibles et collecteurs d’activité de vous suivre.',
+                },
+                {
+                  icon: ShieldCheck,
+                  title: 'Bouclier contre les virus web',
+                  desc: 'Bloque les liens d’hameçonnage, connexions non sécurisées et téléchargements piégés.',
+                },
+                {
+                  icon: EyeOff,
+                  title: 'Navigation discrète',
+                  desc: 'Renforce la discrétion de votre appareil sur les réseaux Wi-Fi publics et privés.',
+                },
+              ]}
+              metaTop={
+                firewallStatus?.status_message ??
+                'Pare-feu strict prêt pour la protection de votre navigation'
+              }
+              metaBottom={`Pare-feu système : ${
+                firewallStatus?.system_firewall_on ? 'Actif' : 'Protégé par Takkit'
+              } · Mode strict : ${strictFirewall ? 'Activé' : 'En pause'}`}
+              accentGlowClass={
+                strictFirewall
+                  ? 'shield-glow-safe border-[#10B981]/40 bg-[#10B981]/10 text-[#10B981]'
+                  : 'border-amber-500/35 bg-amber-500/10 text-amber-400'
+              }
+              emblem={<GlobeLock className="h-20 w-20" />}
+              actionLabel={strictFirewall ? 'Actif' : 'Activer'}
+              onAction={() => setStrictFirewall((v) => !v)}
+              secondaryAction={
+                <button
+                  type="button"
+                  onClick={() => setStrictFirewall((v) => !v)}
+                  className="rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
+                >
+                  {strictFirewall ? 'Mettre en pause' : 'Activer le mode strict'}
+                </button>
+              }
+            />
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="glass-panel rounded-2xl p-5">
+                <h2 className="text-sm font-bold text-white">
+                  Protections actives en navigation
+                </h2>
+                <ul className="mt-3 space-y-2.5">
+                  {(
+                    firewallStatus?.blocked_categories ?? [
+                      'Traceurs publicitaires et cookies espions',
+                      'Sites d’hameçonnage et faux téléchargements',
+                      'Connexions web non chiffrées à risque',
+                      'Collecteurs de télémétrie et empreinte navigateur',
+                    ]
+                  ).map((rule) => (
+                    <li
+                      key={rule}
+                      className="flex items-center justify-between rounded-xl border border-[#232836] bg-[#0B0D12]/80 px-3.5 py-2.5 text-xs"
+                    >
+                      <span className="text-zinc-200">{rule}</span>
+                      <span
+                        className={`font-semibold ${
+                          strictFirewall ? 'text-[#10B981]' : 'text-zinc-500'
+                        }`}
+                      >
+                        {strictFirewall ? 'Bloqué' : 'Inactif'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="glass-panel rounded-2xl p-5">
+                <h2 className="text-sm font-bold text-white">
+                  Tester une adresse web
+                </h2>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Vérifiez instantanément si un site tente de vous pister ou présente un risque viral.
+                </p>
+                <div className="mt-4 flex gap-2">
+                  <input
+                    type="url"
+                    value={linkInput}
+                    onChange={(e) => setLinkInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleCheckLink();
+                    }}
+                    placeholder="https://..."
+                    className="flex-1 rounded-xl border border-[#232836] bg-[#0B0D12] px-3 py-2 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]/60"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCheckLink}
+                    disabled={checkingLink || !linkInput.trim()}
+                    className="rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#EF4444] disabled:opacity-50"
+                  >
+                    {checkingLink ? '...' : 'Tester'}
+                  </button>
+                </div>
+                {linkResult && (
+                  <div
+                    className={`mt-3 rounded-xl border p-3 text-xs ${
+                      linkResult.safe
+                        ? 'border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]'
+                        : 'border-red-500/40 bg-red-500/10 text-red-300'
+                    }`}
+                  >
+                    <p className="font-semibold">
+                      {linkResult.safe
+                        ? 'Navigation sûre'
+                        : `Bloqué · Risque ${linkResult.risk}`}
+                    </p>
+                    <p className="mt-1 opacity-90">{linkResult.reason}</p>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
 

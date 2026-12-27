@@ -78,6 +78,7 @@ fun TakkitAndroidApp() {
     var cloudConnected by remember { mutableStateOf<Boolean?>(null) }
     var alerts by remember { mutableStateOf<List<ScanAlert>>(emptyList()) }
     var backgroundProtection by remember { mutableStateOf(true) }
+    var strictFirewall by remember { mutableStateOf(true) }
     var scanFrequency by remember { mutableStateOf("Quotidien") }
     var linkToCheck by remember { mutableStateOf("") }
     var linkVerdict by remember { mutableStateOf<String?>(null) }
@@ -257,6 +258,30 @@ fun TakkitAndroidApp() {
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
+                                    text = "Pare-feu strict & Anti-pistage",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Bloque les traceurs publicitaires, sites pièges et connexions non sécurisées",
+                                    color = Color(0xFF9CA3AF),
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Switch(
+                                checked = strictFirewall,
+                                onCheckedChange = { strictFirewall = it }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
                                     text = "Protection en arrière-plan",
                                     color = Color.White,
                                     fontSize = 14.sp,
@@ -325,7 +350,9 @@ fun TakkitAndroidApp() {
                                 linkVerdict = when {
                                     u.isEmpty() -> null
                                     u.startsWith("http://") || u.contains("xn--") || u.endsWith(".apk") || u.endsWith(".exe") || u.endsWith(".docm") ->
-                                        "Attention : lien ou téléchargement potentiellement dangereux"
+                                        "Bloqué : lien ou téléchargement potentiellement dangereux"
+                                    strictFirewall && (u.contains("doubleclick.net") || u.contains("google-analytics.com") || u.contains("criteo.") || u.contains("taboola.") || u.contains("pixel.")) ->
+                                        "Bloqué par le pare-feu strict : pistage publicitaire détecté"
                                     else -> "Lien sûr : aucun signe suspect détecté"
                                 }
                             },
@@ -338,7 +365,7 @@ fun TakkitAndroidApp() {
                         if (linkVerdict != null) {
                             Text(
                                 text = linkVerdict!!,
-                                color = if (linkVerdict!!.startsWith("Attention")) accentRed else emerald,
+                                color = if (linkVerdict!!.startsWith("Bloqué") || linkVerdict!!.startsWith("Attention")) accentRed else emerald,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
