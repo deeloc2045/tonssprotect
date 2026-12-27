@@ -445,6 +445,16 @@ export default function App() {
   });
   useEffect(() => { localStorage.setItem('takkit_notif_prefs', JSON.stringify(notifPrefs)); }, [notifPrefs]);
   const [showMenuBarIcon, setShowMenuBarIcon] = useState<boolean>(() => localStorage.getItem('takkit_menu_icon') !== 'false');
+  const [menuSection, setMenuSection] = useState<'app' | 'recommendations' | 'drives'>('app');
+  const [menuWidgets, setMenuWidgets] = useState<{ recommendations: boolean; drives: boolean }>(() => {
+    try {
+      const raw = localStorage.getItem('takkit_menu_widgets');
+      return raw ? JSON.parse(raw) : { recommendations: true, drives: true };
+    } catch {
+      return { recommendations: true, drives: true };
+    }
+  });
+  useEffect(() => { localStorage.setItem('takkit_menu_widgets', JSON.stringify(menuWidgets)); }, [menuWidgets]);
   const [assistantSilent, setAssistantSilent] = useState<boolean>(() => localStorage.getItem('takkit_assistant_silent') === 'true');
   useEffect(() => { localStorage.setItem('takkit_assistant_silent', String(assistantSilent)); }, [assistantSilent]);
   const [statsCollect, setStatsCollect] = useState<boolean>(() => localStorage.getItem('takkit_stats_collect') === 'true');
@@ -2862,65 +2872,147 @@ export default function App() {
                 {settingsTab === 'menu' && (
                   <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
                     {/* Colonne gauche */}
-                    <div className="space-y-2 md:col-span-4">
-                      <div className="flex items-center gap-2.5 rounded-xl bg-white/[0.12] px-3 py-2 text-white">
+                    <div className="space-y-1.5 md:col-span-4">
+                      <button
+                        type="button"
+                        onClick={() => setMenuSection('app')}
+                        className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition ${
+                          menuSection === 'app'
+                            ? 'bg-white/[0.12] text-white'
+                            : 'text-zinc-300 hover:bg-white/[0.04]'
+                        }`}
+                      >
                         <PanelTop className="h-4 w-4 text-sky-400" />
                         <span className="font-medium">Application du menu</span>
-                      </div>
+                      </button>
+
                       <p className="px-2 pt-2 text-[11px] font-semibold text-zinc-500">
                         Instruments
                       </p>
-                      <div className="flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-zinc-300">
-                        <Sparkles className="h-4 w-4 text-zinc-400" />
-                        <span>Recommandations</span>
-                      </div>
-                      <div className="flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-zinc-300">
-                        <HardDrive className="h-4 w-4 text-zinc-400" />
-                        <span>Disques externes</span>
-                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setMenuSection('recommendations')}
+                        className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition ${
+                          menuSection === 'recommendations'
+                            ? 'bg-white/[0.12] text-white'
+                            : 'text-zinc-300 hover:bg-white/[0.04]'
+                        }`}
+                      >
+                        <Sparkles className="h-4 w-4 text-amber-400" />
+                        <span className="font-medium">Recommandations</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setMenuSection('drives')}
+                        className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition ${
+                          menuSection === 'drives'
+                            ? 'bg-white/[0.12] text-white'
+                            : 'text-zinc-300 hover:bg-white/[0.04]'
+                        }`}
+                      >
+                        <HardDrive className="h-4 w-4 text-emerald-400" />
+                        <span className="font-medium">Disques externes</span>
+                      </button>
                     </div>
 
                     {/* Panneau droit avec aperçu */}
                     <div className="grid grid-cols-1 gap-4 md:col-span-8 md:grid-cols-12">
                       <div className="space-y-4 md:col-span-6">
-                        <div>
-                          <h3 className="text-sm font-bold text-white">Menu de Takkit</h3>
-                          <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
-                            Le menu offre un aperçu rapide des principaux indicateurs système et permet d’accéder à la protection en un clic.
-                          </p>
-                        </div>
+                        {menuSection === 'app' && (
+                          <>
+                            <div>
+                              <h3 className="text-sm font-bold text-white">Menu de Takkit</h3>
+                              <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
+                                Le menu offre un aperçu rapide des principaux indicateurs système et permet d’accéder à la protection en un clic.
+                              </p>
+                            </div>
+                            <label className="flex items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={showMenuBarIcon}
+                                onChange={(e) => setShowMenuBarIcon(e.target.checked)}
+                                className="h-4 w-4 accent-[#F59E0B]"
+                              />
+                              <span className="font-medium text-white">Activer le menu</span>
+                            </label>
+                          </>
+                        )}
 
-                        <label className="flex items-center gap-2.5">
-                          <input
-                            type="checkbox"
-                            checked={showMenuBarIcon}
-                            onChange={(e) => setShowMenuBarIcon(e.target.checked)}
-                            className="h-4 w-4 accent-[#F59E0B]"
-                          />
-                          <span className="font-medium text-white">Activer le menu</span>
-                        </label>
+                        {menuSection === 'recommendations' && (
+                          <>
+                            <div>
+                              <h3 className="text-sm font-bold text-white">Recommandations</h3>
+                              <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
+                                Accédez à une liste d’actions rapides permettant de garder votre appareil protégé et performant.
+                              </p>
+                            </div>
+                            <label className="flex items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={menuWidgets.recommendations}
+                                onChange={(e) =>
+                                  setMenuWidgets((w) => ({ ...w, recommendations: e.target.checked }))
+                                }
+                                className="h-4 w-4 accent-[#F59E0B]"
+                              />
+                              <span className="font-medium text-white">Afficher dans le menu</span>
+                            </label>
+                          </>
+                        )}
+
+                        {menuSection === 'drives' && (
+                          <>
+                            <div>
+                              <h3 className="text-sm font-bold text-white">Disques externes</h3>
+                              <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
+                                Surveillez l’espace disponible et l’état de vos disques externes connectés depuis le menu rapide.
+                              </p>
+                            </div>
+                            <label className="flex items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={menuWidgets.drives}
+                                onChange={(e) =>
+                                  setMenuWidgets((w) => ({ ...w, drives: e.target.checked }))
+                                }
+                                className="h-4 w-4 accent-[#F59E0B]"
+                              />
+                              <span className="font-medium text-white">Afficher dans le menu</span>
+                            </label>
+                          </>
+                        )}
                       </div>
 
                       {/* Aperçu du popover */}
                       <div className="md:col-span-6">
                         <div className="rounded-xl border border-white/[0.1] bg-[#0B0D12]/90 p-3 text-[10px]">
-                          <p className="mb-2 font-bold text-zinc-200">Recommandations</p>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            <div className="rounded-lg border border-white/[0.08] bg-[#13161F] p-2">
-                              <p className="text-zinc-300">Libérer de l’espace</p>
-                              <div className="mt-1.5 rounded bg-[#FACC15] py-0.5 text-center font-bold text-[#0B0D12]">
-                                Nettoyer
+                          <div
+                            className={`rounded-lg p-1.5 transition ${
+                              menuSection === 'recommendations'
+                                ? 'border border-[#F59E0B] bg-[#F59E0B]/5'
+                                : 'border border-transparent'
+                            } ${menuWidgets.recommendations ? 'opacity-100' : 'opacity-40'}`}
+                          >
+                            <p className="mb-1.5 font-bold text-zinc-200">Recommandations</p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <div className="rounded-lg border border-white/[0.08] bg-[#13161F] p-2">
+                                <p className="text-zinc-300">Libérer de l’espace</p>
+                                <div className="mt-1.5 rounded bg-[#FACC15] py-0.5 text-center font-bold text-[#0B0D12]">
+                                  Nettoyer
+                                </div>
                               </div>
-                            </div>
-                            <div className="rounded-lg border border-white/[0.08] bg-[#13161F] p-2">
-                              <p className="text-zinc-300">Analyse rapide</p>
-                              <div className="mt-1.5 rounded bg-[#FACC15] py-0.5 text-center font-bold text-[#0B0D12]">
-                                Analyser
+                              <div className="rounded-lg border border-white/[0.08] bg-[#13161F] p-2">
+                                <p className="text-zinc-300">Analyse rapide</p>
+                                <div className="mt-1.5 rounded bg-[#FACC15] py-0.5 text-center font-bold text-[#0B0D12]">
+                                  Analyser
+                                </div>
                               </div>
                             </div>
                           </div>
 
-                          <div className="mt-2.5 rounded-lg border border-white/[0.08] bg-[#13161F] p-2">
+                          <div className="mt-2 rounded-lg border border-white/[0.08] bg-[#13161F] p-2">
                             <div className="flex items-center justify-between">
                               <span className="font-bold text-white">Protection Takkit</span>
                               <span className="text-[#10B981]">Protégé</span>
@@ -2930,7 +3022,13 @@ export default function App() {
                             </p>
                           </div>
 
-                          <div className="mt-2 grid grid-cols-2 gap-1.5">
+                          <div
+                            className={`mt-2 grid grid-cols-2 gap-1.5 rounded-lg p-1 transition ${
+                              menuSection === 'drives'
+                                ? 'border border-[#F59E0B] bg-[#F59E0B]/5'
+                                : 'border border-transparent'
+                            }`}
+                          >
                             <div className="rounded-lg border border-white/[0.08] bg-[#13161F] p-1.5">
                               <p className="font-semibold text-white">Disque</p>
                               <p className="text-zinc-400">Disponible</p>
