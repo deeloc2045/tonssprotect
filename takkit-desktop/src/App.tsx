@@ -39,6 +39,7 @@ import {
   PanelTop,
   Plus,
   Minus,
+  Bot,
 } from 'lucide-react';
 
 type SettingsTab =
@@ -46,6 +47,7 @@ type SettingsTab =
   | 'scan'
   | 'notifications'
   | 'menu'
+  | 'assistant'
   | 'protection'
   | 'disk'
   | 'exclusions';
@@ -400,6 +402,8 @@ export default function App() {
   });
   useEffect(() => { localStorage.setItem('takkit_notif_prefs', JSON.stringify(notifPrefs)); }, [notifPrefs]);
   const [showMenuBarIcon, setShowMenuBarIcon] = useState<boolean>(() => localStorage.getItem('takkit_menu_icon') !== 'false');
+  const [assistantSilent, setAssistantSilent] = useState<boolean>(() => localStorage.getItem('takkit_assistant_silent') === 'true');
+  useEffect(() => { localStorage.setItem('takkit_assistant_silent', String(assistantSilent)); }, [assistantSilent]);
   const [exclusions, setExclusions] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('takkit_exclusions');
@@ -2268,6 +2272,7 @@ export default function App() {
                         scan: 'Analyse',
                         notifications: 'Notifications',
                         menu: 'Menu',
+                        assistant: 'Assistant',
                         protection: 'Protection',
                         disk: 'Accès au disque',
                         exclusions: 'Liste d’exclusion',
@@ -2275,13 +2280,14 @@ export default function App() {
                     )[settingsTab]
                   }
                 </p>
-                <div className="grid grid-cols-7 gap-1">
+                <div className="grid grid-cols-8 gap-1">
                   {(
                     [
                       { id: 'general', label: 'Général', icon: Settings },
                       { id: 'scan', label: 'Analyse', icon: Radar },
                       { id: 'notifications', label: 'Notifications', icon: Bell },
                       { id: 'menu', label: 'Menu', icon: PanelTop },
+                      { id: 'assistant', label: 'Assistant', icon: Bot },
                       { id: 'protection', label: 'Protection', icon: Shield },
                       { id: 'disk', label: 'Accès disque', icon: HardDrive },
                       { id: 'exclusions', label: 'Exclusions', icon: Ban },
@@ -2810,6 +2816,38 @@ export default function App() {
                           </div>
                         </div>
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {settingsTab === 'assistant' && (
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+                    <div className="flex flex-col items-center pt-2 md:col-span-3">
+                      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/80 to-indigo-700/90 text-white shadow-[0_0_28px_rgba(139,92,246,0.3)]">
+                        <Bot className="h-11 w-11" />
+                      </div>
+                      <p className="mt-3 text-sm font-semibold text-white">Assistant</p>
+                    </div>
+
+                    <div className="space-y-4 md:col-span-9">
+                      <p className="leading-relaxed text-zinc-300">
+                        Votre assistant personnel virtuel vous accompagne en permanence dans Takkit. Recevez des suggestions automatiques au bon moment ou vérifiez vos doutes sur la marche à suivre.
+                      </p>
+
+                      <label className="flex items-start gap-2.5 pt-1">
+                        <input
+                          type="checkbox"
+                          checked={assistantSilent}
+                          onChange={(e) => setAssistantSilent(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[#F59E0B]"
+                        />
+                        <div>
+                          <p className="font-medium text-white">Activer le mode silencieux</p>
+                          <p className="mt-0.5 text-[11px] text-zinc-400">
+                            L’assistant ne se manifestera pas automatiquement, mais vous pouvez y accéder à tout moment pour obtenir des conseils.
+                          </p>
+                        </div>
+                      </label>
                     </div>
                   </div>
                 )}
