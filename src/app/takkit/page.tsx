@@ -8,6 +8,14 @@ import {
   Telescope,
   ArrowUpRight,
   Cpu,
+  Bug,
+  EyeOff,
+  SlidersHorizontal,
+  Wrench,
+  Trash,
+  PackageX,
+  RefreshCw,
+  Smartphone,
 } from 'lucide-react';
 import {
   TakkitDownloadClient,
@@ -160,66 +168,127 @@ export default function TakkitPage() {
         <section id="capacites" className="pb-24">
           <div className="mb-10">
             <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
-              Boîte à outils complète
+              Toutes les fonctions de Takkit
             </p>
             <h2 className="mt-1 text-3xl font-bold tracking-tight text-white">
-              Plus qu’un simple scanner.
+              Une suite complète de défense et d’entretien.
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-6">
-            <div className="rounded-2xl border border-[#232836] bg-[#11131C] p-6 md:col-span-3">
+          {/* 2 cartes phares */}
+          <div className="mb-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className="rounded-2xl border border-[#232836] bg-[#11131C] p-6">
               <Radar className="mb-4 h-6 w-6 text-[#EF4444]" />
               <h3 className="text-lg font-bold text-white">
                 Analyse rapide & manuelle SHA-256
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                Contrôlez en quelques secondes les zones critiques (Téléchargements,
-                Bureau, Documents, agents de démarrage) ou ciblez un fichier précis
-                avec vérification cloud en parallèle.
+                Scanne en quelques secondes les zones critiques (Téléchargements,
+                Bureau, Documents, agents de démarrage) ou cible un dossier /
+                fichier précis avec vérification parallèle sur TonssBase Cloud.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#232836] bg-[#11131C] p-6 md:col-span-3">
-              <Lock className="mb-4 h-6 w-6 text-[#10B981]" />
+            <div className="rounded-2xl border border-[#232836] bg-[#11131C] p-6">
+              <Cpu className="mb-4 h-6 w-6 text-[#10B981]" />
               <h3 className="text-lg font-bold text-white">
-                Quarantaine locale sans fuite
+                Widget barre rapide & Tableau de bord
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                Les fichiers suspects sont isolés sur votre appareil avec retrait
-                des permissions d’exécution (`000`), restaurables ou supprimables à
-                tout moment.
+                Surveillez en un clic depuis la barre de menu : état de protection,
+                espace disque, mémoire disponible, charge CPU, batterie et réseau,
+                avec accès direct aux actions d’urgence.
               </p>
             </div>
+          </div>
 
-            <div className="rounded-2xl border border-[#232836] bg-[#11131C] p-6 md:col-span-2">
-              <Telescope className="mb-4 h-5 w-5 text-violet-400" />
-              <h3 className="text-base font-bold text-white">Télescope Système</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                Visualisez les ports TCP en écoute, les processus actifs et les
-                LaunchAgents sur votre machine.
-              </p>
-            </div>
+          {/* Grille des 10 modules spécialisés */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {[
+              {
+                icon: Bug,
+                color: 'text-[#EF4444]',
+                title: 'Fichiers malveillants',
+                desc: 'Détection EICAR, webshells et signatures connues.',
+              },
+              {
+                icon: Lock,
+                color: 'text-[#10B981]',
+                title: 'Quarantaine locale',
+                desc: 'Isolation sans droits (000), restauration ou suppression.',
+              },
+              {
+                icon: EyeOff,
+                color: 'text-sky-400',
+                title: 'Confidentialité',
+                desc: 'Audit et nettoyage des caches, logs et fichiers temporaires.',
+              },
+              {
+                icon: SlidersHorizontal,
+                color: 'text-purple-400',
+                title: 'Optimisation',
+                desc: 'Contrôle des LaunchAgents et des processus gourmands.',
+              },
+              {
+                icon: Wrench,
+                color: 'text-fuchsia-400',
+                title: 'Entretien (8 tâches)',
+                desc: 'Cache DNS, S.M.A.R.T., Spotlight, LaunchServices, RAM.',
+              },
+              {
+                icon: Trash,
+                color: 'text-emerald-400',
+                title: 'Corbeilles système',
+                desc: 'Analyse de taille et vidage complet sans erreur Finder.',
+              },
+              {
+                icon: PackageX,
+                color: 'text-amber-400',
+                title: 'Désinstallateur',
+                desc: 'Inventaire complet des apps et suppression propre.',
+              },
+              {
+                icon: Telescope,
+                color: 'text-violet-400',
+                title: 'Télescope Système',
+                desc: 'Inspection des ports TCP en écoute et processus actifs.',
+              },
+              {
+                icon: Flame,
+                color: 'text-rose-400',
+                title: 'Destructeur 3 passes',
+                desc: 'Écrasement binaire irréversible de fichiers sensibles.',
+              },
+              {
+                icon: Smartphone,
+                color: 'text-cyan-400',
+                title: 'Protection Android',
+                desc: 'Audit des permissions SMS/Overlay et scan des .apk.',
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="rounded-2xl border border-[#232836] bg-[#11131C] p-5 transition hover:border-zinc-700"
+                >
+                  <Icon className={`mb-3 h-5 w-5 ${item.color}`} />
+                  <h3 className="text-sm font-bold text-white">{item.title}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
 
-            <div className="rounded-2xl border border-[#232836] bg-[#11131C] p-6 md:col-span-2">
-              <Flame className="mb-4 h-5 w-5 text-amber-400" />
-              <h3 className="text-base font-bold text-white">Destructeur 3 passes</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                Effacez vos fichiers sensibles de manière irréversible par
-                écrasement binaire avant suppression.
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-[#232836] bg-[#11131C] p-6 md:col-span-2">
-              <Cpu className="mb-4 h-5 w-5 text-sky-400" />
-              <h3 className="text-base font-bold text-white">
-                Optimisation & Entretien
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                Widget barre de menu, nettoyage des caches, désinstallateur
-                d’applications et scripts système intégrés.
-              </p>
-            </div>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#232836] bg-[#11131C] px-6 py-4 text-xs text-zinc-400">
+            <span className="inline-flex items-center gap-2 text-zinc-200">
+              <RefreshCw className="h-4 w-4 text-[#10B981]" />
+              <strong>Mises à jour temps réel :</strong> Synchronisation continue des
+              signatures SHA-256 avec TonssProtect Cloud.
+            </span>
+            <span className="font-mono text-zinc-500">macOS · Windows · Android</span>
           </div>
         </section>
       </main>
