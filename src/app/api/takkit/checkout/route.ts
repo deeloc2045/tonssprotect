@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Environment, Paddle } from '@paddle/paddle-node-sdk';
 import { authenticateTakkitAccount } from '@/lib/takkit/accounts';
 
 export const runtime = 'nodejs';
@@ -6,10 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   const clientToken = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim();
-  const environment =
-    process.env.NEXT_PUBLIC_PADDLE_ENV?.trim() === 'production'
-      ? 'production'
-      : 'sandbox';
+  const apiKey = process.env.PADDLE_API_KEY?.trim();
   const priceMonthly = process.env.NEXT_PUBLIC_PADDLE_PRICE_MONTHLY?.trim();
   const priceYearly = process.env.NEXT_PUBLIC_PADDLE_PRICE_YEARLY?.trim();
 
@@ -22,6 +20,15 @@ export async function POST(req: NextRequest) {
       { status: 503 }
     );
   }
+
+  // Détection automatique sandbox/production selon le token Paddle (live_ = production, test_ = sandbox)
+  const environment = clientToken.startsWith('live_')
+    ? 'production'
+    : clientToken.startsWith('test_')
+      ? 'sandbox'
+      : process.env.NEXT_PUBLIC_PADDLE_ENV?.trim() === 'production'
+        ? 'production'
+        : 'sandbox';
 
   try {
     const body = await req.json();
@@ -53,7 +60,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Crée ou vérifie le compte Takkit directement en mémoire/disque (sans auto-fetch HTTP)
     const authResult = await authenticateTakkitAccount(email, password, 'register');
     if (!authResult.ok) {
       return NextResponse.json(
@@ -62,11 +68,38 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const priceId = plan === 'monthly' ? priceMonthly : priceYearly;
+    let transactionId: string | undefined;
+
+    if (apiKey) {
+      try {
+        const paddle = new Paddle(apiKey, {
+          environment:
+            environment === 'production'
+              ? Environment.production
+              : Environment.sandbox,
+        });
+        const txn = await paddle.transactions.create({
+          items: [{ priceId, quantity: 1 }],
+          customData: { email, plan },
+        });
+        transactionId = txn.id;
+      } catch (err: any) {
+        const detail =
+          err?.detail || err?.message || 'Erreur API Paddle lors de la création de transaction.';
+        return NextResponse.json(
+          { error: `Paddle : ${detail}` },
+          { status: 502 }
+        );
+      }
+    }
+
     return NextResponse.json({
       provider: 'paddle',
       environment,
       client_token: clientToken,
-      price_id: plan === 'monthly' ? priceMonthly : priceYearly,
+      price_id: priceId,
+      transaction_id: transactionId,
       email,
       plan,
     });

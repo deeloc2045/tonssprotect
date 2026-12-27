@@ -117,6 +117,11 @@ export function TakkitPricingSection() {
               type: 'ok',
               text: `Paiement confirmé pour ${data.email} ! Ouvrez Takkit et cliquez sur "Se connecter" pour charger votre abonnement.`,
             });
+          } else if (event.name === 'checkout.error') {
+            setMessage({
+              type: 'err',
+              text: 'Paddle a refusé l’ouverture : vérifiez que le domaine tonssprotect.tonssproduction.com est autorisé dans Paddle → Checkout → Approved domains.',
+            });
           }
         },
       });
@@ -127,9 +132,13 @@ export function TakkitPricingSection() {
       }
 
       paddle.Checkout.open({
-        items: [{ priceId: data.price_id, quantity: 1 }],
-        customer: { email: data.email },
-        customData: { email: data.email, plan: data.plan },
+        ...(data.transaction_id
+          ? { transactionId: data.transaction_id }
+          : {
+              items: [{ priceId: data.price_id, quantity: 1 }],
+              customer: { email: data.email },
+              customData: { email: data.email, plan: data.plan },
+            }),
         settings: {
           displayMode: 'overlay',
           theme: 'dark',
