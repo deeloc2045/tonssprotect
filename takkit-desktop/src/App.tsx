@@ -563,9 +563,6 @@ export default function App() {
     return { active: false, plan: null, status: 'none', days_remaining: 0 };
   });
   const [subEmail, setSubEmail] = useState<string>(() => localStorage.getItem('takkit_sub_email') ?? '');
-  const [subLoading, setSubLoading] = useState(false);
-  const [subMessage, setSubMessage] = useState<string | null>(null);
-  const [showSubModal, setShowSubModal] = useState(false);
 
   async function refreshSubscription(targetUrl = apiUrl) {
     try {
@@ -582,54 +579,6 @@ export default function App() {
       }
     } catch {
       // garde l'état local
-    }
-  }
-
-  async function activatePlan(plan: 'trial_7d' | 'monthly' | 'yearly') {
-    if (plan === 'monthly' || plan === 'yearly') {
-      const checkoutUrl = `${apiUrl.replace(/\/$/, '')}/takkit#abonnements`;
-      window.open(checkoutUrl, '_blank');
-      setSubMessage(
-        'Le paiement par carte Visa (Stripe) s’ouvre sur le site vitrine Takkit. Cliquez ensuite sur "Vérifier mon accès".'
-      );
-      return;
-    }
-    if (!subEmail.trim() || !subEmail.includes('@')) {
-      setSubMessage('Veuillez saisir votre adresse e-mail pour activer l’accès.');
-      return;
-    }
-    setSubLoading(true);
-    setSubMessage(null);
-    localStorage.setItem('takkit_sub_email', subEmail.trim().toLowerCase());
-    try {
-      const res = await fetch(`${apiUrl.replace(/\/$/, '')}/api/takkit/subscription`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          device_id: deviceId,
-          email: subEmail.trim().toLowerCase(),
-          plan,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setSubMessage(data.error ?? 'Impossible d’activer cette formule.');
-        return;
-      }
-      setSubscription(data);
-      localStorage.setItem('takkit_subscription', JSON.stringify(data));
-      setShowSubModal(false);
-      setSubMessage(
-        plan === 'trial_7d'
-          ? 'Essai gratuit de 7 jours activé !'
-          : plan === 'monthly'
-            ? 'Abonnement Mensuel activé !'
-            : 'Abonnement Annuel activé !'
-      );
-    } catch {
-      setSubMessage('Serveur injoignable pour le moment.');
-    } finally {
-      setSubLoading(false);
     }
   }
   const [eventTheme, setEventTheme] = useState<{
@@ -1410,23 +1359,15 @@ export default function App() {
                 </span>
               )}
 
-              <button
-                type="button"
-                onClick={() => setShowSubModal(true)}
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ${
-                  subscription.active
-                    ? 'border-amber-400/35 bg-amber-400/10 text-amber-300 hover:bg-amber-400/20'
-                    : 'border-[#E11D48]/40 bg-[#E11D48]/15 text-rose-300 hover:bg-[#E11D48]/25'
-                }`}
-              >
-                {subscription.active
-                  ? subscription.plan === 'trial_7d'
+              {subscription.active && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                  {subscription.plan === 'trial_7d'
                     ? `Essai · ${subscription.days_remaining}j`
                     : subscription.plan === 'monthly'
                       ? `Mensuel · ${subscription.days_remaining}j`
-                      : `Annuel · ${subscription.days_remaining}j`
-                  : '7j gratuits'}
-              </button>
+                      : `Annuel · ${subscription.days_remaining}j`}
+                </span>
+              )}
             </div>
           </div>
 
@@ -1507,6 +1448,18 @@ export default function App() {
             </span>
           </div>
           <div className="flex items-center justify-between">
+            <span className="text-zinc-500">Abonnement</span>
+            <span className="text-zinc-300">
+              {subscription.active
+                ? subscription.plan === 'trial_7d'
+                  ? `Essai (${subscription.days_remaining}j)`
+                  : subscription.plan === 'monthly'
+                    ? `Mensuel (${subscription.days_remaining}j)`
+                    : `Annuel (${subscription.days_remaining}j)`
+                : 'Standard'}
+            </span>
+          </div>
+          <div className="flex items-center justify-between">
             <span className="text-zinc-500">Base virus</span>
             <span className="text-zinc-300">À jour</span>
           </div>
@@ -1515,97 +1468,6 @@ export default function App() {
 
       {/* Zone principale droite */}
       <main className="flex-1 overflow-y-auto bg-transparent p-7">
-        {/* MODAL ABONNEMENT & ACCÈS TAKKIT (7 JOURS GRATUITS / MENSUEL / ANNUEL) */}
-        {(showSubModal || !subscription.active) && tab === 'dashboard' && (
-          <div className="mb-6 rounded-2xl border border-amber-400/30 bg-[#13161F]/90 p-5 backdrop-blur-xl">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-bold text-white">
-                  {subscription.active
-                    ? `Votre accès Takkit (${
-                        subscription.plan === 'trial_7d'
-                          ? 'Essai 7 jours gratuits'
-                          : subscription.plan === 'monthly'
-                            ? 'Mensuel'
-                            : 'Annuel'
-                      } · ${subscription.days_remaining} jour(s) restant(s))`
-                    : 'Activez votre accès Takkit (7 jours gratuits)'}
-                </h2>
-                <p className="mt-0.5 text-xs text-zinc-400">
-                  Profitez de 7 jours gratuits puis passez à la formule Mensuelle ou Annuelle selon vos besoins.
-                </p>
-              </div>
-              {subscription.active && (
-                <button
-                  type="button"
-                  onClick={() => setShowSubModal(false)}
-                  className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-zinc-400 hover:text-white"
-                >
-                  Fermer
-                </button>
-              )}
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <input
-                type="email"
-                value={subEmail}
-                onChange={(e) => setSubEmail(e.target.value)}
-                placeholder="Votre adresse e-mail (ex: nom@exemple.com)"
-                className="flex-1 rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
-              />
-              <button
-                type="button"
-                onClick={() => refreshSubscription()}
-                className="rounded-xl border border-white/[0.12] bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/[0.12]"
-              >
-                Vérifier mon accès
-              </button>
-            </div>
-
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <button
-                type="button"
-                disabled={subLoading || Boolean(subscription.trial_used)}
-                onClick={() => activatePlan('trial_7d')}
-                className="rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 p-3 text-left transition hover:bg-[#10B981]/20 disabled:opacity-45"
-              >
-                <p className="text-xs font-bold text-[#10B981]">7 jours gratuits</p>
-                <p className="mt-0.5 text-base font-extrabold text-white">0 €</p>
-                <p className="mt-0.5 text-[11px] text-zinc-300">
-                  {subscription.trial_used ? 'Essai déjà utilisé' : 'Accès complet immédiat'}
-                </p>
-              </button>
-
-              <button
-                type="button"
-                disabled={subLoading}
-                onClick={() => activatePlan('monthly')}
-                className="rounded-xl border border-white/[0.12] bg-[#0B0D12] p-3 text-left transition hover:border-sky-400/50"
-              >
-                <p className="text-xs font-bold text-sky-400">Mensuel</p>
-                <p className="mt-0.5 text-base font-extrabold text-white">4,99 € / mois</p>
-                <p className="mt-0.5 text-[11px] text-zinc-400">Carte Visa sur le site vitrine</p>
-              </button>
-
-              <button
-                type="button"
-                disabled={subLoading}
-                onClick={() => activatePlan('yearly')}
-                className="rounded-xl border border-[#E11D48]/50 bg-[#E11D48]/15 p-3 text-left transition hover:bg-[#E11D48]/25"
-              >
-                <p className="text-xs font-bold text-amber-300">Annuel · -33 %</p>
-                <p className="mt-0.5 text-base font-extrabold text-white">39,99 € / an</p>
-                <p className="mt-0.5 text-[11px] text-zinc-300">Carte Visa sur le site vitrine</p>
-              </button>
-            </div>
-
-            {subMessage && (
-              <p className="mt-3 text-xs font-medium text-amber-300">{subMessage}</p>
-            )}
-          </div>
-        )}
-
         {/* VUE : TABLEAU DE BORD / ÉCRAN D'OUVERTURE */}
         {tab === 'dashboard' && (
           <div key="dashboard" className="tab-enter mx-auto max-w-4xl space-y-6">

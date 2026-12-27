@@ -301,25 +301,11 @@ fun TakkitAndroidApp() {
                         }
 
                         Text(
-                            text = "Accès & Abonnement : $activePlan",
+                            text = "Abonnement actuel : $activePlan",
                             color = Color(0xFFF59E0B),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("7j gratuits", "Mensuel", "Annuel").forEach { plan ->
-                                val selected = activePlan.contains(plan)
-                                OutlinedButton(
-                                    onClick = { activePlan = plan },
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = if (selected) accentRed.copy(alpha = 0.2f) else Color.Transparent,
-                                        contentColor = if (selected) Color.White else Color(0xFF9CA3AF)
-                                    )
-                                ) {
-                                    Text(text = plan, fontSize = 11.sp)
-                                }
-                            }
-                        }
 
                         Text(
                             text = "Analyse automatique : $scanFrequency",
