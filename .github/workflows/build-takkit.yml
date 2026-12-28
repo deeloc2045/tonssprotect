@@ -3,6 +3,12 @@ name: Build Takkit (.dmg, .exe, .apk)
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
+    paths:
+      - 'takkit-desktop/**'
+      - 'takkit-android/**'
+      - '.github/workflows/build-takkit.yml'
     tags:
       - 'takkit-v*'
 
