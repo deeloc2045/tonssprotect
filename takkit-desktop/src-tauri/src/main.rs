@@ -16,6 +16,7 @@ use tauri_plugin_shell::ShellExt;
 use walkdir::WalkDir;
 
 static BACKGROUND_MODE: AtomicBool = AtomicBool::new(true);
+static FORCE_EXIT: AtomicBool = AtomicBool::new(false);
 static STRICT_FIREWALL_MODE: AtomicBool = AtomicBool::new(true);
 static NET_COUNTER: Mutex<Option<(u64, u64, Instant)>> = Mutex::new(None);
 
@@ -1694,8 +1695,76 @@ fn open_full_disk_access_settings() -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-fn open_main_window(app: tauri::AppHandle, action: Option<String>) {
+fn ensure_autostart_registered() {
+    let Ok(exe_path) = std::env::current_exe() else {
+        return;
+    };
+    let exe_str = exe_path.to_string_lossy().to_string();
+
+    #[cfg(target_os = "macos")]
+    {
+        // Ne pas enregistrer si lancé directement depuis un .dmg monté dans /Volumes
+        if exe_str.starts_with("/Volumes/") {
+            return;
+        }
+        let agents_dir = home_dir().join("Library/LaunchAgents");
+        if fs::create_dir_all(&agents_dir).is_ok() {
+            let plist_path = agents_dir.join("com.tonssproduction.takkit.plist");
+            let escaped_exe = exe_str
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            let plist = format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.tonssproduction.takkit</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{}</string>
+        <string>--background</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>LimitLoadToSessionType</key>
+    <string>Aqua</string>
+</dict>
+</plist>
+"#,
+                escaped_exe
+            );
+            let _ = fs::write(plist_path, plist);
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let value = format!("\"{}\" --background", exe_str);
+        let _ = Command::new("reg")
+            .args([
+                "add",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                "/v",
+                "TakkitAntivirus",
+                "/t",
+                "REG_SZ",
+                "/d",
+                &value,
+                "/f",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+    }
+}
+
+fn show_main_window_internal(app: &tauri::AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+
     if let Some(tray) = app.get_webview_window("tray") {
         let _ = tray.hide();
     }
@@ -1704,6 +1773,11 @@ fn open_main_window(app: tauri::AppHandle, action: Option<String>) {
         let _ = main_win.show();
         let _ = main_win.set_focus();
     }
+}
+
+#[tauri::command]
+fn open_main_window(app: tauri::AppHandle, action: Option<String>) {
+    show_main_window_internal(&app);
     if let Some(act) = action {
         let _ = app.emit("menu-action", act);
     }
@@ -1892,7 +1966,7 @@ fn main() {
                 .item(&MenuItemBuilder::with_id("nav_firewall", "Pare-feu strict").build(app)?)
                 .item(&MenuItemBuilder::with_id("open_settings", "Réglages...").build(app)?)
                 .separator()
-                .item(&PredefinedMenuItem::quit(app, Some("Quitter Takkit"))?)
+                .item(&MenuItemBuilder::with_id("tray_force_quit", "Quitter complètement").build(app)?)
                 .build()?;
 
             let mut tray_builder = TrayIconBuilder::with_id("takkit-tray")
@@ -1912,9 +1986,25 @@ fn main() {
                             if win.is_visible().unwrap_or(false) {
                                 let _ = win.hide();
                             } else {
-                                let x = (position.x as i32) - 190;
-                                let y = (position.y as i32) + 8;
-                                let _ = win.set_position(PhysicalPosition::new(x.max(12), y.max(12)));
+                                let mut x = (position.x as i32) - 190;
+                                let mut y = (position.y as i32) + 8;
+
+                                if let Ok(Some(monitor)) = win.current_monitor() {
+                                    let size = monitor.size();
+                                    let mon_pos = monitor.position();
+                                    let max_x = mon_pos.x + (size.width as i32) - 392;
+                                    x = x.clamp(mon_pos.x + 12, max_x.max(mon_pos.x + 12));
+                                    // Sur Windows (barre des tâches en bas), ouvrir le popover au-dessus de l'icône
+                                    if (position.y as i32) > mon_pos.y + (size.height as i32) / 2 {
+                                        y = (position.y as i32) - 602;
+                                    }
+                                    y = y.max(mon_pos.y + 12);
+                                } else {
+                                    x = x.max(12);
+                                    y = y.max(12);
+                                }
+
+                                let _ = win.set_position(PhysicalPosition::new(x, y));
                                 let _ = win.show();
                                 let _ = win.set_focus();
                             }
@@ -1927,6 +2017,16 @@ fn main() {
             }
             let _ = tray_builder.build(app)?;
 
+            ensure_autostart_registered();
+
+            if std::env::args().any(|a| a == "--background") {
+                if let Some(main_win) = app.get_webview_window("main") {
+                    let _ = main_win.hide();
+                }
+                #[cfg(target_os = "macos")]
+                let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            }
+
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -1936,15 +2036,22 @@ fn main() {
                 }
             } else if window.label() == "main" {
                 if let WindowEvent::CloseRequested { api, .. } = event {
-                    if BACKGROUND_MODE.load(Ordering::Relaxed) {
-                        api.prevent_close();
-                        let _ = window.hide();
-                    }
+                    api.prevent_close();
+                    let _ = window.hide();
+                    #[cfg(target_os = "macos")]
+                    let _ = window
+                        .app_handle()
+                        .set_activation_policy(tauri::ActivationPolicy::Accessory);
                 }
             }
         })
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();
+            if id == "tray_force_quit" {
+                FORCE_EXIT.store(true, Ordering::Relaxed);
+                app.exit(0);
+                return;
+            }
             if id == "open_takkit_web" {
                 #[cfg(target_os = "macos")]
                 let _ = Command::new("open")
@@ -1963,10 +2070,14 @@ fn main() {
                 return;
             }
             if id == "win_focus" {
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.set_focus();
-                }
+                show_main_window_internal(app);
                 return;
+            }
+            if matches!(
+                id,
+                "nav_dashboard" | "scan_quick" | "nav_firewall" | "open_settings"
+            ) {
+                show_main_window_internal(app);
             }
             let _ = app.emit("menu-action", id);
         })
@@ -2000,6 +2111,18 @@ fn main() {
             set_vpn_enabled,
             set_tray_visible
         ])
-        .run(tauri::generate_context!())
-        .expect("Erreur au démarrage de Takkit Desktop");
+        .build(tauri::generate_context!())
+        .expect("Erreur au démarrage de Takkit Desktop")
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::ExitRequested { api, .. } = event {
+                if !FORCE_EXIT.load(Ordering::Relaxed) {
+                    api.prevent_exit();
+                    if let Some(main_win) = app_handle.get_webview_window("main") {
+                        let _ = main_win.hide();
+                    }
+                    #[cfg(target_os = "macos")]
+                    let _ = app_handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                }
+            }
+        });
 }
