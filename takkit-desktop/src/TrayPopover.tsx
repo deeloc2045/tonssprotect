@@ -40,7 +40,7 @@ export default function TrayPopover() {
   const [speedResult, setSpeedResult] = useState<string | null>(null);
   const [cloudOk, setCloudOk] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
-  const [activeDetail, setActiveDetail] = useState<'none' | 'protection' | 'disk' | 'memory' | 'battery' | 'cpu' | 'wifi'>('none');
+  const [activeDetail, setActiveDetail] = useState<'none' | 'protection' | 'disk' | 'memory' | 'battery' | 'cpu' | 'wifi' | 'devices'>('none');
   const [lastDbUpdate, setLastDbUpdate] = useState<string>('Aujourd’hui');
   const [heavyProcs, setHeavyProcs] = useState<Array<{ pid: number; name: string; mem: string; cpu?: string }>>([]);
 
@@ -835,6 +835,58 @@ export default function TrayPopover() {
             </div>
           </div>
         </div>
+      ) : activeDetail === 'devices' ? (
+        <div className="flex flex-1 flex-col justify-between space-y-3 overflow-y-auto pr-0.5">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setActiveDetail('none')}
+              className="text-xs font-semibold text-zinc-300 transition hover:text-white"
+            >
+              ← Appareils connectés
+            </button>
+            <span className="text-[11px] text-zinc-400">
+              {stats.connected_devices.length} connecté(s)
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-[#232836] bg-[#181B26] p-4">
+            <p className="text-xs font-bold text-white">Appareils connectés</p>
+            {stats.connected_devices.length === 0 ? (
+              <p className="mt-2 text-center text-[11px] leading-relaxed text-zinc-400">
+                Connectez des appareils sans fil ou à câble à votre ordinateur et ils apparaîtront ici.
+              </p>
+            ) : (
+              <ul className="mt-2 space-y-1.5 text-xs text-zinc-200">
+                {stats.connected_devices.map((dev) => (
+                  <li
+                    key={dev}
+                    className="flex items-center justify-between rounded-lg border border-white/5 bg-black/25 px-3 py-2"
+                  >
+                    <span className="truncate">{dev}</span>
+                    <span className="text-[10px] font-semibold text-[#10B981]">Connecté</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-[#232836] bg-[#181B26] p-4">
+            <p className="text-xs font-bold text-white">Disques externes</p>
+            <p className="mt-2 text-center text-[11px] leading-relaxed text-zinc-400">
+              Lorsqu’ils seront connectés, les périphériques de stockage externes apparaîtront ici.
+            </p>
+            <div className="mt-3 flex justify-center">
+              <button
+                type="button"
+                onClick={() => openMain('scan_quick')}
+                className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/20"
+              >
+                Analyser les périphériques
+              </button>
+            </div>
+          </div>
+        </div>
       ) : (
       <div className="space-y-4 overflow-y-auto pr-0.5">
         {/* Recommandations */}
@@ -1052,7 +1104,10 @@ export default function TrayPopover() {
               )}
             </div>
 
-            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+            <div
+              onClick={() => setActiveDetail('devices')}
+              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
+            >
               <p className="text-xs font-bold text-white">Appareils connectés</p>
               {stats.connected_devices.length === 0 ? (
                 <p className="mt-2 text-[11px] text-zinc-400">
