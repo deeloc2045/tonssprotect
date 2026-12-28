@@ -1177,8 +1177,12 @@ export default function App() {
     {
       id: 'spotlight_status',
       title: 'Réindexer Spotlight',
-      desc: 'Contrôle et rafraîchit l’index de recherche système pour retrouver vos fichiers instantanément.',
-      tips: ['Des fichiers n’apparaissent plus dans la recherche', 'Les résultats semblent incomplets'],
+      desc: 'Cette tâche lance une réindexation complète du moteur de recherche principal de votre appareil afin d’améliorer ses performances et sa précision.',
+      tips: [
+        'Ralentissement général des performances de recherche',
+        'Éléments existants pourtant introuvables dans Spotlight',
+        'À n’utiliser que de façon très occasionnelle, car cette tâche prend beaucoup de temps',
+      ],
     },
     {
       id: 'disk_info',
