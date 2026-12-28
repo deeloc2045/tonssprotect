@@ -154,6 +154,90 @@ type Tab =
 const EICAR_TEST_HASH =
   '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f';
 
+const UI_TEXT = {
+  fr: {
+    protected: 'Protégé',
+    alerts: 'alerte(s)',
+    general: 'Général',
+    protection: 'Protection',
+    performance: 'Performances',
+    cleanup: 'Nettoyage & Apps',
+    filesTools: 'Fichiers & Outils',
+    dashboard: 'Tableau de bord',
+    scan: 'Scan rapide',
+    malicious: 'Fichiers malveillants',
+    firewall: 'Pare-feu strict',
+    quarantine: 'Quarantaine',
+    privacy: 'Confidentialité',
+    optimization: 'Optimisation',
+    maintenance: 'Entretien',
+    trash: 'Corbeilles système',
+    uninstall: 'Désinstaller',
+    updates: 'Mises à jour',
+    telescope: 'Télescope',
+    shredder: 'Destructeur',
+    settings: 'Paramètres',
+    scanBtn: 'Analyser',
+    manualScanBtn: 'Analyse manuelle',
+    scannedFiles: 'Fichiers analysés',
+    blockedThreats: 'Menaces bloquées',
+    lastScan: 'Dernier scan',
+    signIn: 'Se connecter',
+    signOut: 'Déconnexion',
+  },
+  en: {
+    protected: 'Protected',
+    alerts: 'alert(s)',
+    general: 'General',
+    protection: 'Protection',
+    performance: 'Performance',
+    cleanup: 'Cleanup & Apps',
+    filesTools: 'Files & Tools',
+    dashboard: 'Dashboard',
+    scan: 'Quick Scan',
+    malicious: 'Malware',
+    firewall: 'Strict Firewall',
+    quarantine: 'Quarantine',
+    privacy: 'Privacy',
+    optimization: 'Optimization',
+    maintenance: 'Maintenance',
+    trash: 'System Trash',
+    uninstall: 'Uninstaller',
+    updates: 'Updates',
+    telescope: 'Space Lens',
+    shredder: 'Shredder',
+    settings: 'Settings',
+    scanBtn: 'Scan',
+    manualScanBtn: 'Manual Scan',
+    scannedFiles: 'Scanned Files',
+    blockedThreats: 'Blocked Threats',
+    lastScan: 'Last Scan',
+    signIn: 'Sign in',
+    signOut: 'Sign out',
+  },
+} as const;
+
+function playChime(kind: 'ok' | 'alert') {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(kind === 'ok' ? 660 : 320, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(kind === 'ok' ? 880 : 220, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.18);
+  } catch {
+    // ignore audio errors
+  }
+}
+
 function RiskBadge({ risk }: { risk: 'critique' | 'élevé' | 'moyen' }) {
   const styles =
     risk === 'critique'
@@ -354,6 +438,13 @@ export default function App() {
   }, [strictFirewall]);
 
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
+  const [appLang, setAppLang] = useState<'fr' | 'en'>(() =>
+    localStorage.getItem('takkit_app_lang') === 'en' ? 'en' : 'fr'
+  );
+  useEffect(() => {
+    localStorage.setItem('takkit_app_lang', appLang);
+  }, [appLang]);
+  const t = UI_TEXT[appLang];
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => localStorage.getItem('takkit_sounds') !== 'false');
   const [autoUpdate, setAutoUpdate] = useState<boolean>(() => localStorage.getItem('takkit_auto_update') === 'true');
   const [betaUpdates, setBetaUpdates] = useState<boolean>(() => localStorage.getItem('takkit_beta_updates') === 'true');
@@ -803,6 +894,18 @@ export default function App() {
       setScannedCount(allFiles.length);
       if (detected.length > 0) {
         setFindings(detected);
+      if (soundEnabled) {
+        playChime(detected.length > 0 ? 'alert' : 'ok');
+      }
+      if (notifyThreats && detected.length > 0 && typeof Notification !== 'undefined') {
+        if (Notification.permission === 'granted') {
+          new Notification('Takkit Antivirus', {
+            body: `${detected.length} menace(s) détectée(s) lors de l’analyse.`,
+          });
+        } else if (Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+      }
       }
       setLastScanAt(
         new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -1143,14 +1246,16 @@ export default function App() {
   async function handleCheckUpdates() {
     setCheckingUpdates(true);
     await checkCloudConnection();
+    await syncWithTonssProtectCloud();
     setLastUpdateCheck(
-      new Date().toLocaleString('fr-FR', {
+      new Date().toLocaleString(appLang === 'en' ? 'en-US' : 'fr-FR', {
         day: '2-digit',
         month: '2-digit',
         hour: '2-digit',
         minute: '2-digit',
       })
     );
+    if (soundEnabled) playChime('ok');
     setCheckingUpdates(false);
   }
 
@@ -1248,6 +1353,18 @@ export default function App() {
       }
 
       setFindings(detected);
+      if (soundEnabled) {
+        playChime(detected.length > 0 ? 'alert' : 'ok');
+      }
+      if (notifyThreats && detected.length > 0 && typeof Notification !== 'undefined') {
+        if (Notification.permission === 'granted') {
+          new Notification('Takkit Antivirus', {
+            body: `${detected.length} menace(s) détectée(s) lors de l’analyse.`,
+          });
+        } else if (Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+      }
       setScannedFilesList(allFiles.slice(0, 80));
       setScanProgress(100);
       setCurrentTarget('Analyse terminée');
@@ -1405,42 +1522,42 @@ export default function App() {
     }>;
   }> = [
     {
-      title: 'Général',
+      title: t.general,
       items: [
-        { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-        { id: 'scan', label: 'Scan rapide', icon: Radar },
+        { id: 'dashboard', label: t.dashboard, icon: LayoutDashboard },
+        { id: 'scan', label: t.scan, icon: Radar },
       ],
     },
     {
-      title: 'Protection',
+      title: t.protection,
       items: [
-        { id: 'malicious', label: 'Fichiers malveillants', icon: Bug, badge: findings.length },
-        { id: 'firewall', label: 'Pare-feu strict', icon: GlobeLock },
-        { id: 'quarantine', label: 'Quarantaine', icon: Lock, badge: quarantined.length },
-        { id: 'privacy', label: 'Confidentialité', icon: EyeOff },
+        { id: 'malicious', label: t.malicious, icon: Bug, badge: findings.length },
+        { id: 'firewall', label: t.firewall, icon: GlobeLock },
+        { id: 'quarantine', label: t.quarantine, icon: Lock, badge: quarantined.length },
+        { id: 'privacy', label: t.privacy, icon: EyeOff },
       ],
     },
     {
-      title: 'Performances',
+      title: t.performance,
       items: [
-        { id: 'optimization', label: 'Optimisation', icon: SlidersHorizontal },
-        { id: 'maintenance', label: 'Entretien', icon: Wrench },
+        { id: 'optimization', label: t.optimization, icon: SlidersHorizontal },
+        { id: 'maintenance', label: t.maintenance, icon: Wrench },
       ],
     },
     {
-      title: 'Nettoyage & Apps',
+      title: t.cleanup,
       items: [
-        { id: 'trash', label: 'Corbeilles système', icon: Trash },
-        { id: 'uninstall', label: 'Désinstaller', icon: PackageX },
-        { id: 'updates', label: 'Mises à jour', icon: RefreshCw },
+        { id: 'trash', label: t.trash, icon: Trash },
+        { id: 'uninstall', label: t.uninstall, icon: PackageX },
+        { id: 'updates', label: t.updates, icon: RefreshCw },
       ],
     },
     {
-      title: 'Fichiers & Outils',
+      title: t.filesTools,
       items: [
-        { id: 'telescope', label: 'Télescope', icon: Telescope },
-        { id: 'shredder', label: 'Destructeur', icon: Flame },
-        { id: 'settings', label: 'Paramètres', icon: Settings },
+        { id: 'telescope', label: t.telescope, icon: Telescope },
+        { id: 'shredder', label: t.shredder, icon: Flame },
+        { id: 'settings', label: t.settings, icon: Settings },
       ],
     },
   ];
@@ -1469,12 +1586,12 @@ export default function App() {
               {isProtected ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/35 bg-[#10B981]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#10B981] shadow-[0_0_12px_rgba(16,185,129,0.2)]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-                  Protégé
+                  {t.protected}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EF4444]/40 bg-[#EF4444]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#EF4444]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
-                  {findings.length} alerte(s)
+                  {findings.length} {t.alerts}
                 </span>
               )}
 
@@ -3160,6 +3277,36 @@ export default function App() {
                       </div>
                     </div>
 
+                    <div className="space-y-3 border-b border-white/[0.08] pb-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-zinc-300">Langue de l’application Takkit :</span>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setAppLang('fr')}
+                            className={`rounded-lg border px-3 py-1 text-[11px] font-semibold transition ${
+                              appLang === 'fr'
+                                ? 'border-[#E11D48] bg-[#E11D48]/20 text-white'
+                                : 'border-white/10 bg-[#0B0D12] text-zinc-400 hover:text-white'
+                            }`}
+                          >
+                            Français
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAppLang('en')}
+                            className={`rounded-lg border px-3 py-1 text-[11px] font-semibold transition ${
+                              appLang === 'en'
+                                ? 'border-[#E11D48] bg-[#E11D48]/20 text-white'
+                                : 'border-white/10 bg-[#0B0D12] text-zinc-400 hover:text-white'
+                            }`}
+                          >
+                            English
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="space-y-2.5">
                       <p className="text-zinc-300">
                         Ne pas supprimer les langues suivantes du système ni des applications :
@@ -3170,12 +3317,20 @@ export default function App() {
                             <button
                               key={lang}
                               type="button"
-                              onClick={() => setSelectedLang(lang)}
-                              className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition ${
+                              onClick={() => {
+                                setSelectedLang(lang);
+                                if (lang.toLowerCase().includes('fr')) setAppLang('fr');
+                                if (lang.toLowerCase().includes('ang') || lang.toLowerCase().includes('en')) setAppLang('en');
+                              }}
+                              className={`flex w-full items-center justify-between gap-2.5 px-3 py-2 text-left transition ${
                                 selectedLang === lang ? 'bg-[#E11D48]/20 text-white' : 'hover:bg-white/[0.04]'
                               }`}
                             >
                               <span>{lang}</span>
+                              {((appLang === 'fr' && lang.toLowerCase().includes('fr')) ||
+                                (appLang === 'en' && (lang.toLowerCase().includes('ang') || lang.toLowerCase().includes('en')))) && (
+                                <span className="text-[10px] font-semibold text-[#10B981]">Active</span>
+                              )}
                             </button>
                           ))}
                         </div>
@@ -3184,6 +3339,16 @@ export default function App() {
                             type="text"
                             value={newLangInput}
                             onChange={(e) => setNewLangInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const trimmed = newLangInput.trim();
+                                if (trimmed && !protectedLangs.includes(trimmed)) {
+                                  setProtectedLangs((prev) => [...prev, trimmed]);
+                                  setNewLangInput('');
+                                }
+                              }
+                            }}
                             placeholder="Ajouter une langue..."
                             className="flex-1 bg-transparent px-1 text-[11px] text-white outline-none placeholder:text-zinc-500"
                           />
