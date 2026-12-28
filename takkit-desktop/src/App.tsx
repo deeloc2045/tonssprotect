@@ -410,6 +410,9 @@ export default function App() {
   const [privacyScanning, setPrivacyScanning] = useState(false);
   const [privacyProgress, setPrivacyProgress] = useState(0);
   const [privacyTarget, setPrivacyTarget] = useState('');
+  const [privacySelectedKey, setPrivacySelectedKey] = useState<string>('permissions');
+  const [privacyCheckedPaths, setPrivacyCheckedPaths] = useState<string[]>([]);
+  const [privacySearch, setPrivacySearch] = useState('');
   const cancelPrivacyRef = useRef(false);
 
   const [trashInfo, setTrashInfo] = useState<TrashInfo>({ item_count: 0, size_mb: 0 });
@@ -3758,58 +3761,231 @@ export default function App() {
                   </span>
                 </div>
               </div>
-            ) : (
-              <>
-                <ModuleHero
-                  title="Protection de la confidentialité"
-                  subtitle="Effacez vos traces de navigation, caches système et journaux temporaires."
-                  features={[
-                    {
-                      icon: EyeOff,
-                      title: 'Caches et historiques',
-                      desc: 'Identifie les dossiers de caches et journaux accumulés sur votre session.',
-                    },
-                    {
-                      icon: ShieldCheck,
-                      title: 'Nettoyage sécurisé',
-                      desc: 'Libère l’espace disque tout en protégeant vos données personnelles.',
-                    },
-                  ]}
-                  metaTop={`Zones analysées : ${privacyLoaded ? privacyItems.length : 'En attente'}`}
-                  metaBottom={privacyMessage ?? 'Prêt pour l’audit de confidentialité'}
-                  accentGlowClass="border-sky-500/35 bg-sky-500/10 text-sky-400"
-                  emblem={<Hand className="h-20 w-20" />}
-                  actionLabel="Analyser"
-                  actionDisabled={privacyScanning}
-                  onAction={loadPrivacy}
-                />
+            ) : privacyLoaded ? (
+              <div
+                className="relative flex min-h-[500px] flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+                style={{
+                  background:
+                    'radial-gradient(circle at 25% 25%, rgba(236,72,153,0.22), transparent 55%), linear-gradient(155deg, rgba(190,24,93,0.38), rgba(30,41,59,0.86))',
+                }}
+              >
+                {/* Barre supérieure */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                  <button
+                    type="button"
+                    onClick={() => setPrivacyLoaded(false)}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-black/25 hover:text-white"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Retour
+                  </button>
+                  <span className="text-xs font-medium tracking-wide text-zinc-100/90">
+                    Confidentialité
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-300" />
+                      <input
+                        type="text"
+                        value={privacySearch}
+                        onChange={(e) => setPrivacySearch(e.target.value)}
+                        placeholder="Rechercher"
+                        className="w-36 rounded-full border border-white/15 bg-black/25 py-1 pl-8 pr-3 text-xs text-white placeholder:text-zinc-400 focus:border-pink-400 focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab('settings');
+                        setSettingsTab('assistant');
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/25 px-3 py-1 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
+                    >
+                      <Bot className="h-3.5 w-3.5 text-sky-300" />
+                      Assistant
+                    </button>
+                  </div>
+                </div>
 
-                {privacyLoaded && (
-                  <div className="space-y-3">
-                    {privacyItems.map((item) => (
-                      <div
-                        key={item.path}
-                        className="flex items-center justify-between rounded-xl border border-[#232836] bg-[#13161F] p-5"
-                      >
+                {/* Corps 2 colonnes */}
+                <div className="my-4 grid flex-1 grid-cols-1 gap-5 md:grid-cols-[260px_1fr]">
+                  {/* Liste gauche : Autorisations + zones détectées */}
+                  <div className="space-y-1.5 rounded-2xl border border-white/10 bg-black/20 p-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setPrivacySelectedKey('permissions')}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition ${
+                        privacySelectedKey === 'permissions'
+                          ? 'bg-white/15 font-semibold text-white'
+                          : 'text-zinc-200 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 truncate">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-sky-500/25 text-sky-300">
+                          <Lock className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="truncate">Autorisations des applications</span>
+                      </span>
+                      <span className="text-[11px] text-zinc-300">1 élément</span>
+                    </button>
+
+                    {privacyItems
+                      .filter((item) =>
+                        item.label.toLowerCase().includes(privacySearch.trim().toLowerCase())
+                      )
+                      .map((item) => {
+                        const checked = privacyCheckedPaths.includes(item.path);
+                        return (
+                          <div
+                            key={item.path}
+                            onClick={() => setPrivacySelectedKey(item.path)}
+                            className={`flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-xs transition ${
+                              privacySelectedKey === item.path
+                                ? 'bg-white/15 font-semibold text-white'
+                                : 'text-zinc-200 hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={() =>
+                                  setPrivacyCheckedPaths((prev) =>
+                                    prev.includes(item.path)
+                                      ? prev.filter((p) => p !== item.path)
+                                      : [...prev, item.path]
+                                  )
+                                }
+                                className="h-3.5 w-3.5 accent-pink-500"
+                              />
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            <span className="shrink-0 text-[11px] text-zinc-300">
+                              {item.size_mb} Mo
+                            </span>
+                          </div>
+                        );
+                      })}
+                  </div>
+
+                  {/* Panneau droit : détails de la catégorie sélectionnée */}
+                  <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-black/20 p-5 text-left">
+                    {privacySelectedKey === 'permissions' ? (
+                      <div className="space-y-4">
                         <div>
-                          <p className="text-sm font-semibold text-white">{item.label}</p>
-                          <p className="font-mono text-xs text-zinc-500">
-                            {item.path} · {item.size_mb} Mo
+                          <h2 className="text-xl font-bold text-white">
+                            Autorisations des applications
+                          </h2>
+                          <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+                            Chacune de vos applications peut demander des autorisations supplémentaires pour accéder à certaines fonctionnalités du système. Vous pouvez gérer ces autorisations ici.
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          disabled={busyPath === item.path}
-                          onClick={() => handleClearPrivacy(item)}
-                          className="rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white hover:bg-[#EF4444]"
-                        >
-                          Nettoyer
-                        </button>
+
+                        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-400/20 text-amber-300">
+                              <HardDrive className="h-4 w-4" />
+                            </span>
+                            <div>
+                              <p className="text-xs font-semibold text-white">
+                                Accès complet au disque
+                              </p>
+                              <p className="text-[11px] text-zinc-400">
+                                Réglages système · Confidentialité et sécurité
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              invoke('open_full_disk_access_settings').catch(() => {})
+                            }
+                            className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white transition hover:bg-white/20"
+                          >
+                            Ouvrir les réglages
+                          </button>
+                        </div>
                       </div>
-                    ))}
+                    ) : (
+                      (() => {
+                        const selected = privacyItems.find(
+                          (i) => i.path === privacySelectedKey
+                        );
+                        if (!selected) return null;
+                        return (
+                          <div className="space-y-4">
+                            <div>
+                              <h2 className="text-xl font-bold text-white">
+                                {selected.label}
+                              </h2>
+                              <p className="mt-1 text-xs text-zinc-300">
+                                Caches, journaux et données temporaires accumulés pour cet élément.
+                              </p>
+                            </div>
+                            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+                              <p className="text-xs font-medium text-zinc-200">
+                                Emplacement : {selected.path}
+                              </p>
+                              <p className="mt-1 text-xs text-zinc-400">
+                                Espace récupérable : {selected.size_mb} Mo
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })()
+                    )}
+
+                    {privacyMessage && (
+                      <p className="mt-3 text-xs font-medium text-emerald-300">
+                        {privacyMessage}
+                      </p>
+                    )}
                   </div>
-                )}
-              </>
+                </div>
+
+                {/* Pied de page : bouton circulaire Supprimer */}
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    disabled={privacyCheckedPaths.length === 0 || busyPath !== null}
+                    onClick={async () => {
+                      for (const p of privacyCheckedPaths) {
+                        const target = privacyItems.find((i) => i.path === p);
+                        if (target) await handleClearPrivacy(target);
+                      }
+                      setPrivacyCheckedPaths([]);
+                    }}
+                    className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-white/25 bg-black/35 text-xs font-bold text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:border-pink-400 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Supprimer
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <ModuleHero
+                title="Protection de la confidentialité"
+                subtitle="Effacez vos traces de navigation, caches système et journaux temporaires."
+                features={[
+                  {
+                    icon: EyeOff,
+                    title: 'Caches et historiques',
+                    desc: 'Identifie les dossiers de caches et journaux accumulés sur votre session.',
+                  },
+                  {
+                    icon: ShieldCheck,
+                    title: 'Nettoyage sécurisé',
+                    desc: 'Libère l’espace disque tout en protégeant vos données personnelles.',
+                  },
+                ]}
+                metaTop={`Zones analysées : ${privacyLoaded ? privacyItems.length : 'En attente'}`}
+                metaBottom={privacyMessage ?? 'Prêt pour l’audit de confidentialité'}
+                accentGlowClass="border-sky-500/35 bg-sky-500/10 text-sky-400"
+                emblem={<Hand className="h-20 w-20" />}
+                actionLabel="Analyser"
+                actionDisabled={privacyScanning}
+                onAction={loadPrivacy}
+              />
             )}
           </div>
         )}
