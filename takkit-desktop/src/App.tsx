@@ -431,6 +431,9 @@ export default function App() {
   const [telescopeTargetLabel, setTelescopeTargetLabel] = useState('Disque principal');
   const [telescopeDropdownOpen, setTelescopeDropdownOpen] = useState(false);
   const [telescopeProgress, setTelescopeProgress] = useState(0);
+  const [telescopeFocus, setTelescopeFocus] = useState<
+    'apps' | 'trash' | 'agents' | 'connections' | 'processes'
+  >('apps');
   const cancelTelescopeRef = useRef(false);
 
   const [trashInfo, setTrashInfo] = useState<TrashInfo>({ item_count: 0, size_mb: 0 });
@@ -4397,6 +4400,242 @@ export default function App() {
                   </span>
                 </div>
               </div>
+            ) : telescope ? (
+              <div
+                className="relative flex min-h-[500px] flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+                style={{
+                  background:
+                    'radial-gradient(circle at 65% 45%, rgba(16,185,129,0.28), transparent 55%), linear-gradient(155deg, rgba(5,150,105,0.42), rgba(15,23,42,0.88))',
+                }}
+              >
+                {/* Barre supérieure */}
+                <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                  <button
+                    type="button"
+                    onClick={() => setTelescope(null)}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-black/25 hover:text-white"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Recommencer
+                  </button>
+                  <span className="text-xs font-medium tracking-wide text-zinc-100/90">
+                    Télescope
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab('settings');
+                      setSettingsTab('assistant');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/25 px-3 py-1 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
+                  >
+                    <Bot className="h-3.5 w-3.5 text-sky-300" />
+                    Assistant
+                  </button>
+                </div>
+
+                {/* Corps 2 colonnes : liste à gauche + bulles visuelles à droite */}
+                <div className="my-4 grid flex-1 grid-cols-1 gap-6 md:grid-cols-[260px_1fr]">
+                  <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-black/20 p-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 px-2 pb-2 text-xs font-semibold text-zinc-200">
+                        <HardDrive className="h-3.5 w-3.5 text-emerald-300" />
+                        <span className="truncate">{telescopeTargetLabel}</span>
+                      </div>
+
+                      {[
+                        {
+                          id: 'apps' as const,
+                          label: 'Applications',
+                          sub: `${apps.length} installées`,
+                          metric: `${apps.reduce((acc, a) => acc + a.size_mb, 0).toFixed(0)} Mo`,
+                        },
+                        {
+                          id: 'trash' as const,
+                          label: 'Corbeille système',
+                          sub: `${trashInfo.item_count} élément(s)`,
+                          metric: `${trashInfo.size_mb} Mo`,
+                        },
+                        {
+                          id: 'agents' as const,
+                          label: 'Éléments de démarrage',
+                          sub: 'Démarrage session',
+                          metric: `${telescope.launch_agents.length}`,
+                        },
+                        {
+                          id: 'connections' as const,
+                          label: 'Connexions actives',
+                          sub: 'Réseau local & web',
+                          metric: `${telescope.active_connections.length}`,
+                        },
+                        {
+                          id: 'processes' as const,
+                          label: 'Processus actifs',
+                          sub: 'Mémoire & processeur',
+                          metric: `${telescope.top_processes.length}`,
+                        },
+                      ].map((row) => (
+                        <button
+                          key={row.id}
+                          type="button"
+                          onClick={() => setTelescopeFocus(row.id)}
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition ${
+                            telescopeFocus === row.id
+                              ? 'bg-white/15 font-semibold text-white'
+                              : 'text-zinc-200 hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate">{row.label}</p>
+                            <p className="truncate text-[10px] text-zinc-400">{row.sub}</p>
+                          </div>
+                          <span className="shrink-0 text-[11px] font-medium text-emerald-300">
+                            {row.metric}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="mt-4 space-y-1.5 border-t border-white/10 pt-3">
+                      <div className="flex items-center justify-between text-[11px] text-zinc-300">
+                        <span>{telescopeTargetLabel}</span>
+                        <span>Actif</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                        <div className="h-full w-4/5 rounded-full bg-gradient-to-r from-emerald-400 to-amber-400" />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Vue bulles interactives */}
+                  <div className="relative flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-black/15 p-5">
+                    <div className="relative flex h-64 w-64 items-center justify-center rounded-full border-4 border-emerald-400/30 bg-emerald-500/10 shadow-[0_0_50px_rgba(16,185,129,0.2)]">
+                      {/* Bulle principale sélectionnée */}
+                      <button
+                        type="button"
+                        onClick={() => setTelescopeFocus('apps')}
+                        className={`absolute left-5 top-10 flex h-32 w-32 flex-col items-center justify-center rounded-full border-2 p-2 text-center transition ${
+                          telescopeFocus === 'apps'
+                            ? 'scale-105 border-white bg-emerald-400/30 shadow-xl'
+                            : 'border-emerald-300/30 bg-emerald-500/20 hover:scale-105'
+                        }`}
+                      >
+                        <PackageX className="h-7 w-7 text-amber-300" />
+                        <span className="mt-1 text-[11px] font-bold text-white">
+                          Applications
+                        </span>
+                        <span className="text-[10px] text-zinc-200">{apps.length}</span>
+                      </button>
+
+                      {/* Bulle Démarrage */}
+                      <button
+                        type="button"
+                        onClick={() => setTelescopeFocus('agents')}
+                        className={`absolute right-6 top-6 flex h-24 w-24 flex-col items-center justify-center rounded-full border-2 p-2 text-center transition ${
+                          telescopeFocus === 'agents'
+                            ? 'scale-105 border-white bg-teal-400/35 shadow-xl'
+                            : 'border-teal-300/30 bg-teal-500/20 hover:scale-105'
+                        }`}
+                      >
+                        <Wrench className="h-5 w-5 text-sky-200" />
+                        <span className="mt-1 text-[10px] font-bold text-white">
+                          Démarrage
+                        </span>
+                        <span className="text-[10px] text-zinc-200">
+                          {telescope.launch_agents.length}
+                        </span>
+                      </button>
+
+                      {/* Bulle Connexions */}
+                      <button
+                        type="button"
+                        onClick={() => setTelescopeFocus('connections')}
+                        className={`absolute bottom-6 right-8 flex h-24 w-24 flex-col items-center justify-center rounded-full border-2 p-2 text-center transition ${
+                          telescopeFocus === 'connections'
+                            ? 'scale-105 border-white bg-sky-400/35 shadow-xl'
+                            : 'border-sky-300/30 bg-sky-500/20 hover:scale-105'
+                        }`}
+                      >
+                        <GlobeLock className="h-5 w-5 text-emerald-200" />
+                        <span className="mt-1 text-[10px] font-bold text-white">
+                          Réseau
+                        </span>
+                        <span className="text-[10px] text-zinc-200">
+                          {telescope.active_connections.length}
+                        </span>
+                      </button>
+
+                      {/* Bulle Corbeille */}
+                      <button
+                        type="button"
+                        onClick={() => setTelescopeFocus('trash')}
+                        className={`absolute bottom-4 left-12 flex h-16 w-16 flex-col items-center justify-center rounded-full border-2 p-1 text-center transition ${
+                          telescopeFocus === 'trash'
+                            ? 'scale-105 border-white bg-amber-400/35 shadow-xl'
+                            : 'border-amber-300/30 bg-amber-500/20 hover:scale-105'
+                        }`}
+                      >
+                        <Trash2 className="h-4 w-4 text-amber-200" />
+                        <span className="text-[9px] font-bold text-white">
+                          {trashInfo.size_mb} Mo
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Détail rapide sous les bulles */}
+                    <div className="mt-4 w-full max-w-md rounded-xl border border-white/15 bg-black/35 p-3 text-left backdrop-blur-md">
+                      <p className="text-xs font-semibold text-white">
+                        {telescopeFocus === 'apps'
+                          ? `Applications (${apps.length})`
+                          : telescopeFocus === 'trash'
+                            ? `Corbeille système (${trashInfo.item_count} éléments)`
+                            : telescopeFocus === 'agents'
+                              ? `Éléments de démarrage (${telescope.launch_agents.length})`
+                              : telescopeFocus === 'connections'
+                                ? `Connexions actives (${telescope.active_connections.length})`
+                                : `Processus actifs (${telescope.top_processes.length})`}
+                      </p>
+                      <div className="mt-1.5 max-h-20 overflow-y-auto text-[11px] text-zinc-300">
+                        {telescopeFocus === 'apps'
+                          ? apps
+                              .slice(0, 5)
+                              .map((a) => `${a.name} (${a.size_mb} Mo)`)
+                              .join(' · ') || 'Aucune application.'
+                          : telescopeFocus === 'trash'
+                            ? `${trashInfo.size_mb} Mo récupérables dans la corbeille.`
+                            : telescopeFocus === 'agents'
+                              ? telescope.launch_agents.slice(0, 4).join(' · ') || 'Aucun.'
+                              : telescopeFocus === 'connections'
+                                ? telescope.active_connections.slice(0, 4).join(' · ') || 'Aucune.'
+                                : telescope.top_processes.slice(0, 4).join(' · ') || 'Aucun.'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Pied de page : action contextuelle */}
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (telescopeFocus === 'trash') {
+                        setTab('trash');
+                      } else if (telescopeFocus === 'apps') {
+                        setTab('uninstall');
+                      } else if (telescopeFocus === 'agents' || telescopeFocus === 'processes') {
+                        setTab('optimization');
+                      } else {
+                        loadTelescope();
+                      }
+                    }}
+                    className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#38BDF8] bg-black/35 text-xs font-bold text-white shadow-[0_0_24px_rgba(56,189,248,0.4)] backdrop-blur-md transition hover:scale-105"
+                  >
+                    {telescopeFocus === 'trash' || telescopeFocus === 'apps'
+                      ? 'Nettoyer'
+                      : 'Actualiser'}
+                  </button>
+                </div>
+              </div>
             ) : (
               <div
                 className="relative flex min-h-[480px] flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-8 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
@@ -4551,35 +4790,6 @@ export default function App() {
                 </button>
               </div>
             </div>
-            )}
-
-            {telescope && (
-              <div className="space-y-4">
-                <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
-                  <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-amber-400">
-                    Connexions actives ({telescope.active_connections.length})
-                  </h2>
-                  <pre className="max-h-44 overflow-auto font-mono text-[11px] text-zinc-300">
-                    {telescope.active_connections.join('\n') || 'Aucune connexion active.'}
-                  </pre>
-                </div>
-                <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
-                  <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#10B981]">
-                    Éléments de démarrage ({telescope.launch_agents.length})
-                  </h2>
-                  <pre className="max-h-40 overflow-auto font-mono text-[11px] text-zinc-300">
-                    {telescope.launch_agents.join('\n') || 'Aucun élément tiers.'}
-                  </pre>
-                </div>
-                <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
-                  <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                    Processus les plus actifs
-                  </h2>
-                  <pre className="max-h-44 overflow-auto font-mono text-[11px] text-zinc-300">
-                    {telescope.top_processes.join('\n')}
-                  </pre>
-                </div>
-              </div>
             )}
           </div>
         )}
