@@ -423,6 +423,11 @@ export default function App() {
   const [optSortAsc, setOptSortAsc] = useState(true);
   const [selectedMaintId, setSelectedMaintId] = useState<string>('dns_flush');
   const [checkedMaintIds, setCheckedMaintIds] = useState<string[]>([]);
+  const [uninstallFilter, setUninstallFilter] = useState<
+    'all' | 'selected' | 'apple' | 'microsoft' | 'adobe' | 'google' | 'other'
+  >('all');
+  const [uninstallCheckedPaths, setUninstallCheckedPaths] = useState<string[]>([]);
+  const [uninstallSortAsc, setUninstallSortAsc] = useState(true);
 
   const [trashInfo, setTrashInfo] = useState<TrashInfo>({ item_count: 0, size_mb: 0 });
   const [trashAnalyzed, setTrashAnalyzed] = useState(false);
@@ -3674,73 +3679,265 @@ export default function App() {
         {/* VUE : DÉSINSTALLER */}
         {tab === 'uninstall' && (
           <div key="uninstall" className="tab-enter mx-auto max-w-4xl space-y-6">
-            <ModuleHero
-              title="Désinstallateur"
-              subtitle="Supprimez intégralement les applications, y compris les fichiers associés."
-              features={[
-                {
-                  icon: PackageX,
-                  title: 'Désinstallez correctement les applications',
-                  desc: 'Supprimez facilement toutes sortes d’applications, ainsi que tous leurs résidus.',
-                },
-                {
-                  icon: Trash2,
-                  title: 'Contrôle complet',
-                  desc: 'Visualisez la taille de chaque application avant de la déplacer vers la corbeille.',
-                },
-              ]}
-              metaTop={`Applications détectées : ${apps.length}`}
-              metaBottom="Portée : /Applications & ~/Applications"
-              accentGlowClass="border-sky-500/35 bg-sky-500/10 text-sky-400 shadow-[0_0_40px_rgba(56,189,248,0.2)]"
-              emblem={<PackageX className="h-20 w-20" />}
-              actionLabel={loadingApps ? '...' : 'Actualiser'}
-              actionDisabled={loadingApps}
-              onAction={loadApps}
-              secondaryAction={
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAppsLoaded(true);
-                    document.getElementById('apps-list')?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="rounded-xl bg-[#38BDF8] px-4 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
-                >
-                  Voir les {apps.length} applications...
-                </button>
-              }
-            />
-
-            {appsLoaded && (
-              <div id="apps-list" className="space-y-4">
-                <input
-                  type="text"
-                  value={appQuery}
-                  onChange={(e) => setAppQuery(e.target.value)}
-                  placeholder="Rechercher une application..."
-                  className="w-full rounded-xl border border-[#232836] bg-[#13161F] px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-[#E11D48]/60"
-                />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {filteredApps.map((app) => (
-                    <div
-                      key={app.path}
-                      className="flex items-center justify-between rounded-xl border border-[#232836] bg-[#13161F] p-4"
+            {appsLoaded ? (
+              <div
+                className="relative flex min-h-[500px] flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+                style={{
+                  background:
+                    'radial-gradient(circle at 25% 25%, rgba(56,189,248,0.22), transparent 55%), linear-gradient(155deg, rgba(14,116,144,0.38), rgba(30,41,59,0.88))',
+                }}
+              >
+                {/* Barre supérieure */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                  <button
+                    type="button"
+                    onClick={() => setAppsLoaded(false)}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-black/25 hover:text-white"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Intro
+                  </button>
+                  <span className="text-xs font-medium tracking-wide text-zinc-100/90">
+                    Désinstallateur
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-300" />
+                      <input
+                        type="text"
+                        value={appQuery}
+                        onChange={(e) => setAppQuery(e.target.value)}
+                        placeholder="Rechercher"
+                        className="w-36 rounded-full border border-white/15 bg-black/25 py-1 pl-8 pr-3 text-xs text-white placeholder:text-zinc-400 focus:border-sky-400 focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab('settings');
+                        setSettingsTab('assistant');
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/25 px-3 py-1 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-white">{app.name}</p>
-                        <p className="font-mono text-[11px] text-zinc-500">{app.size_mb} Mo</p>
+                      <Bot className="h-3.5 w-3.5 text-sky-300" />
+                      Assistant
+                    </button>
+                  </div>
+                </div>
+
+                {/* Corps 2 colonnes */}
+                <div className="my-4 grid flex-1 grid-cols-1 gap-5 md:grid-cols-[220px_1fr]">
+                  {/* Catégories gauche */}
+                  <div className="space-y-1 rounded-2xl border border-white/10 bg-black/20 p-2.5 text-xs">
+                    {[
+                      { id: 'all' as const, label: 'Toutes les applications', count: apps.length },
+                      {
+                        id: 'selected' as const,
+                        label: 'Sélectionnées',
+                        count: uninstallCheckedPaths.length,
+                      },
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setUninstallFilter(cat.id)}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition ${
+                          uninstallFilter === cat.id
+                            ? 'bg-white/15 font-semibold text-white'
+                            : 'text-zinc-200 hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <span className="truncate">{cat.label}</span>
+                        <span className="text-[11px] text-zinc-300">{cat.count}</span>
+                      </button>
+                    ))}
+
+                    <p className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                      Éditeurs
+                    </p>
+                    {[
+                      { id: 'apple' as const, label: 'Apple', kw: ['apple', 'safari', 'mail', 'notes', 'pages', 'numbers', 'keynote', 'xcode'] },
+                      { id: 'microsoft' as const, label: 'Microsoft', kw: ['microsoft', 'word', 'excel', 'powerpoint', 'teams', 'edge', 'outlook'] },
+                      { id: 'adobe' as const, label: 'Adobe', kw: ['adobe', 'photoshop', 'premiere', 'illustrator', 'acrobat', 'creative cloud'] },
+                      { id: 'google' as const, label: 'Google', kw: ['google', 'chrome', 'drive'] },
+                      { id: 'other' as const, label: 'Autres', kw: [] },
+                    ].map((ed) => {
+                      const count =
+                        ed.id === 'other'
+                          ? apps.filter((a) => {
+                              const n = a.name.toLowerCase();
+                              return !['apple', 'safari', 'mail', 'microsoft', 'word', 'excel', 'adobe', 'photoshop', 'google', 'chrome'].some((k) => n.includes(k));
+                            }).length
+                          : apps.filter((a) => ed.kw.some((k) => a.name.toLowerCase().includes(k))).length;
+                      return (
+                        <button
+                          key={ed.id}
+                          type="button"
+                          onClick={() => setUninstallFilter(ed.id)}
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-left transition ${
+                            uninstallFilter === ed.id
+                              ? 'bg-white/15 font-semibold text-white'
+                              : 'text-zinc-300 hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <span>{ed.label}</span>
+                          <span className="text-[11px] text-zinc-400">{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Liste droite des applications */}
+                  <div className="flex flex-col rounded-2xl border border-white/10 bg-black/20 p-5 text-left">
+                    <div className="mb-4 flex items-start justify-between gap-3">
+                      <div>
+                        <h2 className="text-xl font-bold text-white">
+                          {uninstallFilter === 'all'
+                            ? 'Toutes les applications'
+                            : uninstallFilter === 'selected'
+                              ? 'Applications sélectionnées'
+                              : `Éditeur : ${uninstallFilter.charAt(0).toUpperCase() + uninstallFilter.slice(1)}`}
+                        </h2>
+                        <p className="mt-1 text-xs text-zinc-300">
+                          Toutes les applications installées sur votre appareil sont listées ci-dessous.
+                        </p>
                       </div>
                       <button
                         type="button"
-                        disabled={busyPath === app.path}
-                        onClick={() => handleUninstallApp(app)}
-                        className="ml-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/20"
+                        onClick={() => setUninstallSortAsc((s) => !s)}
+                        className="shrink-0 text-[11px] font-medium text-zinc-300 transition hover:text-white"
                       >
-                        Désinstaller
+                        Trier par nom {uninstallSortAsc ? '▾' : '▴'}
                       </button>
                     </div>
-                  ))}
+
+                    <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                      {filteredApps
+                        .filter((a) => {
+                          const n = a.name.toLowerCase();
+                          if (uninstallFilter === 'selected') {
+                            return uninstallCheckedPaths.includes(a.path);
+                          }
+                          if (uninstallFilter === 'apple') {
+                            return ['apple', 'safari', 'mail', 'notes', 'pages', 'numbers', 'keynote', 'xcode'].some((k) => n.includes(k));
+                          }
+                          if (uninstallFilter === 'microsoft') {
+                            return ['microsoft', 'word', 'excel', 'powerpoint', 'teams', 'edge', 'outlook'].some((k) => n.includes(k));
+                          }
+                          if (uninstallFilter === 'adobe') {
+                            return ['adobe', 'photoshop', 'premiere', 'illustrator', 'acrobat', 'creative cloud'].some((k) => n.includes(k));
+                          }
+                          if (uninstallFilter === 'google') {
+                            return ['google', 'chrome', 'drive'].some((k) => n.includes(k));
+                          }
+                          if (uninstallFilter === 'other') {
+                            return !['apple', 'safari', 'mail', 'microsoft', 'word', 'excel', 'adobe', 'photoshop', 'google', 'chrome'].some((k) => n.includes(k));
+                          }
+                          return true;
+                        })
+                        .sort((a, b) =>
+                          uninstallSortAsc
+                            ? a.name.localeCompare(b.name)
+                            : b.name.localeCompare(a.name)
+                        )
+                        .map((appItem) => {
+                          const checked = uninstallCheckedPaths.includes(appItem.path);
+                          return (
+                            <div
+                              key={appItem.path}
+                              className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs"
+                            >
+                              <label className="flex min-w-0 cursor-pointer items-center gap-3">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setUninstallCheckedPaths((prev) =>
+                                      prev.includes(appItem.path)
+                                        ? prev.filter((p) => p !== appItem.path)
+                                        : [...prev, appItem.path]
+                                    )
+                                  }
+                                  className="h-3.5 w-3.5 accent-sky-400"
+                                />
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-xs font-bold text-sky-300">
+                                  {appItem.name.slice(0, 1).toUpperCase()}
+                                </span>
+                                <span className="truncate font-medium text-white">
+                                  {appItem.name}
+                                </span>
+                              </label>
+                              <span className="shrink-0 text-[11px] text-zinc-300">
+                                {appItem.size_mb} Mo
+                              </span>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bouton circulaire Désinstaller */}
+                <div className="flex items-center justify-center gap-4 pt-2">
+                  <button
+                    type="button"
+                    disabled={uninstallCheckedPaths.length === 0 || busyPath !== null}
+                    onClick={async () => {
+                      for (const p of uninstallCheckedPaths) {
+                        const target = apps.find((a) => a.path === p);
+                        if (target) await handleUninstallApp(target);
+                      }
+                      setUninstallCheckedPaths([]);
+                    }}
+                    className={`flex h-20 w-20 items-center justify-center rounded-full border-2 bg-black/35 text-xs font-bold text-white backdrop-blur-md transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-40 ${
+                      uninstallCheckedPaths.length > 0
+                        ? 'border-[#E11D48] shadow-[0_0_24px_rgba(225,29,72,0.45)]'
+                        : 'border-white/25 shadow-lg'
+                    }`}
+                  >
+                    Désinstaller
+                  </button>
+                  {uninstallCheckedPaths.length > 0 && (
+                    <span className="text-xs font-medium text-zinc-200">
+                      {uninstallCheckedPaths.length}{' '}
+                      {uninstallCheckedPaths.length > 1 ? 'applications' : 'application'}
+                    </span>
+                  )}
                 </div>
               </div>
+            ) : (
+              <ModuleHero
+                title="Désinstallateur"
+                subtitle="Supprimez intégralement les applications, y compris les fichiers associés."
+                features={[
+                  {
+                    icon: PackageX,
+                    title: 'Désinstallez correctement les applications',
+                    desc: 'Supprimez facilement toutes sortes d’applications, ainsi que tous leurs résidus.',
+                  },
+                  {
+                    icon: Trash2,
+                    title: 'Contrôle complet',
+                    desc: 'Visualisez la taille de chaque application avant de la déplacer vers la corbeille.',
+                  },
+                ]}
+                metaTop={`Applications détectées : ${apps.length}`}
+                metaBottom="Portée : Applications installées"
+                accentGlowClass="border-sky-500/35 bg-sky-500/10 text-sky-400 shadow-[0_0_40px_rgba(56,189,248,0.2)]"
+                emblem={<PackageX className="h-20 w-20" />}
+                secondaryAction={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (apps.length === 0) loadApps();
+                      setAppsLoaded(true);
+                    }}
+                    className="rounded-xl bg-[#38BDF8] px-5 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
+                  >
+                    Voir les {apps.length} applications...
+                  </button>
+                }
+              />
             )}
           </div>
         )}
