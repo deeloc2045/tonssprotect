@@ -602,6 +602,10 @@ export default function App() {
   });
   useEffect(() => { localStorage.setItem('takkit_notif_prefs', JSON.stringify(notifPrefs)); }, [notifPrefs]);
   const [showMenuBarIcon, setShowMenuBarIcon] = useState<boolean>(() => localStorage.getItem('takkit_menu_icon') !== 'false');
+  useEffect(() => {
+    localStorage.setItem('takkit_menu_icon', String(showMenuBarIcon));
+    invoke('set_tray_visible', { visible: showMenuBarIcon }).catch(() => {});
+  }, [showMenuBarIcon]);
   const [menuSection, setMenuSection] = useState<'app' | 'recommendations' | 'dropbox' | 'drives'>('app');
   const [menuWidgets, setMenuWidgets] = useState<{
     recommendations: boolean;
@@ -5790,7 +5794,12 @@ export default function App() {
                         <input
                           type="checkbox"
                           checked={soundEnabled}
-                          onChange={(e) => setSoundEnabled(e.target.checked)}
+                          onChange={(e) => {
+                            const next = e.target.checked;
+                            setSoundEnabled(next);
+                            localStorage.setItem('takkit_sounds', String(next));
+                            if (next) playChime('ok');
+                          }}
                           className="h-4 w-4 accent-[#E11D48]"
                         />
                         <span>Signaler les principales actions de Takkit par un son</span>

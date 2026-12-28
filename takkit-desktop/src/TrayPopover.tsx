@@ -79,6 +79,14 @@ export default function TrayPopover() {
   const [lastScanAt, setLastScanAt] = useState<string>(
     () => localStorage.getItem('takkit_last_scan_at') ?? 'Actif'
   );
+  const [showRecommendations, setShowRecommendations] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem('takkit_menu_widgets');
+      return raw ? JSON.parse(raw).recommendations !== false : true;
+    } catch {
+      return true;
+    }
+  });
   const scheduleLabel =
     schedule === 'daily'
       ? 'Quotidien'
@@ -91,6 +99,14 @@ export default function TrayPopover() {
     setStrictFirewall(localStorage.getItem('takkit_strict_firewall') !== 'false');
     setSchedule(localStorage.getItem('takkit_scan_schedule') ?? 'daily');
     setLastScanAt(localStorage.getItem('takkit_last_scan_at') ?? 'Actif');
+    try {
+      const raw = localStorage.getItem('takkit_menu_widgets');
+      if (raw) {
+        setShowRecommendations(JSON.parse(raw).recommendations !== false);
+      }
+    } catch {
+      // ignore
+    }
   }
 
   async function refresh() {
@@ -926,6 +942,7 @@ export default function TrayPopover() {
       ) : (
       <div className="space-y-4 overflow-y-auto pr-0.5">
         {/* Recommandations */}
+        {showRecommendations && (
         <div>
           <h2 className="mb-2.5 text-xs font-bold tracking-wide text-zinc-200">
             Recommandations
@@ -964,6 +981,7 @@ export default function TrayPopover() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Vue d'ensemble */}
         <div className="space-y-2.5">

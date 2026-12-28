@@ -1398,6 +1398,13 @@ fn set_vpn_enabled(enabled: bool, server: String, kill_switch: bool) -> VpnStatu
 }
 
 #[tauri::command]
+fn set_tray_visible(app: tauri::AppHandle, visible: bool) {
+    if let Some(tray) = app.tray_by_id("takkit-tray") {
+        let _ = tray.set_visible(visible);
+    }
+}
+
+#[tauri::command]
 fn open_full_disk_access_settings() -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
@@ -1620,7 +1627,7 @@ fn main() {
                 .item(&PredefinedMenuItem::quit(app, Some("Quitter Takkit"))?)
                 .build()?;
 
-            let mut tray_builder = TrayIconBuilder::new()
+            let mut tray_builder = TrayIconBuilder::with_id("takkit-tray")
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false)
                 .tooltip("Takkit Antivirus — TonssProtect")
@@ -1722,7 +1729,8 @@ fn main() {
             open_full_disk_access_settings,
             list_running_cleanup_apps,
             get_vpn_status,
-            set_vpn_enabled
+            set_vpn_enabled,
+            set_tray_visible
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au démarrage de Takkit Desktop");
