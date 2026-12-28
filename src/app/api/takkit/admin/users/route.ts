@@ -78,8 +78,7 @@ export async function GET() {
       .from('takkit_accounts')
       .select('email');
     if (accErr) {
-      dbWarning =
-        'La table public.takkit_accounts n’existe pas encore dans TonssBase Studio : exécutez le script tonssbase/schema.sql pour conserver les inscriptions après chaque déploiement.';
+      dbWarning = `Erreur TonssBase (takkit_accounts) : ${accErr.message}`;
     } else if (Array.isArray(dbAccounts)) {
       for (const row of dbAccounts) {
         if (row?.email) allEmails.add(String(row.email).toLowerCase());
