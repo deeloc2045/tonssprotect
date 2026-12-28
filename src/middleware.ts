@@ -65,6 +65,9 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/api/trap') ||
     pathname.startsWith('/api/security/lockdown') ||
     pathname.startsWith('/takkit') ||
+    pathname.startsWith('/terms') ||
+    pathname.startsWith('/privacy') ||
+    pathname.startsWith('/refunds') ||
     pathname.startsWith('/downloads/')
   ) {
     return NextResponse.next({ request });

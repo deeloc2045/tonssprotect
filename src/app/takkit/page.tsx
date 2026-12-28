@@ -314,6 +314,17 @@ export default function TakkitPage() {
           <span>
             © {new Date().getFullYear()} Tonss Production — Takkit Antivirus
           </span>
+          <div className="flex flex-wrap items-center gap-4 text-zinc-400">
+            <Link href="/terms" className="hover:text-white">
+              Conditions d’utilisation
+            </Link>
+            <Link href="/privacy" className="hover:text-white">
+              Confidentialité
+            </Link>
+            <Link href="/refunds" className="hover:text-white">
+              Remboursement
+            </Link>
+          </div>
           <a
             href="/api/trap"
             aria-hidden="true"
