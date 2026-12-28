@@ -40,8 +40,21 @@ export default function TrayPopover() {
   const [speedResult, setSpeedResult] = useState<string | null>(null);
   const [cloudOk, setCloudOk] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
-  const [activeDetail, setActiveDetail] = useState<'none' | 'protection' | 'disk'>('none');
+  const [activeDetail, setActiveDetail] = useState<'none' | 'protection' | 'disk' | 'memory'>('none');
   const [lastDbUpdate, setLastDbUpdate] = useState<string>('Aujourd’hui');
+  const [heavyProcs, setHeavyProcs] = useState<Array<{ pid: number; name: string; mem: string }>>([]);
+
+  async function loadMemoryDetails() {
+    setActiveDetail('memory');
+    try {
+      const data = await invoke<{ processes: Array<{ pid: number; name: string; mem: string }> }>(
+        'list_optimization_items'
+      );
+      setHeavyProcs(data.processes.slice(0, 5));
+    } catch {
+      setHeavyProcs([]);
+    }
+  }
   const bgActive = localStorage.getItem('takkit_bg_protection') !== 'false';
   const strictFirewall = localStorage.getItem('takkit_strict_firewall') !== 'false';
   const schedule = localStorage.getItem('takkit_scan_schedule') ?? 'daily';
@@ -368,6 +381,148 @@ export default function TrayPopover() {
             </div>
           </div>
         </div>
+      ) : activeDetail === 'memory' ? (
+        <div className="flex flex-1 flex-col justify-between space-y-3 overflow-y-auto pr-0.5">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setActiveDetail('none')}
+              className="text-xs font-semibold text-zinc-300 transition hover:text-white"
+            >
+              ← Mémoire
+            </button>
+            <span className="text-[11px] font-semibold text-sky-300">
+              {stats.ram_free} libres
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-[#232836] bg-[#181B26] p-3.5">
+            <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
+              <svg className="h-24 w-24 -rotate-90" viewBox="0 0 96 96">
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="38"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="10"
+                />
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="38"
+                  fill="none"
+                  stroke="#38BDF8"
+                  strokeWidth="10"
+                  strokeDasharray="62 240"
+                />
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="38"
+                  fill="none"
+                  stroke="#3B82F6"
+                  strokeWidth="10"
+                  strokeDasharray="58 240"
+                  strokeDashoffset="-64"
+                />
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="38"
+                  fill="none"
+                  stroke="#818CF8"
+                  strokeWidth="10"
+                  strokeDasharray="64 240"
+                  strokeDashoffset="-124"
+                />
+              </svg>
+              <div className="absolute text-center">
+                <p className="text-xs font-bold text-white">{stats.ram_free}</p>
+                <p className="text-[9px] text-zinc-400">libres</p>
+              </div>
+            </div>
+
+            <div className="flex-1 space-y-1 text-[11px]">
+              {[
+                { label: 'Active', color: 'bg-sky-400' },
+                { label: 'Résidente', color: 'bg-blue-500' },
+                { label: 'Compressée', color: 'bg-indigo-400' },
+              ].map((cat) => (
+                <div key={cat.label} className="flex items-center gap-2 text-zinc-200">
+                  <span className={`h-2 w-2 rounded-full ${cat.color}`} />
+                  <span>{cat.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <p className="text-xs font-bold text-white">Pression</p>
+                <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+                  Fermez les applications peu utiles pour soulager la mémoire.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('nav_optimization')}
+                className="mt-2 text-right text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                En savoir plus ↗
+              </button>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <p className="text-xs font-bold text-white">Fichier d’échange</p>
+                <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+                  Optimise automatiquement la mémoire disponible.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('nav_maintenance')}
+                className="mt-2 text-right text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                En savoir plus ↗
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+            <p className="mb-2 text-xs font-bold text-white">Processus gourmands</p>
+            {heavyProcs.length === 0 ? (
+              <p className="text-[11px] text-zinc-400">Mémoire fluide.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {heavyProcs.map((proc) => (
+                  <div
+                    key={proc.pid}
+                    className="flex items-center justify-between text-[11px]"
+                  >
+                    <span className="truncate text-zinc-200">{proc.name}</span>
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      <span className="text-amber-300">{proc.mem}%</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await invoke('quit_process', { pid: proc.pid }).catch(() => {});
+                          setHeavyProcs((prev) => prev.filter((p) => p.pid !== proc.pid));
+                          refresh();
+                        }}
+                        className="font-semibold text-white hover:text-rose-300"
+                      >
+                        Quitter
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       ) : (
       <div className="space-y-4 overflow-y-auto pr-0.5">
         {/* Recommandations */}
@@ -495,7 +650,10 @@ export default function TrayPopover() {
               </button>
             </div>
 
-            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+            <div
+              onClick={loadMemoryDetails}
+              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
+            >
               <div className="flex items-center gap-2">
                 <MemoryStick className="h-4 w-4 text-zinc-300" />
                 <span className="text-xs font-bold text-white">Mémoire</span>
@@ -505,7 +663,10 @@ export default function TrayPopover() {
               </p>
               <button
                 type="button"
-                onClick={() => openMain('nav_maintenance')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openMain('nav_maintenance');
+                }}
                 className="mt-1.5 text-[11px] font-semibold text-zinc-200 hover:text-white"
               >
                 Libérer
