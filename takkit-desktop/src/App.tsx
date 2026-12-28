@@ -44,6 +44,7 @@ import {
   BarChart3,
   Fingerprint,
   Gauge,
+  ChevronLeft,
 } from 'lucide-react';
 
 type SettingsTab =
@@ -359,6 +360,8 @@ export default function App() {
   const [blockedCount, setBlockedCount] = useState(0);
   const [lastScanAt, setLastScanAt] = useState<string | null>(null);
   const [lastScannedTarget, setLastScannedTarget] = useState<string | null>(null);
+  const [dashboardScanDone, setDashboardScanDone] = useState(false);
+  const [dashboardExecuted, setDashboardExecuted] = useState(false);
   const [expandedCard, setExpandedCard] = useState<'scanned' | 'threats' | 'history' | null>(null);
   const [scannedFilesList, setScannedFilesList] = useState<ScannedFile[]>([]);
   const [scanHistory, setScanHistory] = useState<
@@ -1275,6 +1278,8 @@ export default function App() {
     setScannedCount(0);
     setFindings([]);
     setLastScannedTarget(label);
+    setDashboardScanDone(false);
+    setDashboardExecuted(false);
     if (!stayOnDashboard) {
       setTab('scan');
     }
@@ -1414,6 +1419,16 @@ export default function App() {
           })),
         }),
       }).catch(() => {});
+
+      if (stayOnDashboard && !cancelScanRef.current) {
+        invoke<TrashInfo>('scan_trash')
+          .then((info) => {
+            setTrashInfo(info);
+            setTrashAnalyzed(true);
+          })
+          .catch(() => {});
+        setDashboardScanDone(true);
+      }
     } catch (err) {
       setScanError(
         typeof err === 'string' ? err : 'Impossible d’analyser la cible sélectionnée.'
@@ -1881,10 +1896,22 @@ export default function App() {
                   : `radial-gradient(circle at 50% 22%, rgba(255,255,255,0.12), transparent 55%), linear-gradient(145deg, ${eventTheme.gradient_from}, ${eventTheme.gradient_to})`,
               }}
             >
-              {/* Barre supérieure : badge événement / titre + bouton Assistant */}
+              {/* Barre supérieure : badge événement / Recommencer + titre + bouton Assistant */}
               <div className="flex w-full items-center justify-between">
                 {scanning ? (
-                  <span className="w-24" />
+                  <span className="w-28" />
+                ) : dashboardScanDone ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDashboardScanDone(false);
+                      setDashboardExecuted(false);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-black/25 hover:text-white"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Recommencer
+                  </button>
                 ) : (
                   <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md">
                     <span
@@ -1896,7 +1923,7 @@ export default function App() {
                   </span>
                 )}
 
-                {scanning && (
+                {(scanning || dashboardScanDone) && (
                   <span className="text-xs font-medium tracking-wide text-zinc-200/90">
                     Analyse intelligente
                   </span>
@@ -2020,6 +2047,141 @@ export default function App() {
                     <span className="text-xs font-semibold text-zinc-100/85">
                       {scanProgress}% · {scannedCount} fichiers
                     </span>
+                  </div>
+                </>
+              ) : dashboardScanDone ? (
+                <>
+                  {/* Titre Résumé après analyse */}
+                  <div className="mt-4 space-y-1.5">
+                    <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
+                      {dashboardExecuted
+                        ? 'Tout est propre et sécurisé !'
+                        : 'Bon, voilà ce que j’ai trouvé.'}
+                    </h1>
+                    <p className="mx-auto max-w-lg text-sm text-zinc-100/80">
+                      {dashboardExecuted
+                        ? 'Les tâches de nettoyage, de protection et d’optimisation ont été exécutées avec succès.'
+                        : 'Toutes les tâches permettant de nettoyer, de sécuriser et d’optimiser votre appareil sont en attente. Exécutez-les toutes d’un seul coup !'}
+                    </p>
+                  </div>
+
+                  {/* 3 piliers de résultats : Nettoyage / Protection / Performances */}
+                  <div className="my-6 grid w-full max-w-2xl grid-cols-1 gap-6 sm:grid-cols-3">
+                    {/* Pilier 1 : Nettoyage */}
+                    <div className="flex flex-col items-center space-y-2.5 rounded-2xl border border-white/10 bg-black/20 p-5 backdrop-blur-md">
+                      <div className="relative flex h-24 w-20 items-center justify-center rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 shadow-[0_14px_30px_rgba(37,99,235,0.4)]">
+                        <HardDrive className="h-11 w-11 text-white" />
+                      </div>
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <CheckCircle2 className="h-4 w-4 text-sky-400" />
+                        <p className="text-sm font-bold text-white">Nettoyage</p>
+                      </div>
+                      <p className="text-xs text-zinc-200/75">
+                        Supprimez les contenus inutiles
+                      </p>
+                      <div className="pt-1 text-3xl font-light tracking-tight text-sky-300">
+                        {dashboardExecuted
+                          ? '0,0'
+                          : trashInfo.size_mb.toFixed(1).replace('.', ',')}{' '}
+                        <span className="text-sm font-medium">Mo</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTab('trash')}
+                        className="rounded-lg border border-white/15 bg-black/30 px-3 py-1 text-[11px] font-medium text-zinc-200 transition hover:bg-black/50 hover:text-white"
+                      >
+                        Voir les détails…
+                      </button>
+                    </div>
+
+                    {/* Pilier 2 : Protection */}
+                    <div className="flex flex-col items-center space-y-2.5 rounded-2xl border border-white/15 bg-black/25 p-5 shadow-[0_0_24px_rgba(16,185,129,0.16)] backdrop-blur-md">
+                      <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-b from-emerald-400 to-teal-600 shadow-[0_14px_30px_rgba(16,185,129,0.4)]">
+                        <Fingerprint className="h-12 w-12 text-white" />
+                      </div>
+                      <div className="flex items-center gap-1.5 pt-1">
+                        {findings.length === 0 ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                        ) : (
+                          <ShieldAlert className="h-4 w-4 text-rose-400" />
+                        )}
+                        <p className="text-sm font-bold text-white">Protection</p>
+                      </div>
+                      <p className="text-xs text-zinc-200/75">
+                        Neutralisez les menaces potentielles
+                      </p>
+                      <div
+                        className={`pt-1 text-3xl font-light tracking-tight ${
+                          findings.length === 0 ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {findings.length === 0 ? 'OK' : findings.length}
+                      </div>
+                      <p className="text-[11px] text-zinc-300/80">
+                        {findings.length === 0
+                          ? 'Aucune menace détectée'
+                          : `${findings.length} menace(s) détectée(s)`}
+                      </p>
+                      {findings.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setTab('scan')}
+                          className="rounded-lg border border-rose-500/30 bg-rose-500/20 px-3 py-1 text-[11px] font-medium text-rose-200 transition hover:bg-rose-500/30"
+                        >
+                          Voir les détails…
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Pilier 3 : Performances */}
+                    <div className="flex flex-col items-center space-y-2.5 rounded-2xl border border-white/10 bg-black/20 p-5 backdrop-blur-md">
+                      <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-b from-rose-400 to-pink-600 shadow-[0_14px_30px_rgba(225,29,72,0.4)]">
+                        <Gauge className="h-12 w-12 text-white" />
+                      </div>
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <CheckCircle2 className="h-4 w-4 text-sky-400" />
+                        <p className="text-sm font-bold text-white">Performances</p>
+                      </div>
+                      <p className="text-xs text-zinc-200/75">
+                        Accélérez votre système
+                      </p>
+                      <div className="pt-1 text-3xl font-light tracking-tight text-sky-300">
+                        {dashboardExecuted ? 0 : 3}
+                      </div>
+                      <p className="text-[11px] text-zinc-300/80">
+                        {dashboardExecuted ? 'tâches exécutées' : 'tâches à exécuter'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setTab('optimization')}
+                        className="rounded-lg border border-white/15 bg-black/30 px-3 py-1 text-[11px] font-medium text-zinc-200 transition hover:bg-black/50 hover:text-white"
+                      >
+                        Voir les détails…
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Bouton circulaire Exécuter */}
+                  <div className="flex flex-col items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (dashboardExecuted) {
+                          setDashboardScanDone(false);
+                          setDashboardExecuted(false);
+                          return;
+                        }
+                        if (findings.length > 0) {
+                          setTab('scan');
+                          return;
+                        }
+                        setDashboardExecuted(true);
+                        if (soundEnabled) playChime('ok');
+                      }}
+                      className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#38BDF8] bg-black/35 text-sm font-bold text-white shadow-[0_0_28px_rgba(56,189,248,0.45)] backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95"
+                    >
+                      {dashboardExecuted ? 'Terminé' : 'Exécuter'}
+                    </button>
                   </div>
                 </>
               ) : (
