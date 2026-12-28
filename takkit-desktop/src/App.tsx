@@ -4461,9 +4461,6 @@ export default function App() {
               metaBottom={`Exécutées : ${Object.keys(maintenanceResults).length} / ${MAINTENANCE_TASKS.length}`}
               accentGlowClass="border-fuchsia-500/35 bg-gradient-to-br from-fuchsia-500/20 to-purple-500/10 text-fuchsia-300 shadow-[0_0_40px_rgba(217,70,239,0.2)]"
               emblem={<Wrench className="h-20 w-20" />}
-              actionLabel={runningTaskId ? '...' : 'Tout lancer'}
-              actionDisabled={Boolean(runningTaskId)}
-              onAction={handleRunAllMaintenance}
               secondaryAction={
                 <button
                   type="button"
@@ -4473,7 +4470,7 @@ export default function App() {
                       .getElementById('maintenance-list')
                       ?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="rounded-xl bg-[#38BDF8] px-4 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
+                  className="rounded-xl bg-[#38BDF8] px-5 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
                 >
                   Voir les {MAINTENANCE_TASKS.length} tâches...
                 </button>
