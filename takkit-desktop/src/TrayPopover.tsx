@@ -180,7 +180,7 @@ export default function TrayPopover() {
         'list_optimization_items'
       )
         .then((data) => setHeavyProcs(data.processes.slice(0, 5)))
-        .catch(() => {});
+        .catch(() => { });
     }, 2500);
     return () => clearInterval(procTimer);
   }, [activeDetail]);
@@ -225,9 +225,8 @@ export default function TrayPopover() {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-white">Surveillance</span>
                   <span
-                    className={`text-[10px] font-semibold ${
-                      strictFirewall ? 'text-[#10B981]' : 'text-amber-400'
-                    }`}
+                    className={`text-[10px] font-semibold ${strictFirewall ? 'text-[#10B981]' : 'text-amber-400'
+                      }`}
                   >
                     {strictFirewall ? 'Activée' : 'En pause'}
                   </span>
@@ -250,9 +249,8 @@ export default function TrayPopover() {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-white">Arrière-plan</span>
                   <span
-                    className={`text-[10px] font-semibold ${
-                      bgActive ? 'text-[#10B981]' : 'text-amber-400'
-                    }`}
+                    className={`text-[10px] font-semibold ${bgActive ? 'text-[#10B981]' : 'text-amber-400'
+                      }`}
                   >
                     {bgActive ? 'Activée' : 'En pause'}
                   </span>
@@ -572,7 +570,7 @@ export default function TrayPopover() {
                       <button
                         type="button"
                         onClick={async () => {
-                          await invoke('quit_process', { pid: proc.pid }).catch(() => {});
+                          await invoke('quit_process', { pid: proc.pid }).catch(() => { });
                           setHeavyProcs((prev) => prev.filter((p) => p.pid !== proc.pid));
                           refresh();
                         }}
@@ -794,7 +792,7 @@ export default function TrayPopover() {
                       <button
                         type="button"
                         onClick={async () => {
-                          await invoke('quit_process', { pid: proc.pid }).catch(() => {});
+                          await invoke('quit_process', { pid: proc.pid }).catch(() => { });
                           setHeavyProcs((prev) => prev.filter((p) => p.pid !== proc.pid));
                           refresh();
                         }}
@@ -984,202 +982,202 @@ export default function TrayPopover() {
         )}
 
         {/* Vue d'ensemble */}
-        <div className="space-y-2.5">
-          <h2 className="text-xs font-bold tracking-wide text-zinc-200">
-            Vue d’ensemble du système
-          </h2>
+          <div className="space-y-2.5">
+            <h2 className="text-xs font-bold tracking-wide text-zinc-200">
+              Vue d’ensemble du système
+            </h2>
 
-          {/* Protection Takkit */}
-          <div
-            onClick={() => setActiveDetail('protection')}
-            className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3.5 transition hover:border-emerald-400/40"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#10B981]/20 text-[#10B981]">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                </div>
-                <span className="text-xs font-bold text-white">
-                  Protection Takkit
-                </span>
-              </div>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#10B981]">
-                <Check className="h-3 w-3" /> Protégé
-              </span>
-            </div>
-            <p className="mt-2 text-[11px] font-medium text-zinc-300">
-              {bgActive
-                ? `Arrière-plan actif · Dernier contrôle : ${lastScanAt}`
-                : 'Surveillance des maliciels activée'}
-            </p>
-            <div className="mt-1 flex items-center justify-between text-[11px] text-zinc-400">
-              <span>
-                Analyse planifiée : <strong className="text-zinc-200">{scheduleLabel}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => openMain('nav_firewall')}
-                className={`font-semibold ${strictFirewall ? 'text-[#10B981]' : 'text-amber-400'}`}
-              >
-                Pare-feu : {strictFirewall ? 'Strict' : 'Pause'}
-              </button>
-            </div>
-            <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-400">
-              <span>
-                Protection en ligne :{' '}
-                <strong className={cloudOk ? 'text-[#10B981]' : 'text-zinc-400'}>
-                  {cloudOk === null ? '...' : cloudOk ? 'À jour' : 'Mode local'}
-                </strong>
-              </span>
-              <button
-                type="button"
-                onClick={checkUpdates}
-                disabled={checking}
-                className="inline-flex items-center gap-1 font-semibold text-zinc-200 hover:text-white"
-              >
-                {checking && <RefreshCw className="h-2.5 w-2.5 animate-spin" />}
-                Vérifier
-              </button>
-            </div>
-          </div>
-
-          {/* 4 cartes système 2x2 */}
-          <div className="grid grid-cols-2 gap-2.5">
+            {/* Protection Takkit */}
             <div
-              onClick={() => setActiveDetail('disk')}
-              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
-            >
-              <div className="flex items-center gap-2">
-                <HardDrive className="h-4 w-4 text-zinc-300" />
-                <span className="text-xs font-bold text-white">Disque</span>
-              </div>
-              <p className="mt-1 text-[11px] text-amber-400">
-                Disponible : {stats.disk_free}
-              </p>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openMain('nav_trash');
-                }}
-                className="mt-1.5 text-[11px] font-semibold text-zinc-200 hover:text-white"
-              >
-                Libérer
-              </button>
-            </div>
-
-            <div
-              onClick={loadMemoryDetails}
-              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
-            >
-              <div className="flex items-center gap-2">
-                <MemoryStick className="h-4 w-4 text-zinc-300" />
-                <span className="text-xs font-bold text-white">Mémoire</span>
-              </div>
-              <p className="mt-1 text-[11px] text-zinc-400">
-                Disponible : {stats.ram_free}
-              </p>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openMain('nav_maintenance');
-                }}
-                className="mt-1.5 text-[11px] font-semibold text-zinc-200 hover:text-white"
-              >
-                Libérer
-              </button>
-            </div>
-
-            <div
-              onClick={() => setActiveDetail('battery')}
-              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-emerald-400/40"
+              onClick={() => setActiveDetail('protection')}
+              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3.5 transition hover:border-emerald-400/40"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <BatteryCharging className="h-4 w-4 text-[#10B981]" />
-                  <span className="text-xs font-bold text-white">Batterie</span>
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#10B981]/20 text-[#10B981]">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                  </div>
+                  <span className="text-xs font-bold text-white">
+                    Protection Takkit
+                  </span>
                 </div>
-                <span className="font-mono text-[11px] text-zinc-200">
-                  {stats.battery}
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#10B981]">
+                  <Check className="h-3 w-3" /> Protégé
                 </span>
               </div>
-              <p className="mt-1 text-[11px] text-zinc-400">État normal</p>
+              <p className="mt-2 text-[11px] font-medium text-zinc-300">
+                {bgActive
+                  ? 'Arrière-plan actif · Virus, liens & documents'
+                  : 'Surveillance des maliciels activée'}
+              </p>
+              <div className="mt-1 flex items-center justify-between text-[11px] text-zinc-400">
+                <span>
+                  Analyse planifiée : <strong className="text-zinc-200">{scheduleLabel}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openMain('nav_firewall')}
+                  className={`font-semibold ${strictFirewall ? 'text-[#10B981]' : 'text-amber-400'}`}
+                >
+                  Pare-feu : {strictFirewall ? 'Strict' : 'Pause'}
+                </button>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-400">
+                <span>
+                  Protection en ligne :{' '}
+                  <strong className={cloudOk ? 'text-[#10B981]' : 'text-zinc-400'}>
+                    {cloudOk === null ? '...' : cloudOk ? 'À jour' : 'Mode local'}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={checkUpdates}
+                  disabled={checking}
+                  className="inline-flex items-center gap-1 font-semibold text-zinc-200 hover:text-white"
+                >
+                  {checking && <RefreshCw className="h-2.5 w-2.5 animate-spin" />}
+                  Vérifier
+                </button>
+              </div>
             </div>
 
-            <div
-              onClick={loadCpuDetails}
-              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-amber-400/40"
-            >
-              <div className="flex items-center justify-between">
+            {/* 4 cartes système 2x2 */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div
+                onClick={() => setActiveDetail('disk')}
+                className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
+              >
                 <div className="flex items-center gap-2">
-                  <Cpu className="h-4 w-4 text-zinc-300" />
-                  <span className="text-xs font-bold text-white">Processeur</span>
+                  <HardDrive className="h-4 w-4 text-zinc-300" />
+                  <span className="text-xs font-bold text-white">Disque</span>
                 </div>
-                <span className="font-mono text-[11px] text-amber-400">
-                  {stats.cpu_load}
-                </span>
-              </div>
-              <p className="mt-1 text-[11px] text-zinc-400">Charge active</p>
-            </div>
-          </div>
-
-          {/* Wi-Fi & Appareils connectés */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div
-              onClick={() => setActiveDetail('wifi')}
-              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
-            >
-              <div className="flex items-center gap-2">
-                <Wifi className="h-4 w-4 text-[#10B981]" />
-                <span className="truncate text-xs font-bold text-white">
-                  {stats.wifi_name}
-                </span>
-              </div>
-              <div className="mt-1.5 space-y-0.5 text-[11px] text-zinc-300">
-                <p>↑ {stats.wifi_up}</p>
-                <p>↓ {stats.wifi_down}</p>
-              </div>
-              <div className="mt-2 flex items-center justify-between">
+                <p className="mt-1 text-[11px] text-amber-400">
+                  Disponible : {stats.disk_free}
+                </p>
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    testWifiSpeed();
+                    openMain('nav_trash');
                   }}
-                  disabled={testingSpeed}
-                  className="text-[11px] font-semibold text-zinc-200 hover:text-white"
+                  className="mt-1.5 text-[11px] font-semibold text-zinc-200 hover:text-white"
                 >
-                  {testingSpeed ? 'Test...' : 'Tester la vitesse'}
+                  Libérer
                 </button>
               </div>
-              {speedResult && (
-                <p className="mt-1 text-[10px] text-[#10B981]">{speedResult}</p>
-              )}
+
+              <div
+                onClick={loadMemoryDetails}
+                className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
+              >
+                <div className="flex items-center gap-2">
+                  <MemoryStick className="h-4 w-4 text-zinc-300" />
+                  <span className="text-xs font-bold text-white">Mémoire</span>
+                </div>
+                <p className="mt-1 text-[11px] text-zinc-400">
+                  Disponible : {stats.ram_free}
+                </p>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openMain('nav_maintenance');
+                  }}
+                  className="mt-1.5 text-[11px] font-semibold text-zinc-200 hover:text-white"
+                >
+                  Libérer
+                </button>
+              </div>
+
+              <div
+                onClick={() => setActiveDetail('battery')}
+                className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-emerald-400/40"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <BatteryCharging className="h-4 w-4 text-[#10B981]" />
+                    <span className="text-xs font-bold text-white">Batterie</span>
+                  </div>
+                  <span className="font-mono text-[11px] text-zinc-200">
+                    {stats.battery}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-zinc-400">État normal</p>
+              </div>
+
+              <div
+                onClick={loadCpuDetails}
+                className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-amber-400/40"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Cpu className="h-4 w-4 text-zinc-300" />
+                    <span className="text-xs font-bold text-white">Processeur</span>
+                  </div>
+                  <span className="font-mono text-[11px] text-amber-400">
+                    {stats.cpu_load}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-zinc-400">Charge active</p>
+              </div>
             </div>
 
-            <div
-              onClick={() => setActiveDetail('devices')}
-              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
-            >
-              <p className="text-xs font-bold text-white">Appareils connectés</p>
-              {stats.connected_devices.length === 0 ? (
-                <p className="mt-2 text-[11px] text-zinc-400">
-                  Aucun appareil connecté
-                </p>
-              ) : (
-                <ul className="mt-1.5 space-y-1 text-[11px] text-zinc-300">
-                  {stats.connected_devices.map((dev) => (
-                    <li key={dev} className="truncate">
-                      • {dev}
-                    </li>
-                  ))}
-                </ul>
-              )}
+            {/* Wi-Fi & Appareils connectés */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div
+                onClick={() => setActiveDetail('wifi')}
+                className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
+              >
+                <div className="flex items-center gap-2">
+                  <Wifi className="h-4 w-4 text-[#10B981]" />
+                  <span className="truncate text-xs font-bold text-white">
+                    {stats.wifi_name}
+                  </span>
+                </div>
+                <div className="mt-1.5 space-y-0.5 text-[11px] text-zinc-300">
+                  <p>↑ {stats.wifi_up}</p>
+                  <p>↓ {stats.wifi_down}</p>
+                </div>
+                <div className="mt-2 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      testWifiSpeed();
+                    }}
+                    disabled={testingSpeed}
+                    className="text-[11px] font-semibold text-zinc-200 hover:text-white"
+                  >
+                    {testingSpeed ? 'Test...' : 'Tester la vitesse'}
+                  </button>
+                </div>
+                {speedResult && (
+                  <p className="mt-1 text-[10px] text-[#10B981]">{speedResult}</p>
+                )}
+              </div>
+
+              <div
+                onClick={() => setActiveDetail('devices')}
+                className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
+              >
+                <p className="text-xs font-bold text-white">Appareils connectés</p>
+                {stats.connected_devices.length === 0 ? (
+                  <p className="mt-2 text-[11px] text-zinc-400">
+                    Aucun appareil connecté
+                  </p>
+                ) : (
+                  <ul className="mt-1.5 space-y-1 text-[11px] text-zinc-300">
+                    {stats.connected_devices.map((dev) => (
+                      <li key={dev} className="truncate">
+                        • {dev}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
           </div>
         </div>
-      </div>
       )}
 
       {/* Pied de fenêtre */}

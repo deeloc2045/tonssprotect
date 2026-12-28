@@ -1507,20 +1507,29 @@ export default function App() {
 
       const detected: ThreatFinding[] = [];
       const cloudCandidates: ScannedFile[] = [];
+      const DOC_EXT = new Set(['pdf', 'docm', 'xlsm', 'txt']);
       const RISKY_EXT = new Set([
-        'exe', 'dmg', 'pkg', 'sh', 'command', 'apk', 'jar', 'py', 'php', 'js', 'ts', 'zip', 'rar', 'pdf', 'docm', 'xlsm', 'txt',
+        'exe', 'dmg', 'pkg', 'sh', 'command', 'apk', 'jar', 'py', 'php', 'js', 'ts', 'zip', 'rar',
+        ...(deepDocScan && scanModules.attachments !== false ? ['pdf', 'docm', 'xlsm', 'txt'] : []),
       ]);
 
-      for (const file of allFiles) {
-        if (file.local_suspicious) {
-          detected.push({
-            ...file,
-            threat_name: file.local_reason ?? 'Menace détectée localement',
-            risk: 'élevé',
-          });
-        } else {
+      if (mode === 'manuelle' || scanModules.malicious !== false) {
+        for (const file of allFiles) {
           const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-          if (RISKY_EXT.has(ext) || !file.name.includes('.')) {
+          if (
+            mode === 'rapide' &&
+            DOC_EXT.has(ext) &&
+            (!deepDocScan || scanModules.attachments === false)
+          ) {
+            continue;
+          }
+          if (file.local_suspicious) {
+            detected.push({
+              ...file,
+              threat_name: file.local_reason ?? 'Menace détectée localement',
+              risk: 'élevé',
+            });
+          } else if (RISKY_EXT.has(ext) || !file.name.includes('.')) {
             cloudCandidates.push(file);
           }
         }
@@ -1647,8 +1656,10 @@ export default function App() {
       await new Promise((r) => setTimeout(r, 420));
       if (cancelExecRef.current) return;
 
-      await invoke('empty_system_trash').catch(() => {});
-      setTrashInfo({ item_count: 0, size_mb: 0 });
+      if (scanModules.trash !== false && scanModules.system !== false) {
+        await invoke('empty_system_trash').catch(() => {});
+        setTrashInfo({ item_count: 0, size_mb: 0 });
+      }
       setDashboardExecStep('protection');
       setDashboardExecProgress(48);
 
@@ -1658,13 +1669,17 @@ export default function App() {
       setDashboardExecStep('performances');
       setDashboardPerfSubStep(0);
       setDashboardExecProgress(62);
-      await invoke('run_maintenance_task', { taskId: 'launch_services' }).catch(() => {});
+      if (scanModules.performance !== false) {
+        await invoke('run_maintenance_task', { taskId: 'launch_services' }).catch(() => {});
+      }
       await new Promise((r) => setTimeout(r, 450));
       if (cancelExecRef.current) return;
 
       setDashboardPerfSubStep(1);
       setDashboardExecProgress(78);
-      await invoke('run_maintenance_task', { taskId: 'dns_flush' }).catch(() => {});
+      if (scanModules.performance !== false) {
+        await invoke('run_maintenance_task', { taskId: 'dns_flush' }).catch(() => {});
+      }
       await new Promise((r) => setTimeout(r, 420));
       if (cancelExecRef.current) return;
 
@@ -1706,7 +1721,13 @@ export default function App() {
 
   async function runQuickSystemScan() {
     try {
-      const paths = await invoke<string[]>('get_quick_scan_paths');
+      const rawPaths = await invoke<string[]>('get_quick_scan_paths');
+      const paths = rawPaths.filter((p) => {
+        const lower = p.toLowerCase();
+        if (systemSubItems.downloads === false && lower.endsWith('downloads')) return false;
+        if (systemSubItems.user_cache === false && lower.includes('library/caches')) return false;
+        return true;
+      });
       if (paths.length === 0) {
         setScanError('Aucun dossier système accessible pour l’analyse rapide.');
         setTab('scan');
