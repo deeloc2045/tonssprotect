@@ -430,6 +430,8 @@ export default function App() {
   const [uninstallSortAsc, setUninstallSortAsc] = useState(true);
   const [telescopeTargetLabel, setTelescopeTargetLabel] = useState('Disque principal');
   const [telescopeDropdownOpen, setTelescopeDropdownOpen] = useState(false);
+  const [telescopeProgress, setTelescopeProgress] = useState(0);
+  const cancelTelescopeRef = useRef(false);
 
   const [trashInfo, setTrashInfo] = useState<TrashInfo>({ item_count: 0, size_mb: 0 });
   const [trashAnalyzed, setTrashAnalyzed] = useState(false);
@@ -1318,10 +1320,18 @@ export default function App() {
   }
 
   async function loadTelescope() {
+    cancelTelescopeRef.current = false;
     setLoadingTelescope(true);
+    setTelescopeProgress(20);
     try {
       const report = await invoke<TelescopeReport>('get_system_telescope');
-      setTelescope(report);
+      setTelescopeProgress(75);
+      await new Promise((r) => setTimeout(r, 320));
+      if (!cancelTelescopeRef.current) {
+        setTelescope(report);
+        setTelescopeProgress(100);
+        if (soundEnabled) playChime('ok');
+      }
     } finally {
       setLoadingTelescope(false);
     }
@@ -4310,13 +4320,91 @@ export default function App() {
         {/* VUE : TÉLESCOPE */}
         {tab === 'telescope' && (
           <div key="telescope" className="tab-enter mx-auto max-w-4xl space-y-6">
-            <div
-              className="relative flex min-h-[480px] flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-8 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
-              style={{
-                background:
-                  'radial-gradient(circle at 72% 42%, rgba(16,185,129,0.28), transparent 55%), linear-gradient(155deg, rgba(5,150,105,0.42), rgba(15,23,42,0.88))',
-              }}
-            >
+            {loadingTelescope ? (
+              <div
+                className="relative flex min-h-[480px] flex-col items-center justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-8 text-center shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+                style={{
+                  background:
+                    'radial-gradient(circle at 50% 42%, rgba(16,185,129,0.28), transparent 55%), linear-gradient(155deg, rgba(5,150,105,0.42), rgba(15,23,42,0.88))',
+                }}
+              >
+                <div className="flex w-full items-center justify-between">
+                  <span className="w-24" />
+                  <span className="text-xs font-medium tracking-wide text-zinc-100/90">
+                    Télescope
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab('settings');
+                      setSettingsTab('assistant');
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
+                  >
+                    <Bot className="h-3.5 w-3.5 text-sky-300" />
+                    Assistant
+                  </button>
+                </div>
+
+                <div className="my-6 flex flex-col items-center space-y-5">
+                  <div className="flex h-44 w-44 items-center justify-center rounded-full border border-emerald-300/35 bg-gradient-to-br from-emerald-400 to-teal-600 shadow-[0_24px_60px_rgba(16,185,129,0.45)]">
+                    <Telescope className="h-24 w-24 animate-pulse text-white" />
+                  </div>
+                  <p className="max-w-lg truncate text-xs text-zinc-200/85">
+                    Inspection en cours : {telescopeTargetLabel}…
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <div className="relative flex h-24 w-24 items-center justify-center">
+                    <svg className="h-24 w-24 -rotate-90" viewBox="0 0 96 96">
+                      <circle
+                        cx="48"
+                        cy="48"
+                        r="43"
+                        fill="none"
+                        stroke="rgba(255,255,255,0.18)"
+                        strokeWidth="4"
+                      />
+                      <circle
+                        cx="48"
+                        cy="48"
+                        r="43"
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        strokeDasharray={2 * Math.PI * 43}
+                        strokeDashoffset={
+                          2 * Math.PI * 43 * (1 - Math.min(100, Math.max(0, telescopeProgress)) / 100)
+                        }
+                        className="transition-all duration-300"
+                      />
+                    </svg>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cancelTelescopeRef.current = true;
+                        setLoadingTelescope(false);
+                      }}
+                      className="absolute flex h-[78px] w-[78px] items-center justify-center rounded-full bg-black/35 text-sm font-bold text-white backdrop-blur-md transition hover:scale-105 hover:bg-black/50 active:scale-95"
+                    >
+                      Arrêter
+                    </button>
+                  </div>
+                  <span className="text-xs font-semibold text-zinc-100/85">
+                    {telescopeProgress}%
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div
+                className="relative flex min-h-[480px] flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-8 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+                style={{
+                  background:
+                    'radial-gradient(circle at 72% 42%, rgba(16,185,129,0.28), transparent 55%), linear-gradient(155deg, rgba(5,150,105,0.42), rgba(15,23,42,0.88))',
+                }}
+              >
               <div className="flex w-full items-center justify-end">
                 <button
                   type="button"
@@ -4463,6 +4551,7 @@ export default function App() {
                 </button>
               </div>
             </div>
+            )}
 
             {telescope && (
               <div className="space-y-4">
