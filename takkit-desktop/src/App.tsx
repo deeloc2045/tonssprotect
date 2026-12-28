@@ -1045,6 +1045,76 @@ export default function App() {
     localStorage.setItem('takkit_threats_count', String(findings.length));
   }, [lastScanAt, findings.length]);
 
+  useEffect(() => {
+    const sendDesktopNotif = (key: string, title: string, body: string) => {
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const lastSent = Number(localStorage.getItem(`takkit_notif_${key}`) ?? '0');
+      if (Date.now() - lastSent < 3600_000) return;
+      localStorage.setItem(`takkit_notif_${key}`, String(Date.now()));
+      new Notification(title, { body });
+    };
+
+    const evaluateAlerts = async () => {
+      try {
+        const stats = await invoke<{ disk_free: string; ram_free: string }>('get_tray_system_stats');
+        const parseGb = (s: string) => {
+          const m = s.replace(',', '.').match(/([\d.]+)/);
+          return m ? Number(m[1]) : NaN;
+        };
+        const diskGb = parseGb(stats.disk_free);
+        const diskLimit = parseGb(notifPrefs.diskThreshold);
+        if (!Number.isNaN(diskGb) && !Number.isNaN(diskLimit) && diskGb < diskLimit) {
+          sendDesktopNotif(
+            'disk',
+            'Takkit — Espace disque faible',
+            `Il reste ${stats.disk_free} sur votre disque (seuil : ${notifPrefs.diskThreshold}).`
+          );
+        }
+
+        const ramGb = parseGb(stats.ram_free);
+        if (notifPrefs.lowRamAlert && !Number.isNaN(ramGb) && ramGb < 1.5) {
+          sendDesktopNotif(
+            'ram',
+            'Takkit — Mémoire vive faible',
+            `Mémoire disponible : ${stats.ram_free}. Pensez à libérer de la RAM.`
+          );
+        }
+
+        const trash = await invoke<TrashInfo>('inspect_system_trash');
+        const trashLimitGb = parseGb(notifPrefs.trashThreshold);
+        if (!Number.isNaN(trashLimitGb) && trash.size_mb / 1024 > trashLimitGb) {
+          sendDesktopNotif(
+            'trash',
+            'Takkit — Corbeille volumineuse',
+            `Votre corbeille contient ${trash.size_mb} Mo (seuil : ${notifPrefs.trashThreshold}).`
+          );
+        }
+
+        if (notifyReminders) {
+          const lastScan = Number(localStorage.getItem('takkit_last_auto_scan') ?? '0');
+          const freqMs =
+            notifPrefs.remindFreq === 'Tous les jours'
+              ? 86_400_000
+              : notifPrefs.remindFreq === 'Tous les mois'
+                ? 30 * 86_400_000
+                : 7 * 86_400_000;
+          if (Date.now() - lastScan >= freqMs) {
+            sendDesktopNotif(
+              'reminder',
+              'Takkit — Rappel d’analyse',
+              'Pensez à lancer une analyse intelligente pour vérifier votre appareil.'
+            );
+          }
+        }
+      } catch {
+        // ignore background notification errors
+      }
+    };
+
+    const timer = setInterval(evaluateAlerts, 120_000);
+    return () => clearInterval(timer);
+  }, [notifyReminders, notifPrefs]);
+
   async function handleCheckLink() {
     if (!linkInput.trim()) return;
     setCheckingLink(true);
@@ -6184,7 +6254,13 @@ export default function App() {
                           <input
                             type="checkbox"
                             checked={notifyReminders}
-                            onChange={(e) => setNotifyReminders(e.target.checked)}
+                            onChange={(e) => {
+                              const next = e.target.checked;
+                              setNotifyReminders(next);
+                              if (next && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+                                Notification.requestPermission().catch(() => {});
+                              }
+                            }}
                             className="h-4 w-4 accent-[#F59E0B]"
                           />
                           <span>Me rappeler régulièrement de lancer une analyse intelligente</span>
@@ -6206,7 +6282,13 @@ export default function App() {
                         <input
                           type="checkbox"
                           checked={notifyThreats}
-                          onChange={(e) => setNotifyThreats(e.target.checked)}
+                          onChange={(e) => {
+                            const next = e.target.checked;
+                            setNotifyThreats(next);
+                            if (next && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+                              Notification.requestPermission().catch(() => {});
+                            }
+                          }}
                           className="h-4 w-4 accent-[#F59E0B]"
                         />
                         <span>M’avertir dès qu’un virus, lien ou document suspect est bloqué</span>
