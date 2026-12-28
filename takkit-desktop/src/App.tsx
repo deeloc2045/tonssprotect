@@ -416,6 +416,10 @@ export default function App() {
   const [privacyCheckedPaths, setPrivacyCheckedPaths] = useState<string[]>([]);
   const [privacySearch, setPrivacySearch] = useState('');
   const cancelPrivacyRef = useRef(false);
+  const [optCategory, setOptCategory] = useState<'login' | 'heavy' | 'agents' | 'hung'>('login');
+  const [optSearch, setOptSearch] = useState('');
+  const [optSelectedAgents, setOptSelectedAgents] = useState<string[]>([]);
+  const [optSelectedProcs, setOptSelectedProcs] = useState<number[]>([]);
 
   const [trashInfo, setTrashInfo] = useState<TrashInfo>({ item_count: 0, size_mb: 0 });
   const [trashAnalyzed, setTrashAnalyzed] = useState(false);
@@ -4106,125 +4110,259 @@ export default function App() {
               const totalItems =
                 (optimization?.launch_agents.length ?? 0) +
                 (optimization?.processes.length ?? 0);
-              return (
-                <>
-                  <ModuleHero
-                    title="Optimisation"
-                    subtitle="Améliorez les performances de votre Mac en prenant le contrôle des processus exécutés."
-                    features={[
-                      {
-                        icon: SlidersHorizontal,
-                        title: 'Gérez les agents de lancement',
-                        desc: 'Gardez le contrôle des applications complémentaires lancées au démarrage de votre Mac.',
-                      },
-                      {
-                        icon: Sparkles,
-                        title: 'Prenez le contrôle des processus exécutés',
-                        desc: 'Fermez les processus gourmands en CPU/RAM pour n’exécuter que l’essentiel.',
-                      },
-                    ]}
-                    metaTop={`Éléments détectés : ${totalItems}`}
-                    metaBottom="Portée : ~/Library/LaunchAgents & Processus actifs"
-                    accentGlowClass="border-purple-500/35 bg-gradient-to-br from-purple-500/20 to-fuchsia-500/10 text-purple-300 shadow-[0_0_40px_rgba(168,85,247,0.2)]"
-                    emblem={<SlidersHorizontal className="h-20 w-20" />}
-                    secondaryAction={
+              return optimizationLoaded && optimization ? (
+                <div
+                  className="relative flex min-h-[500px] flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 25% 25%, rgba(168,85,247,0.22), transparent 55%), linear-gradient(155deg, rgba(109,40,217,0.36), rgba(30,41,59,0.88))',
+                  }}
+                >
+                  {/* Barre supérieure */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                    <button
+                      type="button"
+                      onClick={() => setOptimizationLoaded(false)}
+                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-black/25 hover:text-white"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                      Retour
+                    </button>
+                    <span className="text-xs font-medium tracking-wide text-zinc-100/90">
+                      Optimisation
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-300" />
+                        <input
+                          type="text"
+                          value={optSearch}
+                          onChange={(e) => setOptSearch(e.target.value)}
+                          placeholder="Rechercher"
+                          className="w-36 rounded-full border border-white/15 bg-black/25 py-1 pl-8 pr-3 text-xs text-white placeholder:text-zinc-400 focus:border-purple-400 focus:outline-none"
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={() => {
-                          if (!optimizationLoaded) {
-                            loadOptimization();
-                          }
-                          setOptimizationLoaded(true);
-                          document
-                            .getElementById('optimization-list')
-                            ?.scrollIntoView({ behavior: 'smooth' });
+                          setTab('settings');
+                          setSettingsTab('assistant');
                         }}
-                        className="rounded-xl bg-[#38BDF8] px-5 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/25 px-3 py-1 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
                       >
-                        Voir les {totalItems} éléments...
+                        <Bot className="h-3.5 w-3.5 text-sky-300" />
+                        Assistant
                       </button>
-                    }
-                  />
+                    </div>
+                  </div>
 
-                  {optimizationLoaded && optimization && (
-                    <div id="optimization-list" className="space-y-5">
-                      <div className="rounded-2xl border border-[#232836] bg-[#13161F] p-5">
-                        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-purple-300">
-                          Agents de lancement ({optimization.launch_agents.length})
+                  {/* Corps 2 colonnes */}
+                  <div className="my-4 grid flex-1 grid-cols-1 gap-5 md:grid-cols-[240px_1fr]">
+                    {/* Catégories gauche */}
+                    <div className="space-y-1.5 rounded-2xl border border-white/10 bg-black/20 p-2.5">
+                      {[
+                        {
+                          id: 'login' as const,
+                          label: 'Éléments d’ouverture',
+                          count: optimization.launch_agents.filter((a) => a.enabled).length,
+                        },
+                        {
+                          id: 'heavy' as const,
+                          label: 'Applications gourmandes',
+                          count: optimization.processes.length,
+                        },
+                        {
+                          id: 'agents' as const,
+                          label: 'Agents d’ouverture',
+                          count: optimization.launch_agents.length,
+                        },
+                        {
+                          id: 'hung' as const,
+                          label: 'Applications bloquées',
+                          count: optimization.processes.filter((p) => Number(p.cpu) > 60).length,
+                        },
+                      ].map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setOptCategory(cat.id)}
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition ${
+                            optCategory === cat.id
+                              ? 'bg-white/15 font-semibold text-white'
+                              : 'text-zinc-200 hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <span className="truncate">{cat.label}</span>
+                          <span className="text-[11px] text-zinc-300">{cat.count}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Détails droite */}
+                    <div className="flex flex-col rounded-2xl border border-white/10 bg-black/20 p-5 text-left">
+                      <div className="mb-4">
+                        <h2 className="text-xl font-bold text-white">
+                          {optCategory === 'login'
+                            ? 'Éléments d’ouverture'
+                            : optCategory === 'heavy'
+                              ? 'Applications gourmandes'
+                              : optCategory === 'agents'
+                                ? 'Agents d’ouverture'
+                                : 'Applications bloquées'}
                         </h2>
-                        {optimization.launch_agents.length === 0 ? (
-                          <p className="text-xs text-zinc-500">
-                            Aucun LaunchAgent utilisateur trouvé.
-                          </p>
-                        ) : (
-                          <div className="divide-y divide-[#232836]">
-                            {optimization.launch_agents.map((agent) => (
-                              <div
-                                key={agent.path}
-                                className="flex items-center justify-between py-2.5 text-xs"
-                              >
-                                <div className="min-w-0">
-                                  <p className="truncate font-semibold text-white">
-                                    {agent.name}
-                                  </p>
-                                  <p className="truncate font-mono text-[11px] text-zinc-500">
-                                    {agent.path}
-                                  </p>
-                                </div>
-                                <button
-                                  type="button"
-                                  disabled={busyPath === agent.path}
-                                  onClick={() => handleToggleAgent(agent)}
-                                  className={`ml-3 shrink-0 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition ${
-                                    agent.enabled
-                                      ? 'border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-                                      : 'border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]'
-                                  }`}
-                                >
-                                  {agent.enabled ? 'Désactiver' : 'Réactiver'}
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+                          {optCategory === 'login' || optCategory === 'agents'
+                            ? 'Gérez la liste des applications et agents qui s’ouvrent automatiquement au démarrage de votre session.'
+                            : 'Prenez le contrôle des processus actifs consommant le plus de processeur ou de mémoire.'}
+                        </p>
                       </div>
 
-                      <div className="rounded-2xl border border-[#232836] bg-[#13161F] p-5">
-                        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                          Processus actifs ({optimization.processes.length})
-                        </h2>
-                        <div className="divide-y divide-[#232836]">
-                          {optimization.processes.map((proc) => (
-                            <div
-                              key={proc.pid}
-                              className="flex items-center justify-between py-2.5 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <p className="truncate font-semibold text-white">
-                                  {proc.name}{' '}
-                                  <span className="font-mono text-[11px] text-zinc-500">
-                                    (PID {proc.pid})
-                                  </span>
-                                </p>
-                                <p className="font-mono text-[11px] text-zinc-400">
-                                  CPU: {proc.cpu}% · RAM: {proc.mem}%
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={busyPath === String(proc.pid)}
-                                onClick={() => handleQuitProcess(proc)}
-                                className="ml-3 shrink-0 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[11px] font-medium text-red-400 hover:bg-red-500/20"
-                              >
-                                Quitter
-                              </button>
-                            </div>
-                          ))}
-                        </div>
+                      <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                        {(optCategory === 'login' || optCategory === 'agents'
+                          ? optimization.launch_agents
+                              .filter((a) => (optCategory === 'login' ? a.enabled : true))
+                              .filter((a) =>
+                                a.name.toLowerCase().includes(optSearch.trim().toLowerCase())
+                              )
+                              .map((agent) => {
+                                const checked = optSelectedAgents.includes(agent.path);
+                                return (
+                                  <div
+                                    key={agent.path}
+                                    className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-xs"
+                                  >
+                                    <label className="flex min-w-0 cursor-pointer items-center gap-2.5">
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() =>
+                                          setOptSelectedAgents((prev) =>
+                                            prev.includes(agent.path)
+                                              ? prev.filter((p) => p !== agent.path)
+                                              : [...prev, agent.path]
+                                          )
+                                        }
+                                        className="h-3.5 w-3.5 accent-purple-500"
+                                      />
+                                      <span className="truncate font-medium text-white">
+                                        {agent.name}
+                                      </span>
+                                    </label>
+                                    <span className="flex items-center gap-1.5 text-[11px] font-medium">
+                                      <span
+                                        className={`h-2 w-2 rounded-full ${
+                                          agent.enabled ? 'bg-emerald-400' : 'bg-zinc-500'
+                                        }`}
+                                      />
+                                      <span className="text-zinc-200">
+                                        {agent.enabled ? 'Activé' : 'Désactivé'}
+                                      </span>
+                                    </span>
+                                  </div>
+                                );
+                              })
+                          : optimization.processes
+                              .filter((p) =>
+                                optCategory === 'hung' ? Number(p.cpu) > 60 : true
+                              )
+                              .filter((p) =>
+                                p.name.toLowerCase().includes(optSearch.trim().toLowerCase())
+                              )
+                              .map((proc) => {
+                                const checked = optSelectedProcs.includes(proc.pid);
+                                return (
+                                  <div
+                                    key={proc.pid}
+                                    className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-xs"
+                                  >
+                                    <label className="flex min-w-0 cursor-pointer items-center gap-2.5">
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() =>
+                                          setOptSelectedProcs((prev) =>
+                                            prev.includes(proc.pid)
+                                              ? prev.filter((id) => id !== proc.pid)
+                                              : [...prev, proc.pid]
+                                          )
+                                        }
+                                        className="h-3.5 w-3.5 accent-purple-500"
+                                      />
+                                      <span className="truncate font-medium text-white">
+                                        {proc.name}
+                                      </span>
+                                    </label>
+                                    <span className="text-[11px] text-zinc-300">
+                                      CPU {proc.cpu}% · RAM {proc.mem}%
+                                    </span>
+                                  </div>
+                                );
+                              }))}
                       </div>
                     </div>
-                  )}
-                </>
+                  </div>
+
+                  {/* Bouton circulaire Exécuter */}
+                  <div className="flex justify-center pt-2">
+                    <button
+                      type="button"
+                      disabled={
+                        (optSelectedAgents.length === 0 && optSelectedProcs.length === 0) ||
+                        busyPath !== null
+                      }
+                      onClick={async () => {
+                        for (const p of optSelectedAgents) {
+                          const ag = optimization.launch_agents.find((a) => a.path === p);
+                          if (ag) await handleToggleAgent(ag);
+                        }
+                        for (const pid of optSelectedProcs) {
+                          const pr = optimization.processes.find((x) => x.pid === pid);
+                          if (pr) await handleQuitProcess(pr);
+                        }
+                        setOptSelectedAgents([]);
+                        setOptSelectedProcs([]);
+                      }}
+                      className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-white/25 bg-black/35 text-xs font-bold text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:border-purple-400 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Exécuter
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <ModuleHero
+                  title="Optimisation"
+                  subtitle="Améliorez les performances de votre appareil en prenant le contrôle des processus exécutés."
+                  features={[
+                    {
+                      icon: SlidersHorizontal,
+                      title: 'Gérez les agents de lancement',
+                      desc: 'Gardez le contrôle des applications complémentaires lancées au démarrage.',
+                    },
+                    {
+                      icon: Sparkles,
+                      title: 'Prenez le contrôle des processus exécutés',
+                      desc: 'Fermez les processus gourmands pour n’exécuter que l’essentiel.',
+                    },
+                  ]}
+                  metaTop={`Éléments détectés : ${totalItems}`}
+                  metaBottom="Portée : Agents de démarrage & Processus actifs"
+                  accentGlowClass="border-purple-500/35 bg-gradient-to-br from-purple-500/20 to-fuchsia-500/10 text-purple-300 shadow-[0_0_40px_rgba(168,85,247,0.2)]"
+                  emblem={<SlidersHorizontal className="h-20 w-20" />}
+                  secondaryAction={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!optimizationLoaded) {
+                          loadOptimization();
+                        }
+                        setOptimizationLoaded(true);
+                      }}
+                      className="rounded-xl bg-[#38BDF8] px-5 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
+                    >
+                      Voir les {totalItems} éléments...
+                    </button>
+                  }
+                />
               );
             })()}
           </div>
