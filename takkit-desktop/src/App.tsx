@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
-import { open } from '@tauri-apps/plugin-dialog';
 import {
+  invoke,
+  listen,
+  openDialog as open,
+  getClientDeviceType,
+  getClientPlatform,
+} from './bridge';
+import {
+  Menu,
+  X,
   ShieldCheck,
   ShieldAlert,
   FolderSearch,
@@ -398,6 +404,7 @@ export default function App() {
   }, [scanHistory]);
 
   const [findings, setFindings] = useState<ThreatFinding[]>([]);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [quarantined, setQuarantined] = useState<QuarantineRecord[]>([]);
   const [quarantineQuery, setQuarantineQuery] = useState('');
   const [cloudStatus, setCloudStatus] = useState<'connected' | 'checking' | 'offline'>('checking');
@@ -850,8 +857,8 @@ export default function App() {
           password: loginPassword,
           mode: 'login',
           device_id: deviceId,
-          device_type: 'computer',
-          platform: navigator.platform.toLowerCase().includes('win') ? 'windows' : 'macos',
+          device_type: getClientDeviceType(),
+          platform: getClientPlatform(),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -935,7 +942,7 @@ export default function App() {
         body: JSON.stringify({
           device_id: deviceId,
           email: subEmail.trim().toLowerCase(),
-          platform: navigator.platform.toLowerCase().includes('win') ? 'windows' : 'macos',
+          platform: getClientPlatform(),
           app_version: '1.0.0',
           scanned_count: scannedCount,
           threats_found: findings.length,
@@ -1773,7 +1780,7 @@ export default function App() {
           body: JSON.stringify({
             device_id: deviceId,
             email: subEmail.trim().toLowerCase() || null,
-            platform: navigator.platform.toLowerCase().includes('win') ? 'windows' : 'macos',
+            platform: getClientPlatform(),
             scan_mode: mode === 'rapide' ? 'Rapide' : 'Manuelle',
             target: label,
             scanned_count: allFiles.length,
@@ -2065,9 +2072,54 @@ export default function App() {
   ];
 
   return (
-    <div className="glass-canvas flex h-screen w-screen overflow-hidden text-[#F8FAFC]">
-      {/* Barre latérale gauche fixe (220px) */}
-      <aside className="glass-panel flex w-[220px] shrink-0 flex-col justify-between border-r border-white/[0.08]">
+    <div className="glass-canvas flex h-screen w-screen flex-col overflow-hidden text-[#F8FAFC] md:flex-row">
+      {/* Barre supérieure mobile (APK / petits écrans) */}
+      <header className="glass-panel flex items-center justify-between border-b border-white/[0.08] px-4 py-3 md:hidden">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen((v) => !v)}
+            aria-label="Menu"
+            className="rounded-lg border border-white/10 bg-white/[0.05] p-1.5 text-zinc-200 hover:bg-white/10"
+          >
+            {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+          <img
+            src="./logo-takkit.svg"
+            alt="Logo Takkit Antivirus"
+            className="h-7 w-7 shrink-0 object-contain"
+          />
+          <div>
+            <p className="text-sm font-bold leading-none text-white">Takkit</p>
+            <p className="text-[10px] text-zinc-400">TonssProtect Engine</p>
+          </div>
+        </div>
+        {isProtected ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/35 bg-[#10B981]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#10B981]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+            {t.protected}
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EF4444]/40 bg-[#EF4444]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#EF4444]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
+            {findings.length} {t.alerts}
+          </span>
+        )}
+      </header>
+
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-xs md:hidden"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
+
+      {/* Barre latérale gauche fixe (220px) / tiroir mobile */}
+      <aside
+        className={`glass-panel fixed inset-y-0 left-0 z-40 flex w-[235px] shrink-0 flex-col justify-between border-r border-white/[0.08] transition-transform duration-200 md:static md:w-[220px] md:translate-x-0 ${
+          mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="border-b border-[#232836] px-4 py-4">
             <div className="flex items-center gap-3">
@@ -2129,7 +2181,10 @@ export default function App() {
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setTab(item.id)}
+                        onClick={() => {
+                          setTab(item.id);
+                          setMobileNavOpen(false);
+                        }}
                         className={`flex w-full items-center justify-between rounded-r-lg border-l-2 px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 ${
                           active
                             ? 'border-l-[#E11D48] bg-[#E11D48]/10 text-white'
@@ -2238,7 +2293,7 @@ export default function App() {
       </aside>
 
       {/* Zone principale droite */}
-      <main className="flex-1 overflow-y-auto bg-transparent p-7">
+      <main className="flex-1 overflow-y-auto bg-transparent p-4 md:p-7">
         {/* MODAL CONNEXION COMPTE TAKKIT (POUR CHARGER ABONNEMENT MENSUEL / ANNUEL) */}
         {showLoginModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">

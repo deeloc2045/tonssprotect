@@ -94,6 +94,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build Takkit UI for Android WebView
+        run: |
+          cd takkit-desktop
+          npm ci || npm install
+          npm run build
+          cd ..
+          rm -rf takkit-android/app/src/main/assets
+          mkdir -p takkit-android/app/src/main/assets
+          cp -r takkit-desktop/dist/* takkit-android/app/src/main/assets/
+
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
