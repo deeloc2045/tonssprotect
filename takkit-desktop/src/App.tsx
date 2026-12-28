@@ -1157,8 +1157,12 @@ export default function App() {
     {
       id: 'dns_flush',
       title: 'Vider le cache DNS',
-      desc: 'Réinitialise le cache de résolution réseau pour corriger les lenteurs ou erreurs de connexion.',
-      tips: ['Des sites web refusent de charger', 'Vous venez de changer de réseau Wi-Fi ou VPN'],
+      desc: 'Votre système conserve un cache local des adresses réseau résolues pendant une durée définie. Réinitialisez-le immédiatement après un changement de réseau ou de serveur.',
+      tips: [
+        'Impossibilité de se connecter à certains sites Web',
+        'Ralentissements aléatoires du réseau',
+        'À utiliser si des problèmes similaires surviennent',
+      ],
     },
     {
       id: 'font_cache',
