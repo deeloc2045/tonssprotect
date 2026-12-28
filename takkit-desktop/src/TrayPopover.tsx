@@ -40,14 +40,26 @@ export default function TrayPopover() {
   const [speedResult, setSpeedResult] = useState<string | null>(null);
   const [cloudOk, setCloudOk] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
-  const [activeDetail, setActiveDetail] = useState<'none' | 'protection' | 'disk' | 'memory' | 'battery'>('none');
+  const [activeDetail, setActiveDetail] = useState<'none' | 'protection' | 'disk' | 'memory' | 'battery' | 'cpu'>('none');
   const [lastDbUpdate, setLastDbUpdate] = useState<string>('Aujourd’hui');
-  const [heavyProcs, setHeavyProcs] = useState<Array<{ pid: number; name: string; mem: string }>>([]);
+  const [heavyProcs, setHeavyProcs] = useState<Array<{ pid: number; name: string; mem: string; cpu?: string }>>([]);
 
   async function loadMemoryDetails() {
     setActiveDetail('memory');
     try {
-      const data = await invoke<{ processes: Array<{ pid: number; name: string; mem: string }> }>(
+      const data = await invoke<{ processes: Array<{ pid: number; name: string; mem: string; cpu: string }> }>(
+        'list_optimization_items'
+      );
+      setHeavyProcs(data.processes.slice(0, 5));
+    } catch {
+      setHeavyProcs([]);
+    }
+  }
+
+  async function loadCpuDetails() {
+    setActiveDetail('cpu');
+    try {
+      const data = await invoke<{ processes: Array<{ pid: number; name: string; mem: string; cpu: string }> }>(
         'list_optimization_items'
       );
       setHeavyProcs(data.processes.slice(0, 5));
@@ -620,6 +632,131 @@ export default function TrayPopover() {
             </div>
           </div>
         </div>
+      ) : activeDetail === 'cpu' ? (
+        <div className="flex flex-1 flex-col justify-between space-y-3 overflow-y-auto pr-0.5">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setActiveDetail('none')}
+              className="text-xs font-semibold text-zinc-300 transition hover:text-white"
+            >
+              ← Processeur
+            </button>
+            <span className="text-[11px] font-semibold text-amber-300">
+              {stats.cpu_load}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-[#232836] bg-[#181B26] p-3.5">
+            <div
+              className="relative flex h-24 flex-1 items-end overflow-hidden rounded-lg border border-white/10 p-1"
+              style={{
+                backgroundImage:
+                  'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
+                backgroundSize: '16px 16px',
+                backgroundColor: 'rgba(15, 23, 42, 0.7)',
+              }}
+            >
+              <svg className="h-16 w-full" viewBox="0 0 180 60" preserveAspectRatio="none">
+                <polyline
+                  fill="none"
+                  stroke="#60A5FA"
+                  strokeWidth="2"
+                  points="0,45 25,38 50,42 75,26 100,34 125,29 150,36 180,22"
+                />
+                <polyline
+                  fill="none"
+                  stroke="#FB7185"
+                  strokeWidth="2"
+                  points="0,52 25,48 50,50 75,40 100,46 125,43 150,48 180,38"
+                />
+              </svg>
+            </div>
+            <div className="space-y-1.5 text-[11px]">
+              <div>
+                <p className="font-bold text-white">{stats.cpu_load}</p>
+                <p className="text-[10px] text-zinc-400">Charge totale</p>
+              </div>
+              <div className="flex items-center gap-1.5 text-zinc-300">
+                <span className="h-2 w-2 rounded-full bg-blue-400" />
+                <span>Utilisateur</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-zinc-300">
+                <span className="h-2 w-2 rounded-full bg-rose-400" />
+                <span>Système</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <p className="text-xs font-bold text-white">Activité</p>
+                <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+                  Redémarrez de temps en temps pour garder un système fluide.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('nav_maintenance')}
+                className="mt-2 text-right text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                En savoir plus ↗
+              </button>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">Température</span>
+                  <span className="text-[11px] font-semibold text-amber-300">Normale</span>
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+                  Valeurs conformes pour la charge actuelle.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('nav_optimization')}
+                className="mt-2 text-right text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                En savoir plus ↗
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+            <p className="mb-2 text-xs font-bold text-white">Processus gourmands</p>
+            {heavyProcs.length === 0 ? (
+              <p className="text-[11px] text-zinc-400">Charge processeur normale.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {heavyProcs.map((proc) => (
+                  <div
+                    key={proc.pid}
+                    className="flex items-center justify-between text-[11px]"
+                  >
+                    <span className="truncate text-zinc-200">{proc.name}</span>
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      <span className="text-amber-300">{proc.cpu ?? proc.mem}%</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await invoke('quit_process', { pid: proc.pid }).catch(() => {});
+                          setHeavyProcs((prev) => prev.filter((p) => p.pid !== proc.pid));
+                          refresh();
+                        }}
+                        className="font-semibold text-white hover:text-rose-300"
+                      >
+                        Quitter
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       ) : (
       <div className="space-y-4 overflow-y-auto pr-0.5">
         {/* Recommandations */}
@@ -786,7 +923,10 @@ export default function TrayPopover() {
               <p className="mt-1 text-[11px] text-zinc-400">État normal</p>
             </div>
 
-            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+            <div
+              onClick={loadCpuDetails}
+              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-amber-400/40"
+            >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Cpu className="h-4 w-4 text-zinc-300" />
