@@ -4307,52 +4307,131 @@ export default function App() {
 
         {/* VUE : TÉLESCOPE */}
         {tab === 'telescope' && (
-          <div key="telescope" className="tab-enter mx-auto max-w-5xl space-y-6">
-            <ModuleHero
-              title="Télescope Système"
-              subtitle="Observez les ports TCP en écoute, les agents de démarrage et les processus actifs."
-              features={[
-                {
-                  icon: Telescope,
-                  title: 'Inspection réseau & processus',
-                  desc: 'Repérez immédiatement un service inconnu ou un port ouvert suspect.',
-                },
-                {
-                  icon: Lock,
-                  title: 'Agents de persistance',
-                  desc: 'Liste tous les LaunchAgents configurés sur votre Mac.',
-                },
-              ]}
-              metaTop={`État : ${telescope ? 'Données chargées' : 'En attente d’inspection'}`}
-              metaBottom="Outils natifs : lsof, ps, LaunchAgents"
-              accentGlowClass="border-violet-500/35 bg-violet-500/10 text-violet-400"
-              emblem={<Telescope className="h-20 w-20" />}
-              actionLabel={loadingTelescope ? '...' : 'Explorer'}
-              actionDisabled={loadingTelescope}
-              onAction={loadTelescope}
-            />
+          <div key="telescope" className="tab-enter mx-auto max-w-4xl space-y-6">
+            <div
+              className="relative flex min-h-[480px] flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-8 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+              style={{
+                background:
+                  'radial-gradient(circle at 72% 42%, rgba(16,185,129,0.28), transparent 55%), linear-gradient(155deg, rgba(5,150,105,0.42), rgba(15,23,42,0.88))',
+              }}
+            >
+              <div className="flex w-full items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('settings');
+                    setSettingsTab('assistant');
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
+                >
+                  <Bot className="h-3.5 w-3.5 text-sky-300" />
+                  Assistant
+                </button>
+              </div>
+
+              <div className="my-4 grid grid-cols-1 items-center gap-8 md:grid-cols-12">
+                <div className="space-y-6 text-left md:col-span-7">
+                  <div>
+                    <h1 className="text-3xl font-bold tracking-tight text-white">
+                      Télescope
+                    </h1>
+                    <p className="mt-1.5 text-sm text-zinc-100/85">
+                      Comparez de façon visuelle la taille de vos dossiers et fichiers, et procédez à un nettoyage rapide.
+                    </p>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3.5">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/25 text-emerald-300">
+                        <Telescope className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-white">
+                          Vue d’ensemble instantanée de la taille
+                        </p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-zinc-200/80">
+                          Parcourez votre espace de stockage en regardant quels éléments occupent le plus d’espace.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-3.5">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/25 text-emerald-300">
+                        <Sparkles className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-white">
+                          Prise de décision rapide
+                        </p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-zinc-200/80">
+                          Ne perdez pas de temps à vérifier la taille des éléments que vous envisagez de supprimer.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3.5 rounded-2xl border border-white/15 bg-black/25 p-3.5 backdrop-blur-md">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-zinc-200">
+                      <HardDrive className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-white">
+                          Disque principal
+                        </span>
+                        <span className="text-[11px] text-zinc-300">
+                          {trashInfo.size_mb > 0
+                            ? `${trashInfo.size_mb} Mo récupérables`
+                            : 'Prêt pour l’analyse'}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                        <div className="h-full w-4/5 rounded-full bg-gradient-to-r from-emerald-400 to-amber-400" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-center md:col-span-5">
+                  <div className="flex h-48 w-48 items-center justify-center rounded-full border border-emerald-300/35 bg-gradient-to-br from-emerald-400 to-teal-600 shadow-[0_24px_60px_rgba(16,185,129,0.45)]">
+                    <Telescope className="h-24 w-24 text-white" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-center pt-2">
+                <button
+                  type="button"
+                  disabled={loadingTelescope}
+                  onClick={loadTelescope}
+                  className="flex h-22 w-22 items-center justify-center rounded-full border-2 border-[#38BDF8] bg-black/35 px-5 py-5 text-xs font-bold text-white shadow-[0_0_28px_rgba(56,189,248,0.45)] backdrop-blur-md transition hover:scale-105 disabled:opacity-50"
+                >
+                  {loadingTelescope ? '...' : 'Analyser'}
+                </button>
+              </div>
+            </div>
 
             {telescope && (
               <div className="space-y-4">
                 <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
                   <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-amber-400">
-                    Ports TCP en écoute ({telescope.active_connections.length})
+                    Connexions actives ({telescope.active_connections.length})
                   </h2>
                   <pre className="max-h-44 overflow-auto font-mono text-[11px] text-zinc-300">
-                    {telescope.active_connections.join('\n') || 'Aucun port en écoute.'}
+                    {telescope.active_connections.join('\n') || 'Aucune connexion active.'}
                   </pre>
                 </div>
                 <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
                   <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#10B981]">
-                    LaunchAgents ({telescope.launch_agents.length})
+                    Éléments de démarrage ({telescope.launch_agents.length})
                   </h2>
                   <pre className="max-h-40 overflow-auto font-mono text-[11px] text-zinc-300">
-                    {telescope.launch_agents.join('\n') || 'Aucun LaunchAgent tiers.'}
+                    {telescope.launch_agents.join('\n') || 'Aucun élément tiers.'}
                   </pre>
                 </div>
                 <div className="rounded-xl border border-[#232836] bg-[#13161F] p-5">
                   <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                    Top Processus (CPU / RAM)
+                    Processus les plus actifs
                   </h2>
                   <pre className="max-h-44 overflow-auto font-mono text-[11px] text-zinc-300">
                     {telescope.top_processes.join('\n')}
