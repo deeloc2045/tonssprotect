@@ -1197,8 +1197,8 @@ export default function App() {
     {
       id: 'launch_services',
       title: 'Nettoyer les instantanés Time Machine',
-      desc: 'Nettoie les associations et anciens instantanés locaux pour récupérer de l’espace disque.',
-      tips: ['Espace disque faible malgré des suppressions', 'Nettoyage des références obsolètes'],
+      desc: 'Activez cette fonctionnalité pour réduire de façon avancée la taille de vos sauvegardes Time Machine, sans risque pour la qualité et la quantité des données réellement sauvegardées.',
+      tips: ['Utilisez cette fonctionnalité pour réduire la taille de vos sauvegardes'],
     },
   ];
 
