@@ -6907,9 +6907,13 @@ export default function App() {
                         </div>
 
                         <div className="mt-4 flex items-center justify-between">
-                          <span className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-[10px] font-semibold text-sky-300">
+                          <button
+                            type="button"
+                            onClick={verifyDiskAccess}
+                            className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-[10px] font-semibold text-sky-300 transition hover:bg-sky-500/30"
+                          >
                             Confidentialité & Sécurité
-                          </span>
+                          </button>
                           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#10B981] text-white shadow-[0_0_20px_rgba(16,185,129,0.45)]">
                             <CheckCircle2 className="h-6 w-6" />
                           </div>
