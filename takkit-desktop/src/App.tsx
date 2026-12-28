@@ -1090,7 +1090,7 @@ export default function App() {
           );
         }
 
-        if (notifyReminders) {
+        if (notifyReminders && !assistantSilent) {
           const lastScan = Number(localStorage.getItem('takkit_last_auto_scan') ?? '0');
           const freqMs =
             notifPrefs.remindFreq === 'Tous les jours'
@@ -1113,7 +1113,7 @@ export default function App() {
 
     const timer = setInterval(evaluateAlerts, 120_000);
     return () => clearInterval(timer);
-  }, [notifyReminders, notifPrefs]);
+  }, [notifyReminders, notifPrefs, assistantSilent]);
 
   async function handleCheckLink() {
     if (!linkInput.trim()) return;
@@ -6674,6 +6674,47 @@ export default function App() {
                           </p>
                         </div>
                       </label>
+
+                      <div className="rounded-xl border border-white/[0.1] bg-[#0B0D12]/80 p-4 space-y-3">
+                        <p className="text-xs font-bold text-white">
+                          Diagnostic rapide de l’Assistant
+                        </p>
+                        <p className="text-[11px] text-zinc-300">
+                          {findings.length > 0
+                            ? `⚠️ ${findings.length} menace(s) en attente d’action.`
+                            : trashInfo.size_mb > 50
+                              ? `🧹 ${trashInfo.size_mb} Mo peuvent être libérés dans votre corbeille.`
+                              : !strictFirewall
+                                ? '🛡️ Le pare-feu strict est en pause : réactivez-le pour bloquer les traceurs.'
+                                : '✅ Votre appareil est protégé et optimisé.'}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTab('dashboard');
+                              runQuickSystemScan();
+                            }}
+                            className="rounded-lg bg-[#E11D48] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#EF4444]"
+                          >
+                            Lancer une analyse
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTab('trash')}
+                            className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/10"
+                          >
+                            Vérifier la corbeille
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTab('firewall')}
+                            className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/10"
+                          >
+                            État du pare-feu
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}
