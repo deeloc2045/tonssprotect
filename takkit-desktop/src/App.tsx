@@ -45,6 +45,7 @@ import {
   Fingerprint,
   Gauge,
   ChevronLeft,
+  Hand,
 } from 'lucide-react';
 
 type SettingsTab =
@@ -406,6 +407,10 @@ export default function App() {
   const [privacyItems, setPrivacyItems] = useState<PrivacyItem[]>([]);
   const [privacyLoaded, setPrivacyLoaded] = useState(false);
   const [privacyMessage, setPrivacyMessage] = useState<string | null>(null);
+  const [privacyScanning, setPrivacyScanning] = useState(false);
+  const [privacyProgress, setPrivacyProgress] = useState(0);
+  const [privacyTarget, setPrivacyTarget] = useState('');
+  const cancelPrivacyRef = useRef(false);
 
   const [trashInfo, setTrashInfo] = useState<TrashInfo>({ item_count: 0, size_mb: 0 });
   const [trashAnalyzed, setTrashAnalyzed] = useState(false);
@@ -1174,10 +1179,29 @@ export default function App() {
   }
 
   async function loadPrivacy() {
+    cancelPrivacyRef.current = false;
     setPrivacyMessage(null);
-    const items = await invoke<PrivacyItem[]>('audit_privacy_items');
-    setPrivacyItems(items);
-    setPrivacyLoaded(true);
+    setPrivacyScanning(true);
+    setPrivacyProgress(18);
+    setPrivacyTarget('Safari & historiques de navigation');
+    try {
+      const items = await invoke<PrivacyItem[]>('audit_privacy_items');
+      const targets = items.length > 0 ? items.map((i) => i.label) : ['Caches système', 'Cookies & traceurs', 'Chrome / Brave'];
+      for (let i = 0; i < targets.length; i++) {
+        if (cancelPrivacyRef.current) return;
+        setPrivacyTarget(targets[i]);
+        setPrivacyProgress(30 + Math.round(((i + 1) / targets.length) * 65));
+        await new Promise((r) => setTimeout(r, 260));
+      }
+      if (!cancelPrivacyRef.current) {
+        setPrivacyItems(items);
+        setPrivacyLoaded(true);
+        setPrivacyProgress(100);
+        if (soundEnabled) playChime('ok');
+      }
+    } finally {
+      setPrivacyScanning(false);
+    }
   }
 
   async function handleClearPrivacy(item: PrivacyItem) {
@@ -3652,53 +3676,140 @@ export default function App() {
         {/* VUE : CONFIDENTIALITÉ */}
         {tab === 'privacy' && (
           <div key="privacy" className="tab-enter mx-auto max-w-4xl space-y-6">
-            <ModuleHero
-              title="Protection de la confidentialité"
-              subtitle="Effacez vos traces de navigation, caches système et journaux temporaires."
-              features={[
-                {
-                  icon: EyeOff,
-                  title: 'Caches et historiques',
-                  desc: 'Identifie les dossiers de caches et journaux accumulés sur votre session.',
-                },
-                {
-                  icon: ShieldCheck,
-                  title: 'Nettoyage sécurisé',
-                  desc: 'Libère l’espace disque tout en protégeant vos données personnelles.',
-                },
-              ]}
-              metaTop={`Zones analysées : ${privacyLoaded ? privacyItems.length : 'En attente'}`}
-              metaBottom={privacyMessage ?? 'Prêt pour l’audit de confidentialité'}
-              accentGlowClass="border-sky-500/35 bg-sky-500/10 text-sky-400"
-              emblem={<EyeOff className="h-20 w-20" />}
-              actionLabel="Analyser"
-              onAction={loadPrivacy}
-            />
-
-            {privacyLoaded && (
-              <div className="space-y-3">
-                {privacyItems.map((item) => (
-                  <div
-                    key={item.path}
-                    className="flex items-center justify-between rounded-xl border border-[#232836] bg-[#13161F] p-5"
+            {privacyScanning ? (
+              <div
+                className="relative flex min-h-[480px] flex-col items-center justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-8 text-center shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+                style={{
+                  background:
+                    'radial-gradient(circle at 50% 25%, rgba(236,72,153,0.22), transparent 58%), linear-gradient(155deg, rgba(190,24,93,0.38), rgba(30,41,59,0.84))',
+                }}
+              >
+                <div className="flex w-full items-center justify-between">
+                  <span className="w-24" />
+                  <span className="text-xs font-medium tracking-wide text-zinc-100/90">
+                    Confidentialité
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab('settings');
+                      setSettingsTab('assistant');
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
                   >
-                    <div>
-                      <p className="text-sm font-semibold text-white">{item.label}</p>
-                      <p className="font-mono text-xs text-zinc-500">
-                        {item.path} · {item.size_mb} Mo
-                      </p>
-                    </div>
+                    <Bot className="h-3.5 w-3.5 text-sky-300" />
+                    Assistant
+                  </button>
+                </div>
+
+                <div className="my-6 flex flex-col items-center space-y-5">
+                  <div className="flex h-36 w-36 items-center justify-center rounded-[38px] border border-pink-300/30 bg-gradient-to-b from-pink-400 to-rose-600 shadow-[0_20px_50px_rgba(236,72,153,0.45)]">
+                    <Hand className="h-20 w-20 animate-pulse text-white" />
+                  </div>
+                  <div className="space-y-2">
+                    <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
+                      Recherche d’éléments confidentiels…
+                    </h1>
+                    <p className="mx-auto max-w-lg truncate text-xs text-zinc-200/85">
+                      {privacyTarget || 'Caches, cookies et traces de navigation…'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <div className="relative flex h-24 w-24 items-center justify-center">
+                    <svg className="h-24 w-24 -rotate-90" viewBox="0 0 96 96">
+                      <circle
+                        cx="48"
+                        cy="48"
+                        r="43"
+                        fill="none"
+                        stroke="rgba(255,255,255,0.18)"
+                        strokeWidth="4"
+                      />
+                      <circle
+                        cx="48"
+                        cy="48"
+                        r="43"
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        strokeDasharray={2 * Math.PI * 43}
+                        strokeDashoffset={
+                          2 * Math.PI * 43 * (1 - Math.min(100, Math.max(0, privacyProgress)) / 100)
+                        }
+                        className="transition-all duration-300"
+                      />
+                    </svg>
                     <button
                       type="button"
-                      disabled={busyPath === item.path}
-                      onClick={() => handleClearPrivacy(item)}
-                      className="rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white hover:bg-[#EF4444]"
+                      onClick={() => {
+                        cancelPrivacyRef.current = true;
+                        setPrivacyScanning(false);
+                      }}
+                      className="absolute flex h-[78px] w-[78px] items-center justify-center rounded-full bg-black/35 text-sm font-bold text-white backdrop-blur-md transition hover:scale-105 hover:bg-black/50 active:scale-95"
                     >
-                      Nettoyer
+                      Arrêter
                     </button>
                   </div>
-                ))}
+                  <span className="text-xs font-semibold text-zinc-100/85">
+                    {privacyProgress}%
+                  </span>
+                </div>
               </div>
+            ) : (
+              <>
+                <ModuleHero
+                  title="Protection de la confidentialité"
+                  subtitle="Effacez vos traces de navigation, caches système et journaux temporaires."
+                  features={[
+                    {
+                      icon: EyeOff,
+                      title: 'Caches et historiques',
+                      desc: 'Identifie les dossiers de caches et journaux accumulés sur votre session.',
+                    },
+                    {
+                      icon: ShieldCheck,
+                      title: 'Nettoyage sécurisé',
+                      desc: 'Libère l’espace disque tout en protégeant vos données personnelles.',
+                    },
+                  ]}
+                  metaTop={`Zones analysées : ${privacyLoaded ? privacyItems.length : 'En attente'}`}
+                  metaBottom={privacyMessage ?? 'Prêt pour l’audit de confidentialité'}
+                  accentGlowClass="border-sky-500/35 bg-sky-500/10 text-sky-400"
+                  emblem={<Hand className="h-20 w-20" />}
+                  actionLabel="Analyser"
+                  actionDisabled={privacyScanning}
+                  onAction={loadPrivacy}
+                />
+
+                {privacyLoaded && (
+                  <div className="space-y-3">
+                    {privacyItems.map((item) => (
+                      <div
+                        key={item.path}
+                        className="flex items-center justify-between rounded-xl border border-[#232836] bg-[#13161F] p-5"
+                      >
+                        <div>
+                          <p className="text-sm font-semibold text-white">{item.label}</p>
+                          <p className="font-mono text-xs text-zinc-500">
+                            {item.path} · {item.size_mb} Mo
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busyPath === item.path}
+                          onClick={() => handleClearPrivacy(item)}
+                          className="rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white hover:bg-[#EF4444]"
+                        >
+                          Nettoyer
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
