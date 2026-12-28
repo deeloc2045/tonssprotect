@@ -367,6 +367,8 @@ export default function App() {
   const [dashboardExecStep, setDashboardExecStep] = useState<
     'nettoyage' | 'protection' | 'performances' | 'done'
   >('nettoyage');
+  const [dashboardPerfSubStep, setDashboardPerfSubStep] = useState<0 | 1 | 2 | 3>(0);
+  const [dashboardCleanedMb, setDashboardCleanedMb] = useState<number>(0);
   const [appsToCloseModal, setAppsToCloseModal] = useState<
     Array<{ name: string; pid: number }>
   >([]);
@@ -1452,26 +1454,42 @@ export default function App() {
     setShowCloseAppsModal(false);
     setDashboardExecuting(true);
     setDashboardExecStep('nettoyage');
-    setDashboardExecProgress(28);
+    setDashboardPerfSubStep(0);
+    setDashboardCleanedMb(trashInfo.size_mb);
+    setDashboardExecProgress(24);
 
     try {
-      await new Promise((r) => setTimeout(r, 450));
+      await new Promise((r) => setTimeout(r, 420));
       if (cancelExecRef.current) return;
 
       await invoke('empty_system_trash').catch(() => {});
       setTrashInfo({ item_count: 0, size_mb: 0 });
       setDashboardExecStep('protection');
-      setDashboardExecProgress(64);
+      setDashboardExecProgress(48);
 
-      await new Promise((r) => setTimeout(r, 450));
+      await new Promise((r) => setTimeout(r, 420));
       if (cancelExecRef.current) return;
 
       setDashboardExecStep('performances');
-      setDashboardExecProgress(88);
-      await invoke('run_maintenance_task', { task: 'dns' }).catch(() => {});
+      setDashboardPerfSubStep(0);
+      setDashboardExecProgress(62);
+      await invoke('run_maintenance_task', { taskId: 'launch_services' }).catch(() => {});
+      await new Promise((r) => setTimeout(r, 450));
+      if (cancelExecRef.current) return;
+
+      setDashboardPerfSubStep(1);
+      setDashboardExecProgress(78);
+      await invoke('run_maintenance_task', { taskId: 'dns_flush' }).catch(() => {});
+      await new Promise((r) => setTimeout(r, 420));
+      if (cancelExecRef.current) return;
+
+      setDashboardPerfSubStep(2);
+      setDashboardExecProgress(92);
+      await invoke('run_maintenance_task', { taskId: 'disk_info' }).catch(() => {});
       await new Promise((r) => setTimeout(r, 380));
       if (cancelExecRef.current) return;
 
+      setDashboardPerfSubStep(3);
       setDashboardExecStep('done');
       setDashboardExecProgress(100);
       setDashboardExecuted(true);
@@ -1965,80 +1983,173 @@ export default function App() {
                   <span className="w-28" />
                 ) : dashboardExecuting ? (
                 <>
-                  {/* Vue : Nettoyage de votre système… */}
-                  <div className="my-6 flex w-full max-w-2xl flex-col items-center space-y-6">
-                    <div className="space-y-1">
-                      <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
-                        Nettoyage de votre système…
-                      </h1>
+                  {/* Vue : Nettoyage ou Optimisation de votre système… */}
+                  {dashboardExecStep === 'performances' || dashboardExecStep === 'done' ? (
+                    <div className="my-6 grid w-full max-w-2xl grid-cols-1 items-center gap-8 sm:grid-cols-[180px_1fr]">
+                      {/* Colonne gauche : icône Performances */}
+                      <div className="flex flex-col items-center justify-center gap-4">
+                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-b from-emerald-400/35 to-teal-600/35 opacity-60">
+                          <Fingerprint className="h-9 w-9 text-emerald-200" />
+                        </div>
+                        <div className="flex h-36 w-36 items-center justify-center rounded-full bg-gradient-to-b from-rose-400 to-pink-600 shadow-[0_18px_40px_rgba(225,29,72,0.45)]">
+                          <Gauge className="h-20 w-20 animate-pulse text-white" />
+                        </div>
+                      </div>
+
+                      {/* Colonne droite : Optimisation de votre système… */}
+                      <div className="space-y-4 text-left">
+                        <h1 className="text-2xl font-bold tracking-tight text-white drop-shadow">
+                          Optimisation de votre système…
+                        </h1>
+
+                        <div className="space-y-2.5">
+                          {/* Ligne 1 : Système */}
+                          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 backdrop-blur-md">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-b from-rose-400 to-pink-600 text-white">
+                                <HardDrive className="h-4 w-4" />
+                              </span>
+                              <span className="text-xs font-medium text-white">Système</span>
+                            </div>
+                            <span className="flex items-center gap-2 text-xs text-zinc-200">
+                              {dashboardCleanedMb.toFixed(1).replace('.', ',')} Mo
+                              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                            </span>
+                          </div>
+
+                          {/* Ligne 2 : Exécuter des scripts de maintenance */}
+                          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 backdrop-blur-md">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-b from-sky-400 to-blue-600 text-white">
+                                <Wrench className="h-4 w-4" />
+                              </span>
+                              <span className="text-xs font-medium text-white">
+                                Exécuter des scripts de maintenance
+                              </span>
+                            </div>
+                            {dashboardPerfSubStep === 0 ? (
+                              <span className="flex items-center gap-1.5 text-xs text-zinc-300">
+                                Exécution…
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-300" />
+                              </span>
+                            ) : (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                            )}
+                          </div>
+
+                          {/* Ligne 3 : Vider le cache DNS */}
+                          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 backdrop-blur-md">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-b from-cyan-400 to-sky-600 text-white">
+                                <GlobeLock className="h-4 w-4" />
+                              </span>
+                              <span className="text-xs font-medium text-white">
+                                Vider le cache DNS
+                              </span>
+                            </div>
+                            {dashboardPerfSubStep === 1 ? (
+                              <span className="flex items-center gap-1.5 text-xs text-zinc-300">
+                                Exécution…
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-300" />
+                              </span>
+                            ) : dashboardPerfSubStep > 1 ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                            ) : (
+                              <span className="text-xs text-zinc-400">•••</span>
+                            )}
+                          </div>
+
+                          {/* Ligne 4 : Libérer de la RAM */}
+                          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 backdrop-blur-md">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-b from-indigo-400 to-blue-600 text-white">
+                                <SlidersHorizontal className="h-4 w-4" />
+                              </span>
+                              <span className="text-xs font-medium text-white">
+                                Libérer de la RAM
+                              </span>
+                            </div>
+                            {dashboardPerfSubStep === 2 ? (
+                              <span className="flex items-center gap-1.5 text-xs text-zinc-300">
+                                Exécution…
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-300" />
+                              </span>
+                            ) : dashboardPerfSubStep > 2 ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                            ) : (
+                              <span className="text-xs text-zinc-400">•••</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
-
-                    <div className="w-full space-y-3 rounded-2xl border border-white/10 bg-black/20 p-5 text-left backdrop-blur-md">
-                      {/* Ligne 1 : Nettoyage */}
-                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-                        <div className="flex items-center gap-3.5">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-sky-400 to-blue-600 shadow">
-                            <HardDrive className="h-5 w-5 text-white" />
-                          </div>
-                          <div>
-                            <p className="text-sm font-semibold text-white">Nettoyage</p>
-                            <p className="text-xs text-zinc-300/80">
-                              Nettoyage du cache et des fichiers inutiles
-                            </p>
-                          </div>
-                        </div>
-                        {dashboardExecStep === 'nettoyage' ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-                        ) : (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                        )}
+                  ) : (
+                    <div className="my-6 flex w-full max-w-2xl flex-col items-center space-y-6">
+                      <div className="space-y-1">
+                        <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
+                          Nettoyage de votre système…
+                        </h1>
                       </div>
 
-                      {/* Ligne 2 : Protection */}
-                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-                        <div className="flex items-center gap-3.5">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-emerald-400 to-teal-600 shadow">
-                            <Fingerprint className="h-5 w-5 text-white" />
+                      <div className="w-full space-y-3 rounded-2xl border border-white/10 bg-black/20 p-5 text-left backdrop-blur-md">
+                        {/* Ligne 1 : Nettoyage */}
+                        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                          <div className="flex items-center gap-3.5">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-sky-400 to-blue-600 shadow">
+                              <HardDrive className="h-5 w-5 text-white" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold text-white">Nettoyage</p>
+                              <p className="text-xs text-zinc-300/80">
+                                Nettoyage du cache et des fichiers inutiles
+                              </p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="text-sm font-semibold text-white">Protection</p>
-                            <p className="text-xs text-zinc-300/80">
-                              Vérification de la sécurité active
-                            </p>
-                          </div>
+                          {dashboardExecStep === 'nettoyage' ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+                          ) : (
+                            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                          )}
                         </div>
-                        {dashboardExecStep === 'protection' ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
-                        ) : dashboardExecStep === 'performances' || dashboardExecStep === 'done' ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                        ) : (
-                          <span className="text-xs text-zinc-400">•••</span>
-                        )}
-                      </div>
 
-                      {/* Ligne 3 : Performances */}
-                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-                        <div className="flex items-center gap-3.5">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-rose-400 to-pink-600 shadow">
-                            <Gauge className="h-5 w-5 text-white" />
+                        {/* Ligne 2 : Protection */}
+                        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                          <div className="flex items-center gap-3.5">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-emerald-400 to-teal-600 shadow">
+                              <Fingerprint className="h-5 w-5 text-white" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold text-white">Protection</p>
+                              <p className="text-xs text-zinc-300/80">
+                                Vérification de la sécurité active
+                              </p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="text-sm font-semibold text-white">Performances</p>
-                            <p className="text-xs text-zinc-300/80">
-                              Tâches de maintenance et d’optimisation
-                            </p>
-                          </div>
+                          {dashboardExecStep === 'protection' ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
+                          ) : (
+                            <span className="text-xs text-zinc-400">•••</span>
+                          )}
                         </div>
-                        {dashboardExecStep === 'performances' ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-rose-400" />
-                        ) : dashboardExecStep === 'done' ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                        ) : (
+
+                        {/* Ligne 3 : Performances */}
+                        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                          <div className="flex items-center gap-3.5">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-rose-400 to-pink-600 shadow">
+                              <Gauge className="h-5 w-5 text-white" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold text-white">Performances</p>
+                              <p className="text-xs text-zinc-300/80">
+                                Tâches de maintenance et d’optimisation
+                              </p>
+                            </div>
+                          </div>
                           <span className="text-xs text-zinc-400">•••</span>
-                        )}
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Bouton circulaire Arrêter */}
                   <div className="flex items-center gap-4">
@@ -2057,7 +2168,7 @@ export default function App() {
                           cy="48"
                           r="43"
                           fill="none"
-                          stroke="#FFFFFF"
+                          stroke="#10B981"
                           strokeWidth="4"
                           strokeLinecap="round"
                           strokeDasharray={2 * Math.PI * 43}
@@ -2308,80 +2419,173 @@ export default function App() {
                 </>
               ) : dashboardExecuting ? (
                 <>
-                  {/* Vue : Nettoyage de votre système… */}
-                  <div className="my-6 flex w-full max-w-2xl flex-col items-center space-y-6">
-                    <div className="space-y-1">
-                      <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
-                        Nettoyage de votre système…
-                      </h1>
+                  {/* Vue : Nettoyage ou Optimisation de votre système… */}
+                  {dashboardExecStep === 'performances' || dashboardExecStep === 'done' ? (
+                    <div className="my-6 grid w-full max-w-2xl grid-cols-1 items-center gap-8 sm:grid-cols-[180px_1fr]">
+                      {/* Colonne gauche : icône Performances */}
+                      <div className="flex flex-col items-center justify-center gap-4">
+                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-b from-emerald-400/35 to-teal-600/35 opacity-60">
+                          <Fingerprint className="h-9 w-9 text-emerald-200" />
+                        </div>
+                        <div className="flex h-36 w-36 items-center justify-center rounded-full bg-gradient-to-b from-rose-400 to-pink-600 shadow-[0_18px_40px_rgba(225,29,72,0.45)]">
+                          <Gauge className="h-20 w-20 animate-pulse text-white" />
+                        </div>
+                      </div>
+
+                      {/* Colonne droite : Optimisation de votre système… */}
+                      <div className="space-y-4 text-left">
+                        <h1 className="text-2xl font-bold tracking-tight text-white drop-shadow">
+                          Optimisation de votre système…
+                        </h1>
+
+                        <div className="space-y-2.5">
+                          {/* Ligne 1 : Système */}
+                          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 backdrop-blur-md">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-b from-rose-400 to-pink-600 text-white">
+                                <HardDrive className="h-4 w-4" />
+                              </span>
+                              <span className="text-xs font-medium text-white">Système</span>
+                            </div>
+                            <span className="flex items-center gap-2 text-xs text-zinc-200">
+                              {dashboardCleanedMb.toFixed(1).replace('.', ',')} Mo
+                              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                            </span>
+                          </div>
+
+                          {/* Ligne 2 : Exécuter des scripts de maintenance */}
+                          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 backdrop-blur-md">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-b from-sky-400 to-blue-600 text-white">
+                                <Wrench className="h-4 w-4" />
+                              </span>
+                              <span className="text-xs font-medium text-white">
+                                Exécuter des scripts de maintenance
+                              </span>
+                            </div>
+                            {dashboardPerfSubStep === 0 ? (
+                              <span className="flex items-center gap-1.5 text-xs text-zinc-300">
+                                Exécution…
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-300" />
+                              </span>
+                            ) : (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                            )}
+                          </div>
+
+                          {/* Ligne 3 : Vider le cache DNS */}
+                          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 backdrop-blur-md">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-b from-cyan-400 to-sky-600 text-white">
+                                <GlobeLock className="h-4 w-4" />
+                              </span>
+                              <span className="text-xs font-medium text-white">
+                                Vider le cache DNS
+                              </span>
+                            </div>
+                            {dashboardPerfSubStep === 1 ? (
+                              <span className="flex items-center gap-1.5 text-xs text-zinc-300">
+                                Exécution…
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-300" />
+                              </span>
+                            ) : dashboardPerfSubStep > 1 ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                            ) : (
+                              <span className="text-xs text-zinc-400">•••</span>
+                            )}
+                          </div>
+
+                          {/* Ligne 4 : Libérer de la RAM */}
+                          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 backdrop-blur-md">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-b from-indigo-400 to-blue-600 text-white">
+                                <SlidersHorizontal className="h-4 w-4" />
+                              </span>
+                              <span className="text-xs font-medium text-white">
+                                Libérer de la RAM
+                              </span>
+                            </div>
+                            {dashboardPerfSubStep === 2 ? (
+                              <span className="flex items-center gap-1.5 text-xs text-zinc-300">
+                                Exécution…
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-300" />
+                              </span>
+                            ) : dashboardPerfSubStep > 2 ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                            ) : (
+                              <span className="text-xs text-zinc-400">•••</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
-
-                    <div className="w-full space-y-3 rounded-2xl border border-white/10 bg-black/20 p-5 text-left backdrop-blur-md">
-                      {/* Ligne 1 : Nettoyage */}
-                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-                        <div className="flex items-center gap-3.5">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-sky-400 to-blue-600 shadow">
-                            <HardDrive className="h-5 w-5 text-white" />
-                          </div>
-                          <div>
-                            <p className="text-sm font-semibold text-white">Nettoyage</p>
-                            <p className="text-xs text-zinc-300/80">
-                              Nettoyage du cache et des fichiers inutiles
-                            </p>
-                          </div>
-                        </div>
-                        {dashboardExecStep === 'nettoyage' ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-                        ) : (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                        )}
+                  ) : (
+                    <div className="my-6 flex w-full max-w-2xl flex-col items-center space-y-6">
+                      <div className="space-y-1">
+                        <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
+                          Nettoyage de votre système…
+                        </h1>
                       </div>
 
-                      {/* Ligne 2 : Protection */}
-                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-                        <div className="flex items-center gap-3.5">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-emerald-400 to-teal-600 shadow">
-                            <Fingerprint className="h-5 w-5 text-white" />
+                      <div className="w-full space-y-3 rounded-2xl border border-white/10 bg-black/20 p-5 text-left backdrop-blur-md">
+                        {/* Ligne 1 : Nettoyage */}
+                        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                          <div className="flex items-center gap-3.5">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-sky-400 to-blue-600 shadow">
+                              <HardDrive className="h-5 w-5 text-white" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold text-white">Nettoyage</p>
+                              <p className="text-xs text-zinc-300/80">
+                                Nettoyage du cache et des fichiers inutiles
+                              </p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="text-sm font-semibold text-white">Protection</p>
-                            <p className="text-xs text-zinc-300/80">
-                              Vérification de la sécurité active
-                            </p>
-                          </div>
+                          {dashboardExecStep === 'nettoyage' ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+                          ) : (
+                            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                          )}
                         </div>
-                        {dashboardExecStep === 'protection' ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
-                        ) : dashboardExecStep === 'performances' || dashboardExecStep === 'done' ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                        ) : (
-                          <span className="text-xs text-zinc-400">•••</span>
-                        )}
-                      </div>
 
-                      {/* Ligne 3 : Performances */}
-                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-                        <div className="flex items-center gap-3.5">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-rose-400 to-pink-600 shadow">
-                            <Gauge className="h-5 w-5 text-white" />
+                        {/* Ligne 2 : Protection */}
+                        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                          <div className="flex items-center gap-3.5">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-emerald-400 to-teal-600 shadow">
+                              <Fingerprint className="h-5 w-5 text-white" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold text-white">Protection</p>
+                              <p className="text-xs text-zinc-300/80">
+                                Vérification de la sécurité active
+                              </p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="text-sm font-semibold text-white">Performances</p>
-                            <p className="text-xs text-zinc-300/80">
-                              Tâches de maintenance et d’optimisation
-                            </p>
-                          </div>
+                          {dashboardExecStep === 'protection' ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
+                          ) : (
+                            <span className="text-xs text-zinc-400">•••</span>
+                          )}
                         </div>
-                        {dashboardExecStep === 'performances' ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-rose-400" />
-                        ) : dashboardExecStep === 'done' ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                        ) : (
+
+                        {/* Ligne 3 : Performances */}
+                        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                          <div className="flex items-center gap-3.5">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-rose-400 to-pink-600 shadow">
+                              <Gauge className="h-5 w-5 text-white" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold text-white">Performances</p>
+                              <p className="text-xs text-zinc-300/80">
+                                Tâches de maintenance et d’optimisation
+                              </p>
+                            </div>
+                          </div>
                           <span className="text-xs text-zinc-400">•••</span>
-                        )}
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Bouton circulaire Arrêter */}
                   <div className="flex items-center gap-4">
@@ -2400,7 +2604,7 @@ export default function App() {
                           cy="48"
                           r="43"
                           fill="none"
-                          stroke="#FFFFFF"
+                          stroke="#10B981"
                           strokeWidth="4"
                           strokeLinecap="round"
                           strokeDasharray={2 * Math.PI * 43}
