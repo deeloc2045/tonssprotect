@@ -144,6 +144,7 @@ type Tab =
   | 'scan'
   | 'malicious'
   | 'firewall'
+  | 'vpn'
   | 'quarantine'
   | 'uninstall'
   | 'privacy'
@@ -171,6 +172,7 @@ const UI_TEXT = {
     scan: 'Scan rapide',
     malicious: 'Fichiers malveillants',
     firewall: 'Pare-feu strict',
+    vpn: 'VPN sécurisé',
     quarantine: 'Quarantaine',
     privacy: 'Confidentialité',
     optimization: 'Optimisation',
@@ -201,6 +203,7 @@ const UI_TEXT = {
     scan: 'Quick Scan',
     malicious: 'Malware',
     firewall: 'Strict Firewall',
+    vpn: 'Secure VPN',
     quarantine: 'Quarantine',
     privacy: 'Privacy',
     optimization: 'Optimization',
@@ -721,6 +724,47 @@ export default function App() {
   const hasValidAccess = subscription.email
     ? Boolean(subscription.active && subscription.days_remaining > 0)
     : localTrialDaysLeft > 0;
+  const isPaidPlan = Boolean(
+    subscription.active &&
+      subscription.days_remaining > 0 &&
+      (subscription.plan === 'monthly' || subscription.plan === 'yearly')
+  );
+  const [vpnEnabled, setVpnEnabled] = useState<boolean>(
+    () => localStorage.getItem('takkit_vpn_enabled') === 'true'
+  );
+  const [vpnServer, setVpnServer] = useState<string>(
+    () => localStorage.getItem('takkit_vpn_server') || 'France — Paris'
+  );
+  const [vpnKillSwitch, setVpnKillSwitch] = useState<boolean>(
+    () => localStorage.getItem('takkit_vpn_kill_switch') !== 'false'
+  );
+  const [vpnStatus, setVpnStatus] = useState<{
+    connected: boolean;
+    server: string;
+    ip_masked: string;
+    kill_switch: boolean;
+    status_message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const effectiveEnabled = isPaidPlan ? vpnEnabled : false;
+    localStorage.setItem('takkit_vpn_enabled', String(effectiveEnabled));
+    localStorage.setItem('takkit_vpn_server', vpnServer);
+    localStorage.setItem('takkit_vpn_kill_switch', String(vpnKillSwitch));
+    invoke<{
+      connected: boolean;
+      server: string;
+      ip_masked: string;
+      kill_switch: boolean;
+      status_message: string;
+    }>('set_vpn_enabled', {
+      enabled: effectiveEnabled,
+      server: vpnServer,
+      killSwitch: vpnKillSwitch,
+    })
+      .then((s) => setVpnStatus(s))
+      .catch(() => {});
+  }, [isPaidPlan, vpnEnabled, vpnServer, vpnKillSwitch]);
   const isPremiumLockedTab =
     !hasValidAccess &&
     (tab === 'firewall' ||
@@ -1784,6 +1828,7 @@ export default function App() {
       items: [
         { id: 'malicious', label: t.malicious, icon: Bug, badge: findings.length },
         { id: 'firewall', label: t.firewall, icon: GlobeLock },
+        { id: 'vpn', label: t.vpn, icon: Shield },
         { id: 'quarantine', label: t.quarantine, icon: Lock, badge: quarantined.length },
         { id: 'privacy', label: t.privacy, icon: EyeOff },
       ],
@@ -3558,6 +3603,197 @@ export default function App() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* VUE : VPN SÉCURISÉ (MENSUEL & ANNUEL) */}
+        {tab === 'vpn' && (
+          <div key="vpn" className="tab-enter mx-auto max-w-4xl space-y-6">
+            {!isPaidPlan ? (
+              <div
+                className="relative flex min-h-[460px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-amber-500/30 p-8 text-center shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+                style={{
+                  background:
+                    'radial-gradient(circle at 50% 25%, rgba(245,158,11,0.18), transparent 58%), linear-gradient(155deg, rgba(24,24,27,0.85), rgba(15,23,42,0.92))',
+                }}
+              >
+                <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-amber-400/35 bg-amber-500/15 text-amber-300 shadow-[0_0_32px_rgba(245,158,11,0.25)]">
+                  <Lock className="h-10 w-10" />
+                </div>
+                <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                  Mensuel & Annuel uniquement
+                </span>
+                <h1 className="mt-4 text-2xl font-bold text-white">
+                  VPN sécurisé Takkit
+                </h1>
+                <p className="mt-2 max-w-md text-xs leading-relaxed text-zinc-300">
+                  Le chiffrement complet de votre connexion et le masquage d’adresse IP sont inclus exclusivement avec les abonnements Mensuel et Annuel.
+                </p>
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginModal(true)}
+                    className="rounded-xl bg-[#E11D48] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444]"
+                  >
+                    Se connecter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      window.open(
+                        `${apiUrl.replace(/\/$/, '')}/takkit#abonnements`,
+                        '_blank'
+                      )
+                    }
+                    className="rounded-xl border border-white/15 bg-white/[0.06] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12]"
+                  >
+                    Passer à Mensuel / Annuel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div
+                className="relative flex min-h-[480px] flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-8 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+                style={{
+                  background: vpnEnabled
+                    ? 'radial-gradient(circle at 70% 35%, rgba(16,185,129,0.28), transparent 55%), linear-gradient(155deg, rgba(6,95,70,0.42), rgba(15,23,42,0.9))'
+                    : 'radial-gradient(circle at 70% 35%, rgba(56,189,248,0.2), transparent 55%), linear-gradient(155deg, rgba(30,41,59,0.75), rgba(15,23,42,0.92))',
+                }}
+              >
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
+                      vpnEnabled
+                        ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                        : 'border-white/15 bg-black/25 text-zinc-300'
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        vpnEnabled ? 'bg-emerald-400' : 'bg-zinc-400'
+                      }`}
+                    />
+                    {vpnEnabled ? 'VPN Connecté' : 'VPN Déconnecté'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab('settings');
+                      setSettingsTab('assistant');
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
+                  >
+                    <Bot className="h-3.5 w-3.5 text-sky-300" />
+                    Assistant
+                  </button>
+                </div>
+
+                <div className="my-6 grid grid-cols-1 items-center gap-8 md:grid-cols-12">
+                  <div className="space-y-5 text-left md:col-span-7">
+                    <div>
+                      <h1 className="text-3xl font-bold tracking-tight text-white">
+                        VPN sécurisé Takkit
+                      </h1>
+                      <p className="mt-1.5 text-sm text-zinc-200/85">
+                        Chiffrez votre trafic internet et protégez votre vie privée sur tous les réseaux Wi-Fi.
+                      </p>
+                    </div>
+
+                    <div className="space-y-3 rounded-2xl border border-white/10 bg-black/25 p-4">
+                      <div>
+                        <label className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                          Serveur de sortie
+                        </label>
+                        <select
+                          value={vpnServer}
+                          onChange={(e) => setVpnServer(e.target.value)}
+                          className="mt-1.5 w-full rounded-xl border border-white/15 bg-[#0B0D12] px-3 py-2 text-xs text-white outline-none focus:border-emerald-400"
+                        >
+                          {[
+                            'France — Paris',
+                            'Suisse — Zurich',
+                            'Sénégal — Dakar',
+                            'Canada — Montréal',
+                            'États-Unis — New York',
+                            'Japon — Tokyo',
+                          ].map((srv) => (
+                            <option key={srv} value={srv}>
+                              {srv}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <div>
+                          <p className="text-xs font-semibold text-white">
+                            Kill Switch automatique
+                          </p>
+                          <p className="text-[11px] text-zinc-400">
+                            Coupe le trafic si le tunnel sécurisé s’interrompt
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setVpnKillSwitch((k) => !k)}
+                          className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                            vpnKillSwitch
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-white/10 text-zinc-400'
+                          }`}
+                        >
+                          {vpnKillSwitch ? 'Activé' : 'Désactivé'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1 text-xs text-zinc-300">
+                      <p>
+                        Statut :{' '}
+                        <span className="font-semibold text-white">
+                          {vpnStatus?.status_message ?? 'Prêt'}
+                        </span>
+                      </p>
+                      <p>
+                        Adresse réseau :{' '}
+                        <span className="font-semibold text-emerald-300">
+                          {vpnStatus?.ip_masked ?? 'Adresse locale visible'}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-center md:col-span-5">
+                    <div
+                      className={`flex h-44 w-44 items-center justify-center rounded-full border-2 transition-all ${
+                        vpnEnabled
+                          ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300 shadow-[0_0_50px_rgba(16,185,129,0.4)]'
+                          : 'border-white/15 bg-white/5 text-zinc-300'
+                      }`}
+                    >
+                      <Shield className="h-20 w-20" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVpnEnabled((v) => !v);
+                      if (soundEnabled) playChime('ok');
+                    }}
+                    className={`flex h-22 w-22 items-center justify-center rounded-full border-2 px-5 py-5 text-xs font-bold text-white backdrop-blur-md transition hover:scale-105 ${
+                      vpnEnabled
+                        ? 'border-rose-400 bg-rose-500/25 shadow-[0_0_24px_rgba(225,29,72,0.4)]'
+                        : 'border-emerald-400 bg-emerald-500/25 shadow-[0_0_24px_rgba(16,185,129,0.4)]'
+                    }`}
+                  >
+                    {vpnEnabled ? 'Déconnecter' : 'Connecter'}
+                  </button>
+                </div>
               </div>
             )}
           </div>

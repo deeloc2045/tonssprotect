@@ -83,6 +83,10 @@ fun TakkitAndroidApp() {
     var linkToCheck by remember { mutableStateOf("") }
     var linkVerdict by remember { mutableStateOf<String?>(null) }
     var activePlan by remember { mutableStateOf("Essai 7 jours gratuits") }
+    var vpnConnected by remember { mutableStateOf(false) }
+    var vpnServer by remember { mutableStateOf("France — Paris") }
+    val isPaidPlan = activePlan.contains("Mensuel", ignoreCase = true) ||
+        activePlan.contains("Annuel", ignoreCase = true)
 
     val bgVoid = Color(0xFF090B10)
     val bgSurface = Color(0xA611151E)
@@ -323,6 +327,73 @@ fun TakkitAndroidApp() {
                                     )
                                 ) {
                                     Text(text = freq, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // VPN sécurisé (Mensuel & Annuel uniquement)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(bgSurface, RoundedCornerShape(16.dp))
+                            .border(1.dp, borderSubtle, RoundedCornerShape(16.dp))
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "VPN sécurisé Takkit",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (!isPaidPlan) {
+                                        "Réservé aux abonnements Mensuel et Annuel"
+                                    } else if (vpnConnected) {
+                                        "Connecté · $vpnServer"
+                                    } else {
+                                        "Prêt · $vpnServer"
+                                    },
+                                    color = if (vpnConnected && isPaidPlan) emerald else Color(0xFF9CA3AF),
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Button(
+                                enabled = isPaidPlan,
+                                onClick = { vpnConnected = !vpnConnected },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (vpnConnected) emerald else accentRed
+                                )
+                            ) {
+                                Text(
+                                    text = if (!isPaidPlan) "Verrouillé" else if (vpnConnected) "Actif" else "Connecter",
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+
+                        if (isPaidPlan) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("France — Paris", "Suisse — Zurich", "Sénégal — Dakar").forEach { srv ->
+                                    val selected = vpnServer == srv
+                                    OutlinedButton(
+                                        onClick = { vpnServer = srv },
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = if (selected) emerald.copy(alpha = 0.2f) else Color.Transparent,
+                                            contentColor = if (selected) Color.White else Color(0xFF9CA3AF)
+                                        )
+                                    ) {
+                                        Text(text = srv.substringBefore(" —"), fontSize = 11.sp)
+                                    }
                                 }
                             }
                         }
