@@ -1785,6 +1785,9 @@ fn open_main_window(app: tauri::AppHandle, action: Option<String>) {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main_window_internal(app);
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
@@ -2114,15 +2117,22 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("Erreur au démarrage de Takkit Desktop")
         .run(|app_handle, event| {
-            if let tauri::RunEvent::ExitRequested { api, .. } = event {
-                if !FORCE_EXIT.load(Ordering::Relaxed) {
-                    api.prevent_exit();
-                    if let Some(main_win) = app_handle.get_webview_window("main") {
-                        let _ = main_win.hide();
+            match event {
+                tauri::RunEvent::ExitRequested { api, .. } => {
+                    if !FORCE_EXIT.load(Ordering::Relaxed) {
+                        api.prevent_exit();
+                        if let Some(main_win) = app_handle.get_webview_window("main") {
+                            let _ = main_win.hide();
+                        }
+                        #[cfg(target_os = "macos")]
+                        let _ = app_handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
                     }
-                    #[cfg(target_os = "macos")]
-                    let _ = app_handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
                 }
+                #[cfg(target_os = "macos")]
+                tauri::RunEvent::Reopen { .. } => {
+                    show_main_window_internal(app_handle);
+                }
+                _ => {}
             }
         });
 }
