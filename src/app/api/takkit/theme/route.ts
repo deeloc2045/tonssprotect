@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
       title: String(body?.title ?? DEFAULT_THEME.title).slice(0, 120),
       subtitle: String(body?.subtitle ?? DEFAULT_THEME.subtitle).slice(0, 200),
       badge_text: String(body?.badge_text ?? DEFAULT_THEME.badge_text).slice(0, 60),
-      wallpaper_url: String(body?.wallpaper_url ?? '').trim().slice(0, 500),
+      wallpaper_url: String(body?.wallpaper_url ?? '').trim().slice(0, 1_500_000),
       gradient_from: String(body?.gradient_from ?? DEFAULT_THEME.gradient_from).slice(0, 20),
       gradient_to: String(body?.gradient_to ?? DEFAULT_THEME.gradient_to).slice(0, 20),
       accent_color: String(body?.accent_color ?? DEFAULT_THEME.accent_color).slice(0, 20),
