@@ -1194,6 +1194,100 @@ fn set_strict_firewall(enabled: bool) -> FirewallStatus {
     get_firewall_status()
 }
 
+#[derive(Serialize)]
+struct RunningCleanupApp {
+    name: String,
+    pid: u32,
+}
+
+#[tauri::command]
+fn list_running_cleanup_apps() -> Vec<RunningCleanupApp> {
+    let candidates = [
+        ("Safari", "Safari"),
+        ("Google Chrome", "Google Chrome"),
+        ("Brave Browser", "Brave"),
+        ("Firefox", "Firefox"),
+        ("Microsoft Edge", "Microsoft Edge"),
+        ("Arc", "Arc"),
+        ("Mail", "Mail"),
+        ("Discord", "Discord"),
+        ("Slack", "Slack"),
+        ("Spotify", "Spotify"),
+    ];
+
+    let mut result = Vec::new();
+
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(out) = Command::new("ps").args(["-eo", "pid=,comm="]).output() {
+            let text = String::from_utf8_lossy(&out.stdout);
+            for (pattern, label) in candidates {
+                for line in text.lines() {
+                    let trimmed = line.trim();
+                    if let Some((pid_str, comm)) = trimmed.split_once(char::is_whitespace) {
+                        if comm.contains(&format!("{}.app/Contents/MacOS/", pattern))
+                            || comm.ends_with(&format!("/{}", pattern))
+                        {
+                            if let Ok(pid) = pid_str.trim().parse::<u32>() {
+                                if !result.iter().any(|r: &RunningCleanupApp| r.name == label) {
+                                    result.push(RunningCleanupApp {
+                                        name: label.to_string(),
+                                        pid,
+                                    });
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let win_candidates = [
+            ("chrome.exe", "Google Chrome"),
+            ("msedge.exe", "Microsoft Edge"),
+            ("brave.exe", "Brave"),
+            ("firefox.exe", "Firefox"),
+            ("Discord.exe", "Discord"),
+            ("slack.exe", "Slack"),
+            ("Spotify.exe", "Spotify"),
+        ];
+        if let Ok(out) = Command::new("tasklist").args(["/FO", "CSV", "/NH"]).output() {
+            let text = String::from_utf8_lossy(&out.stdout);
+            for (exe, label) in win_candidates {
+                for line in text.lines() {
+                    let cols: Vec<&str> = line.split(',').collect();
+                    if cols.len() >= 2 {
+                        let proc_name = cols[0].trim_matches('"');
+                        let pid_str = cols[1].trim_matches('"');
+                        if proc_name.eq_ignore_ascii_case(exe) {
+                            if let Ok(pid) = pid_str.parse::<u32>() {
+                                if !result.iter().any(|r: &RunningCleanupApp| r.name == label) {
+                                    result.push(RunningCleanupApp {
+                                        name: label.to_string(),
+                                        pid,
+                                    });
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    {
+        let _ = candidates;
+    }
+
+    result
+}
+
 #[tauri::command]
 fn open_full_disk_access_settings() -> Result<(), String> {
     #[cfg(target_os = "macos")]
@@ -1516,7 +1610,8 @@ fn main() {
             check_link_safety,
             get_firewall_status,
             set_strict_firewall,
-            open_full_disk_access_settings
+            open_full_disk_access_settings,
+            list_running_cleanup_apps
         ])
         .run(tauri::generate_context!())
         .expect("Erreur au démarrage de Takkit Desktop");

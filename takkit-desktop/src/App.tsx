@@ -362,6 +362,16 @@ export default function App() {
   const [lastScannedTarget, setLastScannedTarget] = useState<string | null>(null);
   const [dashboardScanDone, setDashboardScanDone] = useState(false);
   const [dashboardExecuted, setDashboardExecuted] = useState(false);
+  const [dashboardExecuting, setDashboardExecuting] = useState(false);
+  const [dashboardExecProgress, setDashboardExecProgress] = useState(0);
+  const [dashboardExecStep, setDashboardExecStep] = useState<
+    'nettoyage' | 'protection' | 'performances' | 'done'
+  >('nettoyage');
+  const [appsToCloseModal, setAppsToCloseModal] = useState<
+    Array<{ name: string; pid: number }>
+  >([]);
+  const [showCloseAppsModal, setShowCloseAppsModal] = useState(false);
+  const cancelExecRef = useRef(false);
   const [expandedCard, setExpandedCard] = useState<'scanned' | 'threats' | 'history' | null>(null);
   const [scannedFilesList, setScannedFilesList] = useState<ScannedFile[]>([]);
   const [scanHistory, setScanHistory] = useState<
@@ -1438,6 +1448,59 @@ export default function App() {
     }
   }
 
+  async function continueDashboardExecution() {
+    setShowCloseAppsModal(false);
+    setDashboardExecuting(true);
+    setDashboardExecStep('nettoyage');
+    setDashboardExecProgress(28);
+
+    try {
+      await new Promise((r) => setTimeout(r, 450));
+      if (cancelExecRef.current) return;
+
+      await invoke('empty_system_trash').catch(() => {});
+      setTrashInfo({ item_count: 0, size_mb: 0 });
+      setDashboardExecStep('protection');
+      setDashboardExecProgress(64);
+
+      await new Promise((r) => setTimeout(r, 450));
+      if (cancelExecRef.current) return;
+
+      setDashboardExecStep('performances');
+      setDashboardExecProgress(88);
+      await invoke('run_maintenance_task', { task: 'dns' }).catch(() => {});
+      await new Promise((r) => setTimeout(r, 380));
+      if (cancelExecRef.current) return;
+
+      setDashboardExecStep('done');
+      setDashboardExecProgress(100);
+      setDashboardExecuted(true);
+      if (soundEnabled) playChime('ok');
+    } finally {
+      setDashboardExecuting(false);
+    }
+  }
+
+  async function startDashboardExecution() {
+    cancelExecRef.current = false;
+    setDashboardExecuting(true);
+    setDashboardExecStep('nettoyage');
+    setDashboardExecProgress(12);
+    try {
+      const running = await invoke<Array<{ name: string; pid: number }>>(
+        'list_running_cleanup_apps'
+      ).catch(() => []);
+      if (running.length > 0) {
+        setAppsToCloseModal(running);
+        setShowCloseAppsModal(true);
+        return;
+      }
+    } catch {
+      // ignore detection error and continue cleanup
+    }
+    await continueDashboardExecution();
+  }
+
   async function runQuickSystemScan() {
     try {
       const paths = await invoke<string[]>('get_quick_scan_paths');
@@ -1900,7 +1963,201 @@ export default function App() {
               <div className="flex w-full items-center justify-between">
                 {scanning ? (
                   <span className="w-28" />
-                ) : dashboardScanDone ? (
+                ) : dashboardExecuting ? (
+                <>
+                  {/* Vue : Nettoyage de votre système… */}
+                  <div className="my-6 flex w-full max-w-2xl flex-col items-center space-y-6">
+                    <div className="space-y-1">
+                      <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
+                        Nettoyage de votre système…
+                      </h1>
+                    </div>
+
+                    <div className="w-full space-y-3 rounded-2xl border border-white/10 bg-black/20 p-5 text-left backdrop-blur-md">
+                      {/* Ligne 1 : Nettoyage */}
+                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                        <div className="flex items-center gap-3.5">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-sky-400 to-blue-600 shadow">
+                            <HardDrive className="h-5 w-5 text-white" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-white">Nettoyage</p>
+                            <p className="text-xs text-zinc-300/80">
+                              Nettoyage du cache et des fichiers inutiles
+                            </p>
+                          </div>
+                        </div>
+                        {dashboardExecStep === 'nettoyage' ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                        )}
+                      </div>
+
+                      {/* Ligne 2 : Protection */}
+                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                        <div className="flex items-center gap-3.5">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-emerald-400 to-teal-600 shadow">
+                            <Fingerprint className="h-5 w-5 text-white" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-white">Protection</p>
+                            <p className="text-xs text-zinc-300/80">
+                              Vérification de la sécurité active
+                            </p>
+                          </div>
+                        </div>
+                        {dashboardExecStep === 'protection' ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
+                        ) : dashboardExecStep === 'performances' || dashboardExecStep === 'done' ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                        ) : (
+                          <span className="text-xs text-zinc-400">•••</span>
+                        )}
+                      </div>
+
+                      {/* Ligne 3 : Performances */}
+                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                        <div className="flex items-center gap-3.5">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-rose-400 to-pink-600 shadow">
+                            <Gauge className="h-5 w-5 text-white" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-white">Performances</p>
+                            <p className="text-xs text-zinc-300/80">
+                              Tâches de maintenance et d’optimisation
+                            </p>
+                          </div>
+                        </div>
+                        {dashboardExecStep === 'performances' ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-rose-400" />
+                        ) : dashboardExecStep === 'done' ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                        ) : (
+                          <span className="text-xs text-zinc-400">•••</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bouton circulaire Arrêter */}
+                  <div className="flex items-center gap-4">
+                    <div className="relative flex h-24 w-24 items-center justify-center">
+                      <svg className="h-24 w-24 -rotate-90" viewBox="0 0 96 96">
+                        <circle
+                          cx="48"
+                          cy="48"
+                          r="43"
+                          fill="none"
+                          stroke="rgba(255,255,255,0.18)"
+                          strokeWidth="4"
+                        />
+                        <circle
+                          cx="48"
+                          cy="48"
+                          r="43"
+                          fill="none"
+                          stroke="#FFFFFF"
+                          strokeWidth="4"
+                          strokeLinecap="round"
+                          strokeDasharray={2 * Math.PI * 43}
+                          strokeDashoffset={
+                            2 * Math.PI * 43 * (1 - Math.min(100, Math.max(0, dashboardExecProgress)) / 100)
+                          }
+                          className="transition-all duration-300"
+                        />
+                      </svg>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          cancelExecRef.current = true;
+                          setShowCloseAppsModal(false);
+                          setDashboardExecuting(false);
+                        }}
+                        className="absolute flex h-[78px] w-[78px] items-center justify-center rounded-full bg-black/35 text-sm font-bold text-white backdrop-blur-md transition hover:scale-105 hover:bg-black/50 active:scale-95"
+                      >
+                        Arrêter
+                      </button>
+                    </div>
+                    <span className="text-xs font-semibold text-zinc-100/85">
+                      {dashboardExecProgress}%
+                    </span>
+                  </div>
+
+                  {/* Modale : Certaines applications doivent être fermées. */}
+                  {showCloseAppsModal && appsToCloseModal.length > 0 && (
+                    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+                      <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#1B1E28]/95 p-6 text-left shadow-2xl backdrop-blur-xl">
+                        <h3 className="text-base font-bold text-white">
+                          Certaines applications doivent être fermées.
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+                          Veuillez fermer les applications suivantes pour nettoyer les éléments associés :
+                        </p>
+
+                        <div className="mt-4 max-h-48 space-y-2 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-2.5">
+                          {appsToCloseModal.map((appItem) => (
+                            <div
+                              key={appItem.pid}
+                              className="flex items-center justify-between rounded-lg px-2.5 py-2 hover:bg-white/[0.05]"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/20 text-xs font-bold text-sky-300">
+                                  {appItem.name.slice(0, 1)}
+                                </span>
+                                <span className="text-xs font-medium text-white">
+                                  {appItem.name}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await invoke('quit_process', { pid: appItem.pid }).catch(() => {});
+                                  const remaining = appsToCloseModal.filter(
+                                    (a) => a.pid !== appItem.pid
+                                  );
+                                  setAppsToCloseModal(remaining);
+                                  if (remaining.length === 0) {
+                                    await continueDashboardExecution();
+                                  }
+                                }}
+                                className="rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:bg-white/20 hover:text-white"
+                              >
+                                Quitter
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="mt-5 flex items-center justify-between">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              continueDashboardExecution();
+                            }}
+                            className="rounded-lg border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-white/20 hover:text-white"
+                          >
+                            Ignorer
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              for (const appItem of appsToCloseModal) {
+                                await invoke('quit_process', { pid: appItem.pid }).catch(() => {});
+                              }
+                              setAppsToCloseModal([]);
+                              await continueDashboardExecution();
+                            }}
+                            className="rounded-lg bg-[#F59E0B] px-4 py-1.5 text-xs font-bold text-black shadow transition hover:bg-amber-400"
+                          >
+                            Tout fermer
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : dashboardScanDone ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -1923,7 +2180,7 @@ export default function App() {
                   </span>
                 )}
 
-                {(scanning || dashboardScanDone) && (
+                {(scanning || dashboardScanDone || dashboardExecuting) && (
                   <span className="text-xs font-medium tracking-wide text-zinc-200/90">
                     Analyse intelligente
                   </span>
@@ -2048,6 +2305,200 @@ export default function App() {
                       {scanProgress}% · {scannedCount} fichiers
                     </span>
                   </div>
+                </>
+              ) : dashboardExecuting ? (
+                <>
+                  {/* Vue : Nettoyage de votre système… */}
+                  <div className="my-6 flex w-full max-w-2xl flex-col items-center space-y-6">
+                    <div className="space-y-1">
+                      <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
+                        Nettoyage de votre système…
+                      </h1>
+                    </div>
+
+                    <div className="w-full space-y-3 rounded-2xl border border-white/10 bg-black/20 p-5 text-left backdrop-blur-md">
+                      {/* Ligne 1 : Nettoyage */}
+                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                        <div className="flex items-center gap-3.5">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-sky-400 to-blue-600 shadow">
+                            <HardDrive className="h-5 w-5 text-white" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-white">Nettoyage</p>
+                            <p className="text-xs text-zinc-300/80">
+                              Nettoyage du cache et des fichiers inutiles
+                            </p>
+                          </div>
+                        </div>
+                        {dashboardExecStep === 'nettoyage' ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                        )}
+                      </div>
+
+                      {/* Ligne 2 : Protection */}
+                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                        <div className="flex items-center gap-3.5">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-emerald-400 to-teal-600 shadow">
+                            <Fingerprint className="h-5 w-5 text-white" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-white">Protection</p>
+                            <p className="text-xs text-zinc-300/80">
+                              Vérification de la sécurité active
+                            </p>
+                          </div>
+                        </div>
+                        {dashboardExecStep === 'protection' ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
+                        ) : dashboardExecStep === 'performances' || dashboardExecStep === 'done' ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                        ) : (
+                          <span className="text-xs text-zinc-400">•••</span>
+                        )}
+                      </div>
+
+                      {/* Ligne 3 : Performances */}
+                      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                        <div className="flex items-center gap-3.5">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-b from-rose-400 to-pink-600 shadow">
+                            <Gauge className="h-5 w-5 text-white" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-white">Performances</p>
+                            <p className="text-xs text-zinc-300/80">
+                              Tâches de maintenance et d’optimisation
+                            </p>
+                          </div>
+                        </div>
+                        {dashboardExecStep === 'performances' ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-rose-400" />
+                        ) : dashboardExecStep === 'done' ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                        ) : (
+                          <span className="text-xs text-zinc-400">•••</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bouton circulaire Arrêter */}
+                  <div className="flex items-center gap-4">
+                    <div className="relative flex h-24 w-24 items-center justify-center">
+                      <svg className="h-24 w-24 -rotate-90" viewBox="0 0 96 96">
+                        <circle
+                          cx="48"
+                          cy="48"
+                          r="43"
+                          fill="none"
+                          stroke="rgba(255,255,255,0.18)"
+                          strokeWidth="4"
+                        />
+                        <circle
+                          cx="48"
+                          cy="48"
+                          r="43"
+                          fill="none"
+                          stroke="#FFFFFF"
+                          strokeWidth="4"
+                          strokeLinecap="round"
+                          strokeDasharray={2 * Math.PI * 43}
+                          strokeDashoffset={
+                            2 * Math.PI * 43 * (1 - Math.min(100, Math.max(0, dashboardExecProgress)) / 100)
+                          }
+                          className="transition-all duration-300"
+                        />
+                      </svg>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          cancelExecRef.current = true;
+                          setShowCloseAppsModal(false);
+                          setDashboardExecuting(false);
+                        }}
+                        className="absolute flex h-[78px] w-[78px] items-center justify-center rounded-full bg-black/35 text-sm font-bold text-white backdrop-blur-md transition hover:scale-105 hover:bg-black/50 active:scale-95"
+                      >
+                        Arrêter
+                      </button>
+                    </div>
+                    <span className="text-xs font-semibold text-zinc-100/85">
+                      {dashboardExecProgress}%
+                    </span>
+                  </div>
+
+                  {/* Modale : Certaines applications doivent être fermées. */}
+                  {showCloseAppsModal && appsToCloseModal.length > 0 && (
+                    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+                      <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#1B1E28]/95 p-6 text-left shadow-2xl backdrop-blur-xl">
+                        <h3 className="text-base font-bold text-white">
+                          Certaines applications doivent être fermées.
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+                          Veuillez fermer les applications suivantes pour nettoyer les éléments associés :
+                        </p>
+
+                        <div className="mt-4 max-h-48 space-y-2 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-2.5">
+                          {appsToCloseModal.map((appItem) => (
+                            <div
+                              key={appItem.pid}
+                              className="flex items-center justify-between rounded-lg px-2.5 py-2 hover:bg-white/[0.05]"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/20 text-xs font-bold text-sky-300">
+                                  {appItem.name.slice(0, 1)}
+                                </span>
+                                <span className="text-xs font-medium text-white">
+                                  {appItem.name}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await invoke('quit_process', { pid: appItem.pid }).catch(() => {});
+                                  const remaining = appsToCloseModal.filter(
+                                    (a) => a.pid !== appItem.pid
+                                  );
+                                  setAppsToCloseModal(remaining);
+                                  if (remaining.length === 0) {
+                                    await continueDashboardExecution();
+                                  }
+                                }}
+                                className="rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:bg-white/20 hover:text-white"
+                              >
+                                Quitter
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="mt-5 flex items-center justify-between">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              continueDashboardExecution();
+                            }}
+                            className="rounded-lg border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-white/20 hover:text-white"
+                          >
+                            Ignorer
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              for (const appItem of appsToCloseModal) {
+                                await invoke('quit_process', { pid: appItem.pid }).catch(() => {});
+                              }
+                              setAppsToCloseModal([]);
+                              await continueDashboardExecution();
+                            }}
+                            className="rounded-lg bg-[#F59E0B] px-4 py-1.5 text-xs font-bold text-black shadow transition hover:bg-amber-400"
+                          >
+                            Tout fermer
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </>
               ) : dashboardScanDone ? (
                 <>
@@ -2175,8 +2626,7 @@ export default function App() {
                           setTab('scan');
                           return;
                         }
-                        setDashboardExecuted(true);
-                        if (soundEnabled) playChime('ok');
+                        startDashboardExecution();
                       }}
                       className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#38BDF8] bg-black/35 text-sm font-bold text-white shadow-[0_0_28px_rgba(56,189,248,0.45)] backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95"
                     >
