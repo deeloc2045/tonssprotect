@@ -1665,38 +1665,42 @@ export default function App() {
         minute: '2-digit',
       });
       setLastScanAt(nowTime);
-      setScanHistory((prev) => [
-        {
-          id: `${Date.now()}`,
-          date: `${new Date().toLocaleDateString('fr-FR')} ${nowTime}`,
-          mode: mode === 'rapide' ? 'Rapide' : 'Manuelle',
-          target: label,
-          scanned: allFiles.length,
-          threats: detected.length,
-        },
-        ...prev.slice(0, 29),
-      ]);
+      if (statsCollect) {
+        setScanHistory((prev) => [
+          {
+            id: `${Date.now()}`,
+            date: `${new Date().toLocaleDateString('fr-FR')} ${nowTime}`,
+            mode: mode === 'rapide' ? 'Rapide' : 'Manuelle',
+            target: label,
+            scanned: allFiles.length,
+            threats: detected.length,
+          },
+          ...prev.slice(0, 29),
+        ]);
+      }
 
-      // Envoi automatique du rapport vers SOC · Tonss Production
-      fetch(`${apiUrl.replace(/\/$/, '')}/api/takkit/reports`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          device_id: deviceId,
-          email: subEmail.trim().toLowerCase() || null,
-          platform: navigator.platform.toLowerCase().includes('win') ? 'windows' : 'macos',
-          scan_mode: mode === 'rapide' ? 'Rapide' : 'Manuelle',
-          target: label,
-          scanned_count: allFiles.length,
-          threats_count: detected.length,
-          findings: detected.map((d) => ({
-            name: d.name,
-            path: d.path,
-            threat_name: d.threat_name,
-            risk: d.risk,
-          })),
-        }),
-      }).catch(() => {});
+      // Envoi automatique du rapport vers SOC · Tonss Production (si partage activé)
+      if (statsShare) {
+        fetch(`${apiUrl.replace(/\/$/, '')}/api/takkit/reports`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            device_id: deviceId,
+            email: subEmail.trim().toLowerCase() || null,
+            platform: navigator.platform.toLowerCase().includes('win') ? 'windows' : 'macos',
+            scan_mode: mode === 'rapide' ? 'Rapide' : 'Manuelle',
+            target: label,
+            scanned_count: allFiles.length,
+            threats_count: detected.length,
+            findings: detected.map((d) => ({
+              name: d.name,
+              path: d.path,
+              threat_name: d.threat_name,
+              risk: d.risk,
+            })),
+          }),
+        }).catch(() => {});
+      }
 
       if (stayOnCurrentTab && tab === 'dashboard' && !cancelScanRef.current) {
         invoke<TrashInfo>('scan_trash')
@@ -6986,6 +6990,28 @@ export default function App() {
                           </p>
                         </div>
                       </label>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.1] bg-[#0B0D12]/80 p-4">
+                        <div>
+                          <p className="text-xs font-semibold text-white">
+                            Données locales enregistrées
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-zinc-400">
+                            {scanHistory.length} analyse(s) mémorisée(s) ·{' '}
+                            {scanHistory.reduce((acc, h) => acc + h.scanned, 0)} fichiers vérifiés
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setScanHistory([]);
+                            setBlockedCount(0);
+                          }}
+                          className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/10"
+                        >
+                          Réinitialiser les statistiques
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
