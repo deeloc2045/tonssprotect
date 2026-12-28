@@ -420,6 +420,7 @@ export default function App() {
   const [optSearch, setOptSearch] = useState('');
   const [optSelectedAgents, setOptSelectedAgents] = useState<string[]>([]);
   const [optSelectedProcs, setOptSelectedProcs] = useState<number[]>([]);
+  const [optSortAsc, setOptSortAsc] = useState(true);
 
   const [trashInfo, setTrashInfo] = useState<TrashInfo>({ item_count: 0, size_mb: 0 });
   const [trashAnalyzed, setTrashAnalyzed] = useState(false);
@@ -4165,56 +4166,110 @@ export default function App() {
                           id: 'login' as const,
                           label: 'Éléments d’ouverture',
                           count: optimization.launch_agents.filter((a) => a.enabled).length,
+                          agentPaths: optimization.launch_agents
+                            .filter((a) => a.enabled)
+                            .map((a) => a.path),
+                          procPids: [] as number[],
                         },
                         {
                           id: 'heavy' as const,
                           label: 'Applications gourmandes',
                           count: optimization.processes.length,
+                          agentPaths: [] as string[],
+                          procPids: optimization.processes.map((p) => p.pid),
                         },
                         {
                           id: 'agents' as const,
                           label: 'Agents d’ouverture',
                           count: optimization.launch_agents.length,
+                          agentPaths: optimization.launch_agents.map((a) => a.path),
+                          procPids: [] as number[],
                         },
                         {
                           id: 'hung' as const,
                           label: 'Applications bloquées',
                           count: optimization.processes.filter((p) => Number(p.cpu) > 60).length,
+                          agentPaths: [] as string[],
+                          procPids: optimization.processes
+                            .filter((p) => Number(p.cpu) > 60)
+                            .map((p) => p.pid),
                         },
-                      ].map((cat) => (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() => setOptCategory(cat.id)}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition ${
-                            optCategory === cat.id
-                              ? 'bg-white/15 font-semibold text-white'
-                              : 'text-zinc-200 hover:bg-white/[0.06]'
-                          }`}
-                        >
-                          <span className="truncate">{cat.label}</span>
-                          <span className="text-[11px] text-zinc-300">{cat.count}</span>
-                        </button>
-                      ))}
+                      ].map((cat) => {
+                        const allChecked =
+                          cat.agentPaths.length > 0
+                            ? cat.agentPaths.every((p) => optSelectedAgents.includes(p))
+                            : cat.procPids.length > 0 &&
+                              cat.procPids.every((id) => optSelectedProcs.includes(id));
+                        return (
+                          <div
+                            key={cat.id}
+                            onClick={() => setOptCategory(cat.id)}
+                            className={`flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition ${
+                              optCategory === cat.id
+                                ? 'bg-white/15 font-semibold text-white'
+                                : 'text-zinc-200 hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              {cat.count > 0 && (
+                                <input
+                                  type="checkbox"
+                                  checked={allChecked}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onChange={() => {
+                                    if (cat.agentPaths.length > 0) {
+                                      setOptSelectedAgents((prev) =>
+                                        allChecked
+                                          ? prev.filter((p) => !cat.agentPaths.includes(p))
+                                          : Array.from(new Set([...prev, ...cat.agentPaths]))
+                                      );
+                                    } else if (cat.procPids.length > 0) {
+                                      setOptSelectedProcs((prev) =>
+                                        allChecked
+                                          ? prev.filter((id) => !cat.procPids.includes(id))
+                                          : Array.from(new Set([...prev, ...cat.procPids]))
+                                      );
+                                    }
+                                  }}
+                                  className="h-3.5 w-3.5 accent-purple-500"
+                                />
+                              )}
+                              <span className="truncate">{cat.label}</span>
+                            </span>
+                            <span className="shrink-0 text-[11px] text-zinc-300">{cat.count}</span>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     {/* Détails droite */}
                     <div className="flex flex-col rounded-2xl border border-white/10 bg-black/20 p-5 text-left">
-                      <div className="mb-4">
-                        <h2 className="text-xl font-bold text-white">
-                          {optCategory === 'login'
-                            ? 'Éléments d’ouverture'
-                            : optCategory === 'heavy'
-                              ? 'Applications gourmandes'
-                              : optCategory === 'agents'
-                                ? 'Agents d’ouverture'
-                                : 'Applications bloquées'}
-                        </h2>
-                        <p className="mt-1 text-xs leading-relaxed text-zinc-300">
-                          {optCategory === 'login' || optCategory === 'agents'
-                            ? 'Gérez la liste des applications et agents qui s’ouvrent automatiquement au démarrage de votre session.'
-                            : 'Prenez le contrôle des processus actifs consommant le plus de processeur ou de mémoire.'}
-                        </p>
+                      <div className="mb-4 flex items-start justify-between gap-3">
+                        <div>
+                          <h2 className="text-xl font-bold text-white">
+                            {optCategory === 'login'
+                              ? 'Éléments d’ouverture'
+                              : optCategory === 'heavy'
+                                ? 'Applications gourmandes'
+                                : optCategory === 'agents'
+                                  ? 'Agents d’ouverture'
+                                  : 'Applications bloquées'}
+                          </h2>
+                          <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+                            {optCategory === 'agents'
+                              ? 'Il s’agit la plupart du temps de petites applications satellites ou d’autres logiciels installés. Ils étendent les fonctionnalités du produit principal, mais il peut être judicieux de les désactiver.'
+                              : optCategory === 'login'
+                                ? 'Gérez la liste des applications qui s’ouvrent automatiquement chaque fois que vous ouvrez une session.'
+                                : 'Prenez le contrôle des processus actifs consommant le plus de processeur ou de mémoire.'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setOptSortAsc((s) => !s)}
+                          className="shrink-0 text-[11px] font-medium text-zinc-300 transition hover:text-white"
+                        >
+                          Trier par nom {optSortAsc ? '▾' : '▴'}
+                        </button>
                       </div>
 
                       <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
@@ -4223,6 +4278,11 @@ export default function App() {
                               .filter((a) => (optCategory === 'login' ? a.enabled : true))
                               .filter((a) =>
                                 a.name.toLowerCase().includes(optSearch.trim().toLowerCase())
+                              )
+                              .sort((a, b) =>
+                                optSortAsc
+                                  ? a.name.localeCompare(b.name)
+                                  : b.name.localeCompare(a.name)
                               )
                               .map((agent) => {
                                 const checked = optSelectedAgents.includes(agent.path);
