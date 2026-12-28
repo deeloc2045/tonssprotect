@@ -71,11 +71,13 @@ export async function POST(req: NextRequest) {
 
     // Calcul du prix et de l'ID tarifaire uniquement sur le serveur depuis la base de données
     const serverPlan = await getServerPlanPricing(plan);
-    const priceId = serverPlan.paddle_price_id || (plan === 'monthly' ? priceMonthly : priceYearly);
-    if (!priceId.startsWith('pri_')) {
+    const priceId = (
+      serverPlan.paddle_price_id || (plan === 'monthly' ? priceMonthly : priceYearly)
+    ).trim();
+    if (!/^pri_[a-z0-9]{26}$/.test(priceId)) {
       return NextResponse.json(
         {
-          error: `Paddle : l’identifiant configuré (${priceId}) n’est pas un Price ID valide (il doit commencer par "pri_", pas "pro_").`,
+          error: `Paddle : le Price ID configuré ("${priceId}") est invalide. Copiez le vrai Price ID (pri_ suivi de 26 caractères) depuis Paddle Sandbox → Catalog → Products → Prices.`,
         },
         { status: 400 }
       );
