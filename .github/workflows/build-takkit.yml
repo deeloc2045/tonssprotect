@@ -71,6 +71,8 @@ jobs:
 
       - name: Build Takkit Desktop (${{ matrix.platform }})
         working-directory: takkit-desktop
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ matrix.platform == 'macos-latest' && '-' || '' }}
         run: npm run tauri build -- ${{ matrix.args }}
 
       - name: Upload installer artifact
