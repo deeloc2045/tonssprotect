@@ -1744,7 +1744,22 @@ fn ensure_autostart_registered() {
 "#,
                 escaped_exe
             );
-            let _ = fs::write(plist_path, plist);
+            let needs_write = fs::read_to_string(&plist_path).ok().as_deref() != Some(plist.as_str());
+            if needs_write && fs::write(&plist_path, &plist).is_ok() {
+                if let Ok(uid_out) = Command::new("id").arg("-u").output() {
+                    let uid = String::from_utf8_lossy(&uid_out.stdout).trim().to_string();
+                    if !uid.is_empty() {
+                        let domain = format!("gui/{}", uid);
+                        let service = format!("gui/{}/com.tonssproduction.takkit", uid);
+                        let _ = Command::new("launchctl")
+                            .args(["bootout", &service])
+                            .output();
+                        let _ = Command::new("launchctl")
+                            .args(["bootstrap", &domain, &plist_path.to_string_lossy()])
+                            .output();
+                    }
+                }
+            }
         }
     }
 
