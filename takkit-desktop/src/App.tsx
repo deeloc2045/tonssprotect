@@ -421,6 +421,8 @@ export default function App() {
   const [optSelectedAgents, setOptSelectedAgents] = useState<string[]>([]);
   const [optSelectedProcs, setOptSelectedProcs] = useState<number[]>([]);
   const [optSortAsc, setOptSortAsc] = useState(true);
+  const [selectedMaintId, setSelectedMaintId] = useState<string>('dns_flush');
+  const [checkedMaintIds, setCheckedMaintIds] = useState<string[]>([]);
 
   const [trashInfo, setTrashInfo] = useState<TrashInfo>({ item_count: 0, size_mb: 0 });
   const [trashAnalyzed, setTrashAnalyzed] = useState(false);
@@ -4442,74 +4444,192 @@ export default function App() {
         {/* VUE : ENTRETIEN */}
         {tab === 'maintenance' && (
           <div key="maintenance" className="tab-enter mx-auto max-w-4xl space-y-6">
-            <ModuleHero
-              title="Entretien"
-              subtitle="Exécutez différents scripts pour optimiser rapidement les performances de votre système."
-              features={[
-                {
-                  icon: Wrench,
-                  title: 'Améliorez les performances du disque',
-                  desc: 'Entretenez vos lecteurs et vérifiez l’état du système de fichiers.',
-                },
-                {
-                  icon: Sparkles,
-                  title: 'Éliminez les erreurs des applications',
-                  desc: 'Reconstruisez LaunchServices, videz le cache DNS et accélérez Spotlight.',
-                },
-              ]}
-              metaTop={`Tâches disponibles : ${MAINTENANCE_TASKS.length}`}
-              metaBottom={`Exécutées : ${Object.keys(maintenanceResults).length} / ${MAINTENANCE_TASKS.length}`}
-              accentGlowClass="border-fuchsia-500/35 bg-gradient-to-br from-fuchsia-500/20 to-purple-500/10 text-fuchsia-300 shadow-[0_0_40px_rgba(217,70,239,0.2)]"
-              emblem={<Wrench className="h-20 w-20" />}
-              secondaryAction={
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMaintenanceLoaded(true);
-                    document
-                      .getElementById('maintenance-list')
-                      ?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="rounded-xl bg-[#38BDF8] px-5 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
-                >
-                  Voir les {MAINTENANCE_TASKS.length} tâches...
-                </button>
-              }
-            />
+            {maintenanceLoaded ? (
+              <div
+                className="relative flex min-h-[500px] flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+                style={{
+                  background:
+                    'radial-gradient(circle at 25% 25%, rgba(217,70,239,0.22), transparent 55%), linear-gradient(155deg, rgba(162,28,175,0.34), rgba(30,41,59,0.88))',
+                }}
+              >
+                {/* Barre supérieure */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                  <button
+                    type="button"
+                    onClick={() => setMaintenanceLoaded(false)}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-black/25 hover:text-white"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Intro
+                  </button>
+                  <span className="text-xs font-medium tracking-wide text-zinc-100/90">
+                    Entretien
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab('settings');
+                      setSettingsTab('assistant');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/25 px-3 py-1 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
+                  >
+                    <Bot className="h-3.5 w-3.5 text-sky-300" />
+                    Assistant
+                  </button>
+                </div>
 
-            {maintenanceLoaded && (
-              <div id="maintenance-list" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {MAINTENANCE_TASKS.map((task) => {
-                  const res = maintenanceResults[task.id];
-                  const isRunning = runningTaskId === task.id;
-                  return (
-                    <div
-                      key={task.id}
-                      className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#13161F] p-4"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-white">{task.title}</p>
-                        <p className="mt-1 text-xs text-zinc-400">{task.desc}</p>
-                        {res && (
-                          <p className="mt-2 font-mono text-[11px] text-[#10B981]">
-                            {res}
-                          </p>
-                        )}
-                      </div>
-                      <div className="mt-3 flex justify-end">
-                        <button
-                          type="button"
-                          disabled={Boolean(runningTaskId)}
-                          onClick={() => handleRunMaintenanceTask(task.id)}
-                          className="rounded-lg border border-[#232836] bg-[#0B0D12] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600 disabled:opacity-50"
+                {/* Corps 2 colonnes */}
+                <div className="my-4 grid flex-1 grid-cols-1 gap-5 md:grid-cols-[260px_1fr]">
+                  {/* Liste gauche des tâches */}
+                  <div className="space-y-1.5 rounded-2xl border border-white/10 bg-black/20 p-2.5">
+                    {MAINTENANCE_TASKS.map((task) => {
+                      const checked = checkedMaintIds.includes(task.id);
+                      const isSelected = selectedMaintId === task.id;
+                      const isRunning = runningTaskId === task.id;
+                      return (
+                        <div
+                          key={task.id}
+                          onClick={() => setSelectedMaintId(task.id)}
+                          className={`flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-xs transition ${
+                            isSelected
+                              ? 'bg-white/15 font-semibold text-white'
+                              : 'text-zinc-200 hover:bg-white/[0.06]'
+                          }`}
                         >
-                          {isRunning ? 'Exécution...' : 'Exécuter'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={() =>
+                                setCheckedMaintIds((prev) =>
+                                  prev.includes(task.id)
+                                    ? prev.filter((id) => id !== task.id)
+                                    : [...prev, task.id]
+                                )
+                              }
+                              className="h-3.5 w-3.5 accent-fuchsia-500"
+                            />
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-fuchsia-500/20 text-fuchsia-300">
+                              <Wrench className="h-3.5 w-3.5" />
+                            </span>
+                            <span className="truncate">{task.title}</span>
+                          </span>
+                          {isRunning && (
+                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-300" />
+                          )}
+                          {!isRunning && maintenanceResults[task.id] && (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Panneau droit : détails de la tâche sélectionnée */}
+                  <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-black/20 p-5 text-left">
+                    {(() => {
+                      const activeTask =
+                        MAINTENANCE_TASKS.find((t) => t.id === selectedMaintId) ??
+                        MAINTENANCE_TASKS[0];
+                      const res = maintenanceResults[activeTask.id];
+                      return (
+                        <>
+                          <div className="space-y-4">
+                            <div>
+                              <h2 className="text-xl font-bold text-white">
+                                {activeTask.title}
+                              </h2>
+                              <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
+                                {activeTask.desc} Takkit aide votre système à maintenir des performances fluides et stables.
+                              </p>
+                            </div>
+
+                            <div className="space-y-1.5 text-xs text-zinc-300">
+                              <p className="font-semibold text-zinc-200">
+                                Conseils d’utilisation :
+                              </p>
+                              <ul className="list-disc space-y-1 pl-4 text-zinc-300/90">
+                                <li>Votre système semble ralenti</li>
+                                <li>Vous souhaitez nettoyer les caches techniques en sécurité</li>
+                              </ul>
+                            </div>
+
+                            {res && (
+                              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                                {res}
+                              </div>
+                            )}
+                          </div>
+
+                          <p className="mt-4 text-[11px] text-zinc-400">
+                            {res
+                              ? 'Dernière exécution : effectuée'
+                              : `Exécutées : ${Object.keys(maintenanceResults).length} / ${MAINTENANCE_TASKS.length}`}
+                          </p>
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+                {/* Bouton circulaire Exécuter */}
+                <div className="flex items-center justify-center gap-4 pt-2">
+                  <button
+                    type="button"
+                    disabled={checkedMaintIds.length === 0 || Boolean(runningTaskId)}
+                    onClick={async () => {
+                      for (const id of checkedMaintIds) {
+                        await handleRunMaintenanceTask(id);
+                      }
+                      setCheckedMaintIds([]);
+                    }}
+                    className={`flex h-20 w-20 items-center justify-center rounded-full border-2 bg-black/35 text-xs font-bold text-white backdrop-blur-md transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-40 ${
+                      checkedMaintIds.length > 0
+                        ? 'border-[#38BDF8] shadow-[0_0_24px_rgba(56,189,248,0.45)]'
+                        : 'border-white/25 shadow-lg'
+                    }`}
+                  >
+                    {runningTaskId ? '...' : 'Exécuter'}
+                  </button>
+                  {checkedMaintIds.length > 0 && (
+                    <span className="text-xs font-medium text-zinc-200">
+                      {checkedMaintIds.length}{' '}
+                      {checkedMaintIds.length > 1 ? 'tâches' : 'tâche'}
+                    </span>
+                  )}
+                </div>
               </div>
+            ) : (
+              <ModuleHero
+                title="Entretien"
+                subtitle="Exécutez différents scripts pour optimiser rapidement les performances de votre système."
+                features={[
+                  {
+                    icon: Wrench,
+                    title: 'Améliorez les performances du disque',
+                    desc: 'Entretenez vos lecteurs et vérifiez l’état du système de fichiers.',
+                  },
+                  {
+                    icon: Sparkles,
+                    title: 'Éliminez les erreurs des applications',
+                    desc: 'Reconstruisez LaunchServices, videz le cache DNS et accélérez Spotlight.',
+                  },
+                ]}
+                metaTop={`Tâches disponibles : ${MAINTENANCE_TASKS.length}`}
+                metaBottom={`Exécutées : ${Object.keys(maintenanceResults).length} / ${MAINTENANCE_TASKS.length}`}
+                accentGlowClass="border-fuchsia-500/35 bg-gradient-to-br from-fuchsia-500/20 to-purple-500/10 text-fuchsia-300 shadow-[0_0_40px_rgba(217,70,239,0.2)]"
+                emblem={<Wrench className="h-20 w-20" />}
+                secondaryAction={
+                  <button
+                    type="button"
+                    onClick={() => setMaintenanceLoaded(true)}
+                    className="rounded-xl bg-[#38BDF8] px-5 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
+                  >
+                    Voir les {MAINTENANCE_TASKS.length} tâches...
+                  </button>
+                }
+              />
             )}
           </div>
         )}
