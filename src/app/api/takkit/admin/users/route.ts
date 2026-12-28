@@ -45,13 +45,18 @@ export async function GET() {
     // ignore
   }
 
+  let dbWarning: string | null = null;
+
   try {
     const admin = createTonssBaseAdminClient();
-    const { data } = await admin
+    const { data, error } = await admin
       .from('takkit_subscriptions')
       .select('*')
       .order('updated_at', { ascending: false });
-    if (Array.isArray(data)) {
+    if (error) {
+      dbWarning =
+        'Tables TonssBase manquantes (takkit_accounts / takkit_subscriptions) : exécutez tonssbase/schema.sql dans TonssBase Studio pour éviter la perte des utilisateurs au redéploiement.';
+    } else if (Array.isArray(data)) {
       for (const row of data) {
         if (row?.email) {
           subByEmail.set(String(row.email).toLowerCase(), row);
@@ -59,7 +64,7 @@ export async function GET() {
       }
     }
   } catch {
-    // ignore
+    dbWarning = 'Impossible de joindre la base TonssBase.';
   }
 
   const allEmails = new Set<string>([
@@ -69,10 +74,13 @@ export async function GET() {
 
   try {
     const admin = createTonssBaseAdminClient();
-    const { data: dbAccounts } = await admin
+    const { data: dbAccounts, error: accErr } = await admin
       .from('takkit_accounts')
       .select('email');
-    if (Array.isArray(dbAccounts)) {
+    if (accErr) {
+      dbWarning =
+        'La table public.takkit_accounts n’existe pas encore dans TonssBase Studio : exécutez le script tonssbase/schema.sql pour conserver les inscriptions après chaque déploiement.';
+    } else if (Array.isArray(dbAccounts)) {
       for (const row of dbAccounts) {
         if (row?.email) allEmails.add(String(row.email).toLowerCase());
       }
@@ -98,7 +106,7 @@ export async function GET() {
     };
   });
 
-  return NextResponse.json({ users });
+  return NextResponse.json({ users, db_warning: dbWarning });
 }
 
 export async function POST(req: NextRequest) {

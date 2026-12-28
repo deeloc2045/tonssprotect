@@ -17,6 +17,7 @@ export default function TakkitUsersAdminPage() {
   const [users, setUsers] = useState<TakkitUserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyEmail, setBusyEmail] = useState<string | null>(null);
+  const [dbWarning, setDbWarning] = useState<string | null>(null);
 
   async function loadUsers() {
     setLoading(true);
@@ -25,6 +26,7 @@ export default function TakkitUsersAdminPage() {
       if (res.ok) {
         const data = await res.json();
         setUsers(data.users ?? []);
+        setDbWarning(data.db_warning ?? null);
       }
     } finally {
       setLoading(false);
@@ -75,6 +77,12 @@ export default function TakkitUsersAdminPage() {
               Actualiser
             </button>
           </div>
+
+          {dbWarning && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-300">
+              {dbWarning}
+            </div>
+          )}
 
           <div className="glass-panel overflow-hidden rounded-2xl">
             {loading ? (
