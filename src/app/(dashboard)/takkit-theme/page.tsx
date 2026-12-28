@@ -80,6 +80,30 @@ export default function TakkitThemeAdminPage() {
   const [status, setStatus] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  async function persistTheme(nextTheme: TakkitEventTheme, message?: string) {
+    setSaving(true);
+    setStatus(null);
+    try {
+      const res = await fetch('/api/takkit/theme', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextTheme),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setStatus(err.error ?? 'Erreur lors de la publication.');
+        return;
+      }
+      const saved = await res.json().catch(() => nextTheme);
+      if (saved?.title) setTheme(saved);
+      setStatus(message ?? 'Thème enregistré : il reste actif jusqu’à votre prochaine modification.');
+    } catch {
+      setStatus('Erreur réseau lors de l’enregistrement.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function handleLocalImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -96,8 +120,9 @@ export default function TakkitThemeAdminPage() {
         if (ctx) {
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-          setTheme((t) => ({ ...t, wallpaper_url: dataUrl, theme_id: 'custom' }));
-          setStatus('Image locale chargée. Cliquez sur "Publier sur Takkit" pour l’appliquer.');
+          const nextTheme = { ...theme, wallpaper_url: dataUrl };
+          setTheme(nextTheme);
+          void persistTheme(nextTheme, 'Image enregistrée : elle reste active jusqu’à modification.');
         }
       };
       img.src = String(reader.result ?? '');
@@ -134,25 +159,7 @@ export default function TakkitThemeAdminPage() {
   }, []);
 
   async function handleSave() {
-    setSaving(true);
-    setStatus(null);
-    try {
-      const res = await fetch('/api/takkit/theme', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(theme),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        setStatus(err.error ?? 'Erreur lors de la publication.');
-        return;
-      }
-      setStatus('Thème publié : Takkit affichera ce fond d’écran à l’ouverture.');
-    } catch {
-      setStatus('Erreur réseau lors de la publication.');
-    } finally {
-      setSaving(false);
-    }
+    await persistTheme(theme, 'Thème publié : Takkit affichera ce fond d’écran à l’ouverture.');
   }
 
   return (
@@ -198,7 +205,14 @@ export default function TakkitThemeAdminPage() {
                   <button
                     key={preset.theme_id}
                     type="button"
-                    onClick={() => setTheme(preset)}
+                    onClick={() => {
+                      const nextTheme = { ...preset, wallpaper_url: theme.wallpaper_url };
+                      setTheme(nextTheme);
+                      void persistTheme(
+                        nextTheme,
+                        `Modèle « ${preset.event_name} » enregistré jusqu’à modification.`
+                      );
+                    }}
                     className={`rounded-xl border p-3 text-left transition ${
                       active
                         ? 'border-[#E11D48] bg-[#E11D48]/15 text-white'
@@ -266,7 +280,7 @@ export default function TakkitThemeAdminPage() {
                   <input
                     type="url"
                     value={theme.wallpaper_url.startsWith('data:') ? '' : theme.wallpaper_url}
-                    onChange={(e) => setTheme((t) => ({ ...t, wallpaper_url: e.target.value, theme_id: 'custom' }))}
+                    onChange={(e) => setTheme((t) => ({ ...t, wallpaper_url: e.target.value }))}
                     placeholder={
                       theme.wallpaper_url.startsWith('data:')
                         ? 'Image locale chargée'
@@ -292,7 +306,11 @@ export default function TakkitThemeAdminPage() {
                   {theme.wallpaper_url && (
                     <button
                       type="button"
-                      onClick={() => setTheme((t) => ({ ...t, wallpaper_url: '' }))}
+                      onClick={() => {
+                        const nextTheme = { ...theme, wallpaper_url: '' };
+                        setTheme(nextTheme);
+                        void persistTheme(nextTheme, 'Image de fond supprimée.');
+                      }}
                       title="Supprimer l’image"
                       className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-[#0B0D12] px-2.5 text-zinc-400 hover:text-red-400"
                     >

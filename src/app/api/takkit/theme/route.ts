@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createTonssBaseServerClient } from '@/lib/tonssbase/server';
+import { createTonssBaseAdminClient, createTonssBaseServerClient } from '@/lib/tonssbase/server';
 import { getLockdownState } from '@/lib/takkit/lockdown';
 
 export const runtime = 'nodejs';
@@ -35,6 +35,7 @@ const DEFAULT_THEME: TakkitEventTheme = {
 };
 
 const THEME_FILE_PATH = path.join(os.tmpdir(), 'tonssprotect-takkit-theme.json');
+const THEME_EVENT_TYPE = 'takkit_theme_config';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -44,11 +45,62 @@ const CORS_HEADERS = {
 
 async function readStoredTheme(): Promise<TakkitEventTheme> {
   try {
+    const admin = createTonssBaseAdminClient();
+    const { data, error } = await admin
+      .from('audit_logs')
+      .select('details')
+      .eq('event_type', THEME_EVENT_TYPE)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!error && data?.details && typeof data.details === 'object') {
+      const merged = { ...DEFAULT_THEME, ...(data.details as Partial<TakkitEventTheme>) };
+      await fs.writeFile(THEME_FILE_PATH, JSON.stringify(merged, null, 2), 'utf8').catch(() => {});
+      return merged;
+    }
+  } catch {
+    // Fallback fichier local si TonssBase indisponible
+  }
+
+  try {
     const raw = await fs.readFile(THEME_FILE_PATH, 'utf8');
     const parsed = JSON.parse(raw);
     return { ...DEFAULT_THEME, ...parsed };
   } catch {
     return DEFAULT_THEME;
+  }
+}
+
+async function writeStoredTheme(nextTheme: TakkitEventTheme, userEmail?: string | null): Promise<void> {
+  await fs.writeFile(THEME_FILE_PATH, JSON.stringify(nextTheme, null, 2), 'utf8').catch(() => {});
+
+  const admin = createTonssBaseAdminClient();
+  const { data: existing } = await admin
+    .from('audit_logs')
+    .select('id')
+    .eq('event_type', THEME_EVENT_TYPE)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (existing?.id) {
+    const { error } = await admin
+      .from('audit_logs')
+      .update({
+        email: userEmail ?? null,
+        details: nextTheme,
+        created_at: nextTheme.updated_at,
+      })
+      .eq('id', existing.id);
+    if (error) throw error;
+  } else {
+    const { error } = await admin.from('audit_logs').insert({
+      event_type: THEME_EVENT_TYPE,
+      email: userEmail ?? null,
+      details: nextTheme,
+    });
+    if (error) throw error;
   }
 }
 
@@ -97,7 +149,7 @@ export async function POST(req: NextRequest) {
       updated_at: new Date().toISOString(),
     };
 
-    await fs.writeFile(THEME_FILE_PATH, JSON.stringify(nextTheme, null, 2), 'utf8');
+    await writeStoredTheme(nextTheme, user.email);
     return NextResponse.json(nextTheme, { headers: CORS_HEADERS });
   } catch {
     return NextResponse.json(
