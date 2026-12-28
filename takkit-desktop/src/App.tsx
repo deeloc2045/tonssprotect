@@ -1501,23 +1501,43 @@ export default function App() {
   }
 
   async function loadTrash() {
-    const info = await invoke<TrashInfo>('inspect_system_trash');
-    setTrashInfo(info);
-    setTrashAnalyzed(true);
+    setBusyPath('trash');
+    setTrashMessage(null);
+    try {
+      const info = await invoke<TrashInfo>('inspect_system_trash');
+      setTrashInfo(info);
+      setTrashAnalyzed(true);
+    } catch (err) {
+      setTrashMessage(
+        typeof err === 'string' ? err : 'Impossible d’analyser la corbeille système.'
+      );
+    } finally {
+      setBusyPath(null);
+    }
   }
 
   async function handleEmptyTrash() {
-    if (trashInfo.item_count === 0) {
-      await loadTrash();
-      setTrashMessage('La corbeille système est déjà vide.');
-      return;
-    }
-    if (!window.confirm('Vider définitivement la corbeille système ?')) return;
     setBusyPath('trash');
+    setTrashMessage(null);
     try {
       const count = await invoke<number>('empty_system_trash');
-      setTrashMessage(`Corbeille vidée (${count} élément(s) supprimé(s)).`);
-      await loadTrash();
+      const info = await invoke<TrashInfo>('inspect_system_trash');
+      setTrashInfo(info);
+      setTrashAnalyzed(true);
+      setTrashMessage(
+        count > 0
+          ? `Corbeille vidée (${count} élément(s) supprimé(s)).`
+          : info.item_count === 0
+            ? 'Corbeille système vidée avec succès.'
+            : 'Certains éléments protégés n’ont pas pu être supprimés.'
+      );
+      if (soundEnabled) playChime('ok');
+    } catch (err) {
+      setTrashMessage(
+        typeof err === 'string'
+          ? err
+          : 'Impossible de vider la corbeille (vérifiez les autorisations).'
+      );
     } finally {
       setBusyPath(null);
     }

@@ -531,20 +531,128 @@ fn clear_privacy_cache(target_path: String) -> Result<usize, String> {
 
 #[tauri::command]
 fn inspect_system_trash() -> TrashInfo {
-    let trash = expand_tilde("~/.Trash");
-    if !trash.exists() {
-        return TrashInfo { item_count: 0, size_mb: 0.0 };
+    #[cfg(target_os = "macos")]
+    {
+        let trash = expand_tilde("~/.Trash");
+        let fs_result = if trash.exists() {
+            fs::read_dir(&trash)
+                .ok()
+                .map(|entries| entries.filter_map(|e| e.ok()).count())
+        } else {
+            None
+        };
+
+        if let Some(count) = fs_result {
+            if count > 0 {
+                let size_mb =
+                    (dir_size_bytes(&trash) as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0;
+                return TrashInfo {
+                    item_count: count,
+                    size_mb,
+                };
+            }
+        }
+
+        // Repli Finder (fonctionne même sans Accès complet au disque)
+        let count = Command::new("osascript")
+            .args(["-e", "tell application \"Finder\" to count items of trash"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<usize>().ok())
+            .unwrap_or(0);
+
+        let size_bytes = if count > 0 {
+            Command::new("osascript")
+                .args(["-e", "tell application \"Finder\" to get size of trash"])
+                .output()
+                .ok()
+                .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<f64>().ok())
+                .unwrap_or(0.0)
+        } else {
+            0.0
+        };
+        let size_mb = (size_bytes / (1024.0 * 1024.0) * 10.0).round() / 10.0;
+        return TrashInfo {
+            item_count: count,
+            size_mb,
+        };
     }
-    let item_count = fs::read_dir(&trash)
-        .map(|entries| entries.filter_map(|e| e.ok()).count())
-        .unwrap_or(0);
-    let size_mb = (dir_size_bytes(&trash) as f64 / (1024.0 * 1024.0) * 10.0).round() / 10.0;
-    TrashInfo { item_count, size_mb }
+
+    #[cfg(target_os = "windows")]
+    {
+        let count = Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                "(New-Object -ComObject Shell.Application).NameSpace(0x0a).Items().Count",
+            ])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<usize>().ok())
+            .unwrap_or(0);
+        return TrashInfo {
+            item_count: count,
+            size_mb: 0.0,
+        };
+    }
+
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    {
+        TrashInfo {
+            item_count: 0,
+            size_mb: 0.0,
+        }
+    }
 }
 
 #[tauri::command]
 fn empty_system_trash() -> Result<usize, String> {
-    clear_privacy_cache("~/.Trash".to_string())
+    #[cfg(target_os = "macos")]
+    {
+        let before = inspect_system_trash().item_count;
+        let direct_removed = clear_privacy_cache("~/.Trash".to_string()).unwrap_or(0);
+
+        let out = Command::new("osascript")
+            .args(["-e", "tell application \"Finder\" to empty trash"])
+            .output();
+
+        if let Ok(res) = out {
+            if !res.status.success() && direct_removed == 0 {
+                let err = String::from_utf8_lossy(&res.stderr).trim().to_string();
+                return Err(if err.is_empty() {
+                    "Autorisez Takkit à piloter le Finder ou activez l’Accès complet au disque.".to_string()
+                } else {
+                    err
+                });
+            }
+        }
+
+        let after = inspect_system_trash().item_count;
+        let removed = if direct_removed > 0 {
+            direct_removed
+        } else {
+            before.saturating_sub(after)
+        };
+        return Ok(removed);
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let before = inspect_system_trash().item_count;
+        let out = Command::new("powershell")
+            .args(["-NoProfile", "-Command", "Clear-RecycleBin -Force -ErrorAction SilentlyContinue"])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).to_string());
+        }
+        return Ok(before);
+    }
+
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    {
+        clear_privacy_cache("~/.local/share/Trash/files".to_string())
+    }
 }
 
 #[tauri::command]
