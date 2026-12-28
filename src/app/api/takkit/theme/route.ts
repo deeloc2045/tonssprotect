@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
-import { createTonssBaseAdminClient, createTonssBaseServerClient } from '@/lib/tonssbase/server';
+import { createTonssBaseServerClient } from '@/lib/tonssbase/server';
 import { getLockdownState } from '@/lib/takkit/lockdown';
+import { readTonssBaseDoc, writeTonssBaseDoc } from '@/lib/takkit/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,7 +32,7 @@ const DEFAULT_THEME: TakkitEventTheme = {
   updated_at: new Date().toISOString(),
 };
 
-const THEME_FILE_PATH = path.join(os.tmpdir(), 'tonssprotect-takkit-theme.json');
+const THEME_CACHE_FILE = 'tonssprotect-takkit-theme.json';
 const THEME_EVENT_TYPE = 'takkit_theme_config';
 
 const CORS_HEADERS = {
@@ -44,64 +42,16 @@ const CORS_HEADERS = {
 };
 
 async function readStoredTheme(): Promise<TakkitEventTheme> {
-  try {
-    const admin = createTonssBaseAdminClient();
-    const { data, error } = await admin
-      .from('audit_logs')
-      .select('details')
-      .eq('event_type', THEME_EVENT_TYPE)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (!error && data?.details && typeof data.details === 'object') {
-      const merged = { ...DEFAULT_THEME, ...(data.details as Partial<TakkitEventTheme>) };
-      await fs.writeFile(THEME_FILE_PATH, JSON.stringify(merged, null, 2), 'utf8').catch(() => {});
-      return merged;
-    }
-  } catch {
-    // Fallback fichier local si TonssBase indisponible
-  }
-
-  try {
-    const raw = await fs.readFile(THEME_FILE_PATH, 'utf8');
-    const parsed = JSON.parse(raw);
-    return { ...DEFAULT_THEME, ...parsed };
-  } catch {
-    return DEFAULT_THEME;
-  }
+  const stored = await readTonssBaseDoc<Partial<TakkitEventTheme>>(
+    THEME_EVENT_TYPE,
+    THEME_CACHE_FILE,
+    DEFAULT_THEME
+  );
+  return { ...DEFAULT_THEME, ...stored };
 }
 
 async function writeStoredTheme(nextTheme: TakkitEventTheme, userEmail?: string | null): Promise<void> {
-  await fs.writeFile(THEME_FILE_PATH, JSON.stringify(nextTheme, null, 2), 'utf8').catch(() => {});
-
-  const admin = createTonssBaseAdminClient();
-  const { data: existing } = await admin
-    .from('audit_logs')
-    .select('id')
-    .eq('event_type', THEME_EVENT_TYPE)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (existing?.id) {
-    const { error } = await admin
-      .from('audit_logs')
-      .update({
-        email: userEmail ?? null,
-        details: nextTheme,
-        created_at: nextTheme.updated_at,
-      })
-      .eq('id', existing.id);
-    if (error) throw error;
-  } else {
-    const { error } = await admin.from('audit_logs').insert({
-      event_type: THEME_EVENT_TYPE,
-      email: userEmail ?? null,
-      details: nextTheme,
-    });
-    if (error) throw error;
-  }
+  await writeTonssBaseDoc(THEME_EVENT_TYPE, THEME_CACHE_FILE, nextTheme, userEmail);
 }
 
 export async function OPTIONS() {

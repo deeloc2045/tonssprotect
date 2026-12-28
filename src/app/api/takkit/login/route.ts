@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createTonssBaseAdminClient } from '@/lib/tonssbase/server';
 import { authenticateTakkitAccount } from '@/lib/takkit/accounts';
+import { readTonssBaseDoc, writeTonssBaseDoc } from '@/lib/takkit/store';
 import {
   checkDeviceQuota,
   TAKKIT_PLAN_QUOTAS,
@@ -16,18 +17,19 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const SUBS_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-subscriptions.json');
-const BINDINGS_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-device-bindings.json');
+const BINDINGS_CACHE = 'tonssprotect-takkit-device-bindings.json';
+const BINDINGS_EVENT = 'takkit_device_bindings';
 
 async function readBindings(): Promise<Record<string, BoundTakkitDevice[]>> {
-  try {
-    return JSON.parse(await fs.readFile(BINDINGS_FILE, 'utf8'));
-  } catch {
-    return {};
-  }
+  return readTonssBaseDoc<Record<string, BoundTakkitDevice[]>>(
+    BINDINGS_EVENT,
+    BINDINGS_CACHE,
+    {}
+  );
 }
 
 async function writeBindings(map: Record<string, BoundTakkitDevice[]>) {
-  await fs.writeFile(BINDINGS_FILE, JSON.stringify(map, null, 2), 'utf8');
+  await writeTonssBaseDoc(BINDINGS_EVENT, BINDINGS_CACHE, map).catch(() => {});
 }
 
 const CORS_HEADERS = {

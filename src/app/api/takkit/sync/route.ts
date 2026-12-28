@@ -4,13 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { createTonssBaseAdminClient, createTonssBaseServerClient } from '@/lib/tonssbase/server';
 import { getLockdownState } from '@/lib/takkit/lockdown';
+import { readTonssBaseDoc, writeTonssBaseDoc } from '@/lib/takkit/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const THEME_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-theme.json');
+const THEME_CACHE = 'tonssprotect-takkit-theme.json';
 const SUBS_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-subscriptions.json');
-const DEVICES_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-devices.json');
+const DEVICES_CACHE = 'tonssprotect-takkit-devices.json';
+const DEVICES_EVENT = 'takkit_synced_devices';
 
 const DEFAULT_THEME = {
   theme_id: 'default',
@@ -31,11 +33,12 @@ const CORS_HEADERS = {
 };
 
 async function readTheme() {
-  try {
-    return { ...DEFAULT_THEME, ...JSON.parse(await fs.readFile(THEME_FILE, 'utf8')) };
-  } catch {
-    return DEFAULT_THEME;
-  }
+  const stored = await readTonssBaseDoc<Record<string, any>>(
+    'takkit_theme_config',
+    THEME_CACHE,
+    DEFAULT_THEME
+  );
+  return { ...DEFAULT_THEME, ...stored };
 }
 
 async function readSubscription(deviceId: string, email: string) {
@@ -103,11 +106,7 @@ async function readThreatsCount(): Promise<number> {
 }
 
 async function readDevices(): Promise<Record<string, any>> {
-  try {
-    return JSON.parse(await fs.readFile(DEVICES_FILE, 'utf8'));
-  } catch {
-    return {};
-  }
+  return readTonssBaseDoc<Record<string, any>>(DEVICES_EVENT, DEVICES_CACHE, {});
 }
 
 export async function OPTIONS() {
@@ -178,7 +177,7 @@ export async function POST(req: NextRequest) {
         background_mode: backgroundMode,
         last_sync_at: new Date().toISOString(),
       };
-      await fs.writeFile(DEVICES_FILE, JSON.stringify(devices, null, 2), 'utf8');
+      await writeTonssBaseDoc(DEVICES_EVENT, DEVICES_CACHE, devices, email || null).catch(() => {});
     }
 
     const [theme, subscription, threatsCount] = await Promise.all([

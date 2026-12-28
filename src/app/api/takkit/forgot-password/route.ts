@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import {
   takkitAccountExists,
   updateTakkitAccountPassword,
 } from '@/lib/takkit/accounts';
+import { readTonssBaseDoc, writeTonssBaseDoc } from '@/lib/takkit/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const RESETS_FILE = path.join(os.tmpdir(), 'tonssprotect-takkit-resets.json');
+const RESETS_CACHE = 'tonssprotect-takkit-resets.json';
+const RESETS_EVENT = 'takkit_password_resets';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -25,15 +24,11 @@ interface ResetRecord {
 }
 
 async function readResets(): Promise<Record<string, ResetRecord>> {
-  try {
-    return JSON.parse(await fs.readFile(RESETS_FILE, 'utf8'));
-  } catch {
-    return {};
-  }
+  return readTonssBaseDoc<Record<string, ResetRecord>>(RESETS_EVENT, RESETS_CACHE, {});
 }
 
 async function writeResets(map: Record<string, ResetRecord>) {
-  await fs.writeFile(RESETS_FILE, JSON.stringify(map, null, 2), 'utf8');
+  await writeTonssBaseDoc(RESETS_EVENT, RESETS_CACHE, map).catch(() => {});
 }
 
 async function sendResetEmail(email: string, code: string): Promise<boolean> {
