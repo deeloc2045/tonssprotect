@@ -361,6 +361,7 @@ export default function App() {
   const [lastScanAt, setLastScanAt] = useState<string | null>(null);
   const [lastScannedTarget, setLastScannedTarget] = useState<string | null>(null);
   const [dashboardScanDone, setDashboardScanDone] = useState(false);
+  const [maliciousScanDone, setMaliciousScanDone] = useState(false);
   const [dashboardExecuted, setDashboardExecuted] = useState(false);
   const [dashboardExecuting, setDashboardExecuting] = useState(false);
   const [dashboardExecProgress, setDashboardExecProgress] = useState(0);
@@ -1292,6 +1293,7 @@ export default function App() {
     setLastScannedTarget(label);
     setDashboardScanDone(false);
     setDashboardExecuted(false);
+    setMaliciousScanDone(false);
     if (!stayOnCurrentTab) {
       setTab('scan');
     }
@@ -1440,6 +1442,8 @@ export default function App() {
           })
           .catch(() => {});
         setDashboardScanDone(true);
+      } else if (stayOnCurrentTab && tab === 'malicious' && !cancelScanRef.current) {
+        setMaliciousScanDone(true);
       }
     } catch (err) {
       setScanError(
@@ -3241,6 +3245,60 @@ export default function App() {
                     {scanProgress}%
                   </span>
                 </div>
+              </div>
+            ) : maliciousScanDone && findings.length === 0 ? (
+              <div
+                className="relative flex min-h-[480px] flex-col items-center justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-8 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+                style={{
+                  background:
+                    'radial-gradient(circle at 30% 35%, rgba(239,68,68,0.22), transparent 55%), linear-gradient(155deg, rgba(190,18,60,0.42), rgba(30,41,59,0.82))',
+                }}
+              >
+                <div className="flex w-full items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setMaliciousScanDone(false)}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-black/25 hover:text-white"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Recommencer
+                  </button>
+                  <span className="text-xs font-medium tracking-wide text-zinc-100/90">
+                    Fichiers malveillants
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab('settings');
+                      setSettingsTab('assistant');
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
+                  >
+                    <Bot className="h-3.5 w-3.5 text-sky-300" />
+                    Assistant
+                  </button>
+                </div>
+
+                <div className="my-8 grid w-full max-w-2xl grid-cols-1 items-center gap-8 sm:grid-cols-[200px_1fr]">
+                  <div className="flex justify-center">
+                    <div className="flex h-40 w-40 items-center justify-center rounded-[38px] border border-rose-300/30 bg-gradient-to-b from-rose-400 to-red-600 shadow-[0_20px_50px_rgba(225,29,72,0.5)]">
+                      <Bug className="h-24 w-24 text-white" />
+                    </div>
+                  </div>
+                  <div className="space-y-3 text-left">
+                    <div className="flex items-center gap-2.5">
+                      <CheckCircle2 className="h-6 w-6 text-emerald-400" />
+                      <h1 className="text-3xl font-bold tracking-tight text-white">
+                        Fait !
+                      </h1>
+                    </div>
+                    <p className="text-sm leading-relaxed text-zinc-100/85">
+                      Bonne nouvelle ! Aucune vulnérabilité potentielle n’a été détectée sur votre appareil. Pensez régulièrement à faire une vérification.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="h-4" />
               </div>
             ) : (
               <ModuleHero
