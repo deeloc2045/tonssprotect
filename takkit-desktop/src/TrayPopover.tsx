@@ -40,7 +40,7 @@ export default function TrayPopover() {
   const [speedResult, setSpeedResult] = useState<string | null>(null);
   const [cloudOk, setCloudOk] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
-  const [showProtectionDetail, setShowProtectionDetail] = useState(false);
+  const [activeDetail, setActiveDetail] = useState<'none' | 'protection' | 'disk'>('none');
   const [lastDbUpdate, setLastDbUpdate] = useState<string>('Aujourd’hui');
   const bgActive = localStorage.getItem('takkit_bg_protection') !== 'false';
   const strictFirewall = localStorage.getItem('takkit_strict_firewall') !== 'false';
@@ -114,12 +114,12 @@ export default function TrayPopover() {
 
   return (
     <div className="glass-canvas glass-elevated flex h-screen w-screen flex-col justify-between overflow-hidden rounded-xl p-4 text-[#F8FAFC]">
-      {showProtectionDetail ? (
+      {activeDetail === 'protection' ? (
         <div className="flex flex-1 flex-col justify-between space-y-3 overflow-y-auto pr-0.5">
           <div className="flex items-center justify-between">
             <button
               type="button"
-              onClick={() => setShowProtectionDetail(false)}
+              onClick={() => setActiveDetail('none')}
               className="text-xs font-semibold text-zinc-300 transition hover:text-white"
             >
               ← Protection
@@ -218,6 +218,156 @@ export default function TrayPopover() {
             </div>
           </div>
         </div>
+      ) : activeDetail === 'disk' ? (
+        <div className="flex flex-1 flex-col justify-between space-y-3 overflow-y-auto pr-0.5">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setActiveDetail('none')}
+              className="text-xs font-semibold text-zinc-300 transition hover:text-white"
+            >
+              ← Disque principal
+            </button>
+            <span className="text-[11px] font-semibold text-amber-300">
+              {stats.disk_free} libres
+            </span>
+          </div>
+
+          {/* Anneau de stockage + légende */}
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-[#232836] bg-[#181B26] p-3.5">
+            <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
+              <svg className="h-24 w-24 -rotate-90" viewBox="0 0 96 96">
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="38"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="10"
+                />
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="38"
+                  fill="none"
+                  stroke="#FB7185"
+                  strokeWidth="10"
+                  strokeDasharray="65 240"
+                />
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="38"
+                  fill="none"
+                  stroke="#FBBF24"
+                  strokeWidth="10"
+                  strokeDasharray="28 240"
+                  strokeDashoffset="-68"
+                />
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="38"
+                  fill="none"
+                  stroke="#60A5FA"
+                  strokeWidth="10"
+                  strokeDasharray="35 240"
+                  strokeDashoffset="-98"
+                />
+              </svg>
+              <div className="absolute text-center">
+                <p className="text-xs font-bold text-rose-400">{stats.disk_free}</p>
+                <p className="text-[9px] text-zinc-400">libres</p>
+              </div>
+            </div>
+
+            <div className="flex-1 space-y-1 text-[11px]">
+              {[
+                { label: 'Applications', color: 'bg-rose-400' },
+                { label: 'Images & Médias', color: 'bg-amber-400' },
+                { label: 'Documents', color: 'bg-blue-400' },
+                { label: 'Système & Autres', color: 'bg-zinc-300' },
+              ].map((cat) => (
+                <div key={cat.label} className="flex items-center gap-2 text-zinc-200">
+                  <span className={`h-2 w-2 rounded-full ${cat.color}`} />
+                  <span>{cat.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Santé & Température */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">Santé</span>
+                  <span className="text-[11px] font-semibold text-[#10B981]">Bon</span>
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+                  Le disque est en bon état de fonctionnement.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('nav_maintenance')}
+                className="mt-2 text-right text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                En savoir plus ↗
+              </button>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">Température</span>
+                  <span className="text-[11px] font-semibold text-sky-300">Normale</span>
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+                  Valeurs conformes en fonctionnement normal.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('nav_maintenance')}
+                className="mt-2 text-right text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                En savoir plus ↗
+              </button>
+            </div>
+          </div>
+
+          {/* Composants */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <p className="text-xs font-bold text-white">Télescope</p>
+              <p className="mt-1 text-[11px] text-zinc-400">
+                Explorer les gros fichiers
+              </p>
+              <button
+                type="button"
+                onClick={() => openMain('nav_telescope')}
+                className="mt-2 text-[11px] font-semibold text-emerald-300 hover:text-emerald-200"
+              >
+                Explorer
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <p className="text-xs font-bold text-white">Corbeille</p>
+              <p className="mt-1 text-[11px] text-zinc-400">
+                Libérer de l’espace disque
+              </p>
+              <button
+                type="button"
+                onClick={() => openMain('nav_trash')}
+                className="mt-2 text-[11px] font-semibold text-amber-300 hover:text-amber-200"
+              >
+                Libérer
+              </button>
+            </div>
+          </div>
+        </div>
       ) : (
       <div className="space-y-4 overflow-y-auto pr-0.5">
         {/* Recommandations */}
@@ -268,7 +418,7 @@ export default function TrayPopover() {
 
           {/* Protection Takkit */}
           <div
-            onClick={() => setShowProtectionDetail(true)}
+            onClick={() => setActiveDetail('protection')}
             className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3.5 transition hover:border-emerald-400/40"
           >
             <div className="flex items-center justify-between">
@@ -322,7 +472,10 @@ export default function TrayPopover() {
 
           {/* 4 cartes système 2x2 */}
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+            <div
+              onClick={() => setActiveDetail('disk')}
+              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
+            >
               <div className="flex items-center gap-2">
                 <HardDrive className="h-4 w-4 text-zinc-300" />
                 <span className="text-xs font-bold text-white">Disque</span>
@@ -332,7 +485,10 @@ export default function TrayPopover() {
               </p>
               <button
                 type="button"
-                onClick={() => openMain('nav_trash')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openMain('nav_trash');
+                }}
                 className="mt-1.5 text-[11px] font-semibold text-zinc-200 hover:text-white"
               >
                 Libérer
