@@ -3,10 +3,16 @@ package com.tonssproduction.takkit
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.net.VpnService
 import android.os.Bundle
 import android.os.Environment
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import com.wireguard.android.backend.GoBackend
+import com.wireguard.android.backend.Tunnel
+import com.wireguard.config.Config
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -27,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -85,6 +92,15 @@ fun TakkitAndroidApp() {
     var activePlan by remember { mutableStateOf("Essai 7 jours gratuits") }
     var vpnConnected by remember { mutableStateOf(false) }
     var vpnServer by remember { mutableStateOf("France — Paris") }
+    var vpnStatusMessage by remember { mutableStateOf<String?>(null) }
+    var vpnBusy by remember { mutableStateOf(false) }
+    val vpnTunnel = remember { TakkitWgTunnel { state -> vpnConnected = (state == Tunnel.State.UP) } }
+    val vpnBackend = remember { GoBackend(context) }
+    val vpnPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        vpnStatusMessage = "Autorisation VPN accordée — appuyez sur Connecter"
+    }
     val isPaidPlan = activePlan.contains("Mensuel", ignoreCase = true) ||
         activePlan.contains("Annuel", ignoreCase = true)
 
@@ -348,7 +364,7 @@ fun TakkitAndroidApp() {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "VPN sécurisé Takkit",
                                     color = Color.White,
@@ -358,8 +374,10 @@ fun TakkitAndroidApp() {
                                 Text(
                                     text = if (!isPaidPlan) {
                                         "Réservé aux abonnements Mensuel et Annuel"
+                                    } else if (vpnStatusMessage != null) {
+                                        vpnStatusMessage!!
                                     } else if (vpnConnected) {
-                                        "Connecté · $vpnServer"
+                                        "Tunnel WireGuard actif · $vpnServer"
                                     } else {
                                         "Prêt · $vpnServer"
                                     },
@@ -368,14 +386,54 @@ fun TakkitAndroidApp() {
                                 )
                             }
                             Button(
-                                enabled = isPaidPlan,
-                                onClick = { vpnConnected = !vpnConnected },
+                                enabled = isPaidPlan && !vpnBusy,
+                                onClick = {
+                                    scope.launch {
+                                        if (vpnConnected) {
+                                            vpnBusy = true
+                                            withContext(Dispatchers.IO) {
+                                                runCatching { vpnBackend.setState(vpnTunnel, Tunnel.State.DOWN, null) }
+                                            }
+                                            vpnConnected = false
+                                            vpnStatusMessage = "VPN déconnecté"
+                                            vpnBusy = false
+                                            return@launch
+                                        }
+                                        val prepIntent = VpnService.prepare(context)
+                                        if (prepIntent != null) {
+                                            vpnPermissionLauncher.launch(prepIntent)
+                                            return@launch
+                                        }
+                                        vpnBusy = true
+                                        vpnStatusMessage = "Connexion WireGuard..."
+                                        val cfgText = fetchWireGuardConfig("", vpnServer)
+                                        if (cfgText == null) {
+                                            vpnStatusMessage = "Compte Mensuel/Annuel ou nœud VPS requis"
+                                            vpnBusy = false
+                                            return@launch
+                                        }
+                                        val err = withContext(Dispatchers.IO) {
+                                            runCatching {
+                                                val parsed = Config.parse(ByteArrayInputStream(cfgText.toByteArray()))
+                                                vpnBackend.setState(vpnTunnel, Tunnel.State.UP, parsed)
+                                                null
+                                            }.exceptionOrNull()?.message
+                                        }
+                                        if (err == null) {
+                                            vpnConnected = true
+                                            vpnStatusMessage = "Tunnel WireGuard actif · $vpnServer"
+                                        } else {
+                                            vpnStatusMessage = "Erreur tunnel : $err"
+                                        }
+                                        vpnBusy = false
+                                    }
+                                },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (vpnConnected) emerald else accentRed
                                 )
                             ) {
                                 Text(
-                                    text = if (!isPaidPlan) "Verrouillé" else if (vpnConnected) "Actif" else "Connecter",
+                                    text = if (!isPaidPlan) "Verrouillé" else if (vpnBusy) "..." else if (vpnConnected) "Actif" else "Connecter",
                                     fontSize = 12.sp
                                 )
                             }
@@ -690,6 +748,42 @@ private fun checkHashWithTonssProtect(sha256: String): String? {
         null
     }
 }
+
+private class TakkitWgTunnel(
+    private val onState: (Tunnel.State) -> Unit
+) : Tunnel {
+    override fun getName(): String = "takkit-wg"
+    override fun onStateChange(newState: Tunnel.State) {
+        onState(newState)
+    }
+}
+
+private suspend fun fetchWireGuardConfig(email: String, server: String): String? =
+    withContext(Dispatchers.IO) {
+        try {
+            val url = URL("https://tonssprotect.tonssproduction.com/api/takkit/vpn/config")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                connectTimeout = 6000
+                readTimeout = 6000
+                doOutput = true
+            }
+            val payload = JSONObject()
+                .put("email", email)
+                .put("server", server)
+                .put("kill_switch", true)
+                .toString()
+            conn.outputStream.use { os -> os.write(payload.toByteArray()) }
+            if (conn.responseCode == 200) {
+                val body = conn.inputStream.bufferedReader().readText()
+                val json = JSONObject(body)
+                json.optString("wg_config", "").takeIf { it.isNotBlank() }
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+    }
 
 private suspend fun checkCloudHealth(): Boolean = withContext(Dispatchers.IO) {
     try {
