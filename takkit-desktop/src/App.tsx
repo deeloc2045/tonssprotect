@@ -5326,40 +5326,112 @@ export default function App() {
         {/* VUE : DESTRUCTEUR */}
         {tab === 'shredder' && (
           <div key="shredder" className="tab-enter mx-auto max-w-4xl space-y-6">
-            <ModuleHero
-              title="Destructeur de fichiers"
-              subtitle="Effacez vos documents confidentiels de façon irréversible (3 passes d’écrasement)."
-              features={[
-                {
-                  icon: Flame,
-                  title: 'Destruction sécurisée',
-                  desc: 'Écrase chaque octet du fichier avant suppression pour empêcher toute récupération.',
-                },
-                {
-                  icon: FileWarning,
-                  title: 'Action définitive',
-                  desc: 'Une confirmation est toujours demandée avant l’effacement final.',
-                },
-              ]}
-              metaTop={`Fichier ciblé : ${shredTarget ?? 'Aucun sélectionné'}`}
-              metaBottom={shredStatus ?? 'Cliquez sur le bouton pour choisir ou détruire un fichier'}
-              accentGlowClass="border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]"
-              emblem={<Flame className="h-20 w-20" />}
-              actionLabel={shredding ? '...' : shredTarget ? 'Détruire' : 'Choisir'}
-              actionDisabled={shredding}
-              onAction={handleShredFile}
-              secondaryAction={
-                shredTarget ? (
+            <div
+              className="relative flex min-h-[480px] flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.12] p-8 shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+              style={{
+                background:
+                  'radial-gradient(circle at 72% 45%, rgba(56,189,248,0.28), transparent 55%), linear-gradient(155deg, rgba(14,116,144,0.45), rgba(15,23,42,0.88))',
+              }}
+            >
+              <div className="flex w-full items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('settings');
+                    setSettingsTab('assistant');
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/40"
+                >
+                  <Bot className="h-3.5 w-3.5 text-sky-300" />
+                  Assistant
+                </button>
+              </div>
+
+              <div className="my-4 grid grid-cols-1 items-center gap-8 md:grid-cols-12">
+                <div className="space-y-6 text-left md:col-span-7">
+                  <div>
+                    <h1 className="text-3xl font-bold tracking-tight text-white">
+                      Destructeur
+                    </h1>
+                    <p className="mt-1.5 text-sm text-zinc-100/85">
+                      Effacez rapidement n’importe quel fichier ou dossier inutile, sans laisser de trace.
+                    </p>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3.5">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/25 text-sky-300">
+                        <Flame className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-white">
+                          Effacez les données sensibles sans souci
+                        </p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-zinc-200/80">
+                          Empêchez la restauration des fichiers supprimés à l’aide de la méthode d’effacement sécurisé adéquate.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-3.5">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/25 text-sky-300">
+                        <FileWarning className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-white">
+                          Corrigez certaines erreurs du système
+                        </p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-zinc-200/80">
+                          Supprimez facilement les éléments verrouillés par des processus en cours sans erreur.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={pickFileToShred}
+                      className="rounded-xl bg-[#38BDF8] px-5 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
+                    >
+                      Sélectionner des fichiers…
+                    </button>
+                    {shredTarget && (
+                      <span className="truncate text-xs text-zinc-200">
+                        {shredTarget}
+                      </span>
+                    )}
+                  </div>
+
+                  {shredStatus && (
+                    <p className="text-xs font-medium text-emerald-300">
+                      {shredStatus}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-center md:col-span-5">
+                  <div className="flex h-48 w-48 items-center justify-center rounded-full border border-sky-300/35 bg-gradient-to-b from-sky-400 to-blue-600 shadow-[0_24px_60px_rgba(37,99,235,0.45)]">
+                    <Flame className="h-24 w-24 text-white" />
+                  </div>
+                </div>
+              </div>
+
+              {shredTarget ? (
+                <div className="flex justify-center pt-2">
                   <button
                     type="button"
-                    onClick={pickFileToShred}
-                    className="rounded-xl border border-[#232836] bg-[#0B0D12] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:border-zinc-600"
+                    disabled={shredding}
+                    onClick={handleShredFile}
+                    className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#EF4444] bg-black/35 text-xs font-bold text-white shadow-[0_0_24px_rgba(239,68,68,0.45)] backdrop-blur-md transition hover:scale-105 disabled:opacity-50"
                   >
-                    Changer de fichier
+                    {shredding ? '...' : 'Détruire'}
                   </button>
-                ) : null
-              }
-            />
+                </div>
+              ) : (
+                <div className="h-4" />
+              )}
+            </div>
           </div>
         )}
 
