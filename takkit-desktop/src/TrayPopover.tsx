@@ -40,6 +40,8 @@ export default function TrayPopover() {
   const [speedResult, setSpeedResult] = useState<string | null>(null);
   const [cloudOk, setCloudOk] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
+  const [showProtectionDetail, setShowProtectionDetail] = useState(false);
+  const [lastDbUpdate, setLastDbUpdate] = useState<string>('Aujourd’hui');
   const bgActive = localStorage.getItem('takkit_bg_protection') !== 'false';
   const strictFirewall = localStorage.getItem('takkit_strict_firewall') !== 'false';
   const schedule = localStorage.getItem('takkit_scan_schedule') ?? 'daily';
@@ -66,6 +68,13 @@ export default function TrayPopover() {
         'https://tonssprotect.tonssproduction.com/api/takkit/check-hash?sha256=275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f'
       );
       setCloudOk(res.ok);
+      if (res.ok) {
+        const nowTime = new Date().toLocaleTimeString('fr-FR', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        setLastDbUpdate(`Aujourd’hui ${nowTime}`);
+      }
     } catch {
       setCloudOk(false);
     } finally {
@@ -105,6 +114,111 @@ export default function TrayPopover() {
 
   return (
     <div className="glass-canvas glass-elevated flex h-screen w-screen flex-col justify-between overflow-hidden rounded-xl p-4 text-[#F8FAFC]">
+      {showProtectionDetail ? (
+        <div className="flex flex-1 flex-col justify-between space-y-3 overflow-y-auto pr-0.5">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setShowProtectionDetail(false)}
+              className="text-xs font-semibold text-zinc-300 transition hover:text-white"
+            >
+              ← Protection
+            </button>
+            <span className="text-[11px] font-semibold text-[#10B981]">
+              Protection complète
+            </span>
+          </div>
+
+          {/* Grille radar animée */}
+          <div
+            className="relative flex h-28 items-end justify-center overflow-hidden rounded-xl border border-white/10"
+            style={{
+              backgroundImage:
+                'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
+              backgroundSize: '18px 18px',
+              backgroundColor: 'rgba(17, 24, 39, 0.7)',
+            }}
+          >
+            <div className="h-12 w-24 animate-pulse rounded-t-full border border-emerald-400/40 bg-emerald-500/25 shadow-[0_0_24px_rgba(16,185,129,0.4)]" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">Surveillance</span>
+                  <span
+                    className={`text-[10px] font-semibold ${
+                      strictFirewall ? 'text-[#10B981]' : 'text-amber-400'
+                    }`}
+                  >
+                    {strictFirewall ? 'Activée' : 'En pause'}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[11px] leading-snug text-zinc-400">
+                  Détectez en temps réel les menaces présentes sur votre appareil.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('nav_malicious')}
+                className="mt-2.5 text-right text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                En savoir plus ↗
+              </button>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">Arrière-plan</span>
+                  <span
+                    className={`text-[10px] font-semibold ${
+                      bgActive ? 'text-[#10B981]' : 'text-amber-400'
+                    }`}
+                  >
+                    {bgActive ? 'Activée' : 'En pause'}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[11px] leading-snug text-zinc-400">
+                  Surveille les activités malveillantes lorsque Takkit est fermé.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('nav_settings')}
+                className="mt-2.5 text-right text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                En savoir plus ↗
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3.5">
+            <p className="text-xs font-bold text-white">
+              Base de fichiers malveillants
+            </p>
+            <div className="mt-1.5 flex items-center justify-between text-[11px]">
+              <span className="text-zinc-400">Dernière mise à jour</span>
+              <span className="font-medium text-zinc-200">{lastDbUpdate}</span>
+            </div>
+            <p className="mt-1.5 text-[11px] leading-snug text-zinc-400">
+              Maintenez la base de données à jour pour protéger votre appareil contre les nouvelles menaces.
+            </p>
+            <div className="mt-2.5 flex justify-end">
+              <button
+                type="button"
+                onClick={checkUpdates}
+                disabled={checking}
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white hover:text-emerald-300"
+              >
+                {checking && <RefreshCw className="h-3 w-3 animate-spin" />}
+                Rechercher une mise à jour
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="space-y-4 overflow-y-auto pr-0.5">
         {/* Recommandations */}
         <div>
@@ -153,7 +267,10 @@ export default function TrayPopover() {
           </h2>
 
           {/* Protection Takkit */}
-          <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3.5">
+          <div
+            onClick={() => setShowProtectionDetail(true)}
+            className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3.5 transition hover:border-emerald-400/40"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#10B981]/20 text-[#10B981]">
@@ -313,6 +430,7 @@ export default function TrayPopover() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Pied de fenêtre */}
       <div className="mt-3 flex items-center justify-between border-t border-[#232836] pt-3">
