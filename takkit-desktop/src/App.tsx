@@ -428,6 +428,8 @@ export default function App() {
   >('all');
   const [uninstallCheckedPaths, setUninstallCheckedPaths] = useState<string[]>([]);
   const [uninstallSortAsc, setUninstallSortAsc] = useState(true);
+  const [telescopeTargetLabel, setTelescopeTargetLabel] = useState('Disque principal');
+  const [telescopeDropdownOpen, setTelescopeDropdownOpen] = useState(false);
 
   const [trashInfo, setTrashInfo] = useState<TrashInfo>({ item_count: 0, size_mb: 0 });
   const [trashAnalyzed, setTrashAnalyzed] = useState(false);
@@ -4370,25 +4372,76 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3.5 rounded-2xl border border-white/15 bg-black/25 p-3.5 backdrop-blur-md">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-zinc-200">
-                      <HardDrive className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-white">
-                          Disque principal
-                        </span>
-                        <span className="text-[11px] text-zinc-300">
-                          {trashInfo.size_mb > 0
-                            ? `${trashInfo.size_mb} Mo récupérables`
-                            : 'Prêt pour l’analyse'}
-                        </span>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setTelescopeDropdownOpen((o) => !o)}
+                      className="flex w-full items-center gap-3.5 rounded-2xl border border-white/15 bg-black/25 p-3.5 text-left backdrop-blur-md transition hover:border-white/30"
+                    >
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-zinc-200">
+                        <HardDrive className="h-5 w-5" />
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-                        <div className="h-full w-4/5 rounded-full bg-gradient-to-r from-emerald-400 to-amber-400" />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="truncate font-semibold text-white">
+                            {telescopeTargetLabel}
+                          </span>
+                          <span className="text-[11px] text-zinc-300">
+                            {trashInfo.size_mb > 0
+                              ? `${trashInfo.size_mb} Mo récupérables`
+                              : 'Prêt pour l’analyse'}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                          <div className="h-full w-4/5 rounded-full bg-gradient-to-r from-emerald-400 to-amber-400" />
+                        </div>
                       </div>
-                    </div>
+                    </button>
+
+                    {telescopeDropdownOpen && (
+                      <div className="absolute left-0 top-full z-20 mt-2 w-60 rounded-xl border border-white/15 bg-[#1B1E28]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                        {['Disque principal', 'Dossier personnel'].map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => {
+                              setTelescopeTargetLabel(opt);
+                              setTelescopeDropdownOpen(false);
+                            }}
+                            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs text-white transition hover:bg-white/10"
+                          >
+                            <span>{opt}</span>
+                            {telescopeTargetLabel === opt && (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                            )}
+                          </button>
+                        ))}
+                        <div className="my-1 border-t border-white/10" />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setTelescopeDropdownOpen(false);
+                            try {
+                              const picked = await open({
+                                directory: true,
+                                multiple: false,
+                                title: 'Choisir un dossier à explorer',
+                              });
+                              if (typeof picked === 'string' && picked) {
+                                const name = picked.split(/[/\\]/).pop() || picked;
+                                setTelescopeTargetLabel(name);
+                              }
+                            } catch {
+                              // ignore picker cancel
+                            }
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-sky-300 transition hover:bg-white/10"
+                        >
+                          <FolderSearch className="h-3.5 w-3.5" />
+                          Choisir un dossier…
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
 
