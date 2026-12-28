@@ -40,7 +40,7 @@ export default function TrayPopover() {
   const [speedResult, setSpeedResult] = useState<string | null>(null);
   const [cloudOk, setCloudOk] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
-  const [activeDetail, setActiveDetail] = useState<'none' | 'protection' | 'disk' | 'memory' | 'battery' | 'cpu'>('none');
+  const [activeDetail, setActiveDetail] = useState<'none' | 'protection' | 'disk' | 'memory' | 'battery' | 'cpu' | 'wifi'>('none');
   const [lastDbUpdate, setLastDbUpdate] = useState<string>('Aujourd’hui');
   const [heavyProcs, setHeavyProcs] = useState<Array<{ pid: number; name: string; mem: string; cpu?: string }>>([]);
 
@@ -757,6 +757,84 @@ export default function TrayPopover() {
             )}
           </div>
         </div>
+      ) : activeDetail === 'wifi' ? (
+        <div className="flex flex-1 flex-col justify-between space-y-3 overflow-y-auto pr-0.5">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setActiveDetail('none')}
+              className="text-xs font-semibold text-zinc-300 transition hover:text-white"
+            >
+              ← Réseau
+            </button>
+            <span className="text-[11px] font-semibold text-[#10B981]">
+              {stats.wifi_name}
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3.5">
+            <div className="flex items-center gap-2.5">
+              <Wifi className="h-4 w-4 text-[#10B981]" />
+              <div>
+                <p className="text-xs font-bold text-white">{stats.wifi_name}</p>
+                <p className="text-[10px] text-zinc-400">Connexion Wi-Fi sécurisée</p>
+              </div>
+            </div>
+            <p className="mt-2 text-[11px] leading-snug text-zinc-400">
+              Vérifiez la sécurité de votre connexion et activez le pare-feu strict Takkit sur les réseaux publics.
+            </p>
+            <div className="mt-2 text-right">
+              <button
+                type="button"
+                onClick={() => openMain('nav_firewall')}
+                className="text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                En savoir plus ↗
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <p className="text-xs font-bold text-white">Téléchargement</p>
+              <p className="mt-1 font-mono text-xs text-sky-300">{stats.wifi_down}</p>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div className="h-full w-2/3 rounded-full bg-sky-400" />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <p className="text-xs font-bold text-white">Chargement</p>
+              <p className="mt-1 font-mono text-xs text-rose-300">{stats.wifi_up}</p>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div className="h-full w-1/2 rounded-full bg-rose-400" />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3.5">
+            <p className="mb-3 text-xs font-bold text-white">Testez votre connexion</p>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={testWifiSpeed}
+                disabled={testingSpeed}
+                className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-2 border-[#38BDF8]/70 bg-black/30 text-center text-[11px] font-bold text-white shadow-[0_0_20px_rgba(56,189,248,0.25)] transition hover:scale-105 disabled:opacity-50"
+              >
+                {testingSpeed ? 'Test...' : 'Tester la vitesse'}
+              </button>
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-white">Comment ça marche ?</p>
+                <p className="text-[11px] leading-snug text-zinc-400">
+                  Takkit mesure la réactivité de votre réseau vers TonssProtect Cloud.
+                </p>
+                {speedResult && (
+                  <p className="text-[11px] font-semibold text-[#10B981]">{speedResult}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
       ) : (
       <div className="space-y-4 overflow-y-auto pr-0.5">
         {/* Recommandations */}
@@ -942,7 +1020,10 @@ export default function TrayPopover() {
 
           {/* Wi-Fi & Appareils connectés */}
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+            <div
+              onClick={() => setActiveDetail('wifi')}
+              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
+            >
               <div className="flex items-center gap-2">
                 <Wifi className="h-4 w-4 text-[#10B981]" />
                 <span className="truncate text-xs font-bold text-white">
@@ -956,7 +1037,10 @@ export default function TrayPopover() {
               <div className="mt-2 flex items-center justify-between">
                 <button
                   type="button"
-                  onClick={testWifiSpeed}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    testWifiSpeed();
+                  }}
                   disabled={testingSpeed}
                   className="text-[11px] font-semibold text-zinc-200 hover:text-white"
                 >
