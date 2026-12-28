@@ -1384,6 +1384,27 @@ export default function App() {
         },
         ...prev.slice(0, 29),
       ]);
+
+      // Envoi automatique du rapport vers SOC · Tonss Production
+      fetch(`${apiUrl.replace(/\/$/, '')}/api/takkit/reports`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          device_id: deviceId,
+          email: subEmail.trim().toLowerCase() || null,
+          platform: navigator.platform.toLowerCase().includes('win') ? 'windows' : 'macos',
+          scan_mode: mode === 'rapide' ? 'Rapide' : 'Manuelle',
+          target: label,
+          scanned_count: allFiles.length,
+          threats_count: detected.length,
+          findings: detected.map((d) => ({
+            name: d.name,
+            path: d.path,
+            threat_name: d.threat_name,
+            risk: d.risk,
+          })),
+        }),
+      }).catch(() => {});
     } catch (err) {
       setScanError(
         typeof err === 'string' ? err : 'Impossible d’analyser la cible sélectionnée.'

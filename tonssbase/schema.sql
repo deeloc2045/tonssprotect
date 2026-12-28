@@ -389,6 +389,30 @@ VALUES
 ON CONFLICT (plan_key) DO NOTHING;
 
 -- ============================================================================
+-- 14. RAPPORTS D'ANALYSE TAKKIT ANTIVIRUS (CENTRALISÉS DANS LE SOC)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.takkit_reports (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  device_id text NOT NULL,
+  email text,
+  platform text NOT NULL DEFAULT 'macos',
+  scan_mode text NOT NULL DEFAULT 'Rapide',
+  target text NOT NULL,
+  scanned_count integer NOT NULL DEFAULT 0,
+  threats_count integer NOT NULL DEFAULT 0,
+  findings jsonb NOT NULL DEFAULT '[]'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.takkit_reports ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "takkit_reports_admin_all" ON public.takkit_reports;
+CREATE POLICY "takkit_reports_admin_all"
+  ON public.takkit_reports FOR ALL
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- ============================================================================
 -- 10. DROITS POSTGRESQL POUR TONSSBASE AUTO-HÉBERGÉ (authenticated / service_role)
 -- ============================================================================
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
