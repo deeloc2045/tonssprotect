@@ -1151,8 +1151,8 @@ export default function App() {
     {
       id: 'logs_cleanup',
       title: 'Exécuter des scripts de maintenance',
-      desc: 'Exécute les routines de nettoyage des journaux et fichiers système pour maintenir la stabilité.',
-      tips: ['Recommandé chaque semaine', 'Améliore la réactivité générale'],
+      desc: 'Cette tâche se compose de différents scripts qui vident les historiques du système, suppriment les éléments temporaires et exécutent différentes mesures d’optimisation.',
+      tips: ['Tâches légères et efficaces qui peuvent être exécutées quotidiennement'],
     },
     {
       id: 'dns_flush',
