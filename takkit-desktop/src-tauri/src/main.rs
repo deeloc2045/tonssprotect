@@ -879,7 +879,8 @@ fn format_rate(bytes_per_sec: f64) -> String {
 }
 
 #[tauri::command]
-fn get_tray_system_stats() -> TraySystemStats {
+async fn get_tray_system_stats() -> Result<TraySystemStats, String> {
+    tauri::async_runtime::spawn_blocking(|| {
     #[cfg(target_os = "macos")]
     let disk_free = Command::new("df")
         .args(["-h", "/"])
@@ -1060,6 +1061,9 @@ fn get_tray_system_stats() -> TraySystemStats {
         wifi_down,
         connected_devices,
     }
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

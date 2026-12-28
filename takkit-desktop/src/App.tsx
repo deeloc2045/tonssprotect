@@ -1009,20 +1009,37 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!backgroundProtection || scanSchedule === 'manual') return;
+    if (!backgroundProtection) return;
     const intervalMs = scanSchedule === 'daily' ? 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000;
 
     const checkSchedule = () => {
-      const last = Number(localStorage.getItem('takkit_last_auto_scan') ?? '0');
-      if (Date.now() - last >= intervalMs) {
-        runSilentBackgroundWatch();
+      if (scanSchedule !== 'manual') {
+        const last = Number(localStorage.getItem('takkit_last_auto_scan') ?? '0');
+        if (Date.now() - last >= intervalMs) {
+          runSilentBackgroundWatch();
+        }
       }
     };
 
     checkSchedule();
-    const timer = setInterval(checkSchedule, 60_000);
-    return () => clearInterval(timer);
-  }, [backgroundProtection, scanSchedule]);
+    const scheduleTimer = setInterval(checkSchedule, 60_000);
+    const realtimeTimer = setInterval(() => {
+      if (!scanning && hasValidAccess) {
+        runSilentBackgroundWatch();
+      }
+    }, 45_000);
+    return () => {
+      clearInterval(scheduleTimer);
+      clearInterval(realtimeTimer);
+    };
+  }, [backgroundProtection, scanSchedule, scanning, hasValidAccess]);
+
+  useEffect(() => {
+    if (lastScanAt) {
+      localStorage.setItem('takkit_last_scan_at', lastScanAt);
+    }
+    localStorage.setItem('takkit_threats_count', String(findings.length));
+  }, [lastScanAt, findings.length]);
 
   async function handleCheckLink() {
     if (!linkInput.trim()) return;

@@ -67,15 +67,31 @@ export default function TrayPopover() {
       setHeavyProcs([]);
     }
   }
-  const bgActive = localStorage.getItem('takkit_bg_protection') !== 'false';
-  const strictFirewall = localStorage.getItem('takkit_strict_firewall') !== 'false';
-  const schedule = localStorage.getItem('takkit_scan_schedule') ?? 'daily';
+  const [bgActive, setBgActive] = useState<boolean>(
+    () => localStorage.getItem('takkit_bg_protection') !== 'false'
+  );
+  const [strictFirewall, setStrictFirewall] = useState<boolean>(
+    () => localStorage.getItem('takkit_strict_firewall') !== 'false'
+  );
+  const [schedule, setSchedule] = useState<string>(
+    () => localStorage.getItem('takkit_scan_schedule') ?? 'daily'
+  );
+  const [lastScanAt, setLastScanAt] = useState<string>(
+    () => localStorage.getItem('takkit_last_scan_at') ?? 'Actif'
+  );
   const scheduleLabel =
     schedule === 'daily'
       ? 'Quotidien'
       : schedule === 'weekly'
         ? 'Hebdomadaire'
         : 'Manuel';
+
+  function syncLocalPrefs() {
+    setBgActive(localStorage.getItem('takkit_bg_protection') !== 'false');
+    setStrictFirewall(localStorage.getItem('takkit_strict_firewall') !== 'false');
+    setSchedule(localStorage.getItem('takkit_scan_schedule') ?? 'daily');
+    setLastScanAt(localStorage.getItem('takkit_last_scan_at') ?? 'Actif');
+  }
 
   async function refresh() {
     try {
@@ -129,9 +145,29 @@ export default function TrayPopover() {
   useEffect(() => {
     refresh();
     checkUpdates();
-    const timer = setInterval(refresh, 5000);
-    return () => clearInterval(timer);
+    syncLocalPrefs();
+    const timer = setInterval(() => {
+      refresh();
+      syncLocalPrefs();
+    }, 1500);
+    window.addEventListener('storage', syncLocalPrefs);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('storage', syncLocalPrefs);
+    };
   }, []);
+
+  useEffect(() => {
+    if (activeDetail !== 'memory' && activeDetail !== 'cpu') return;
+    const procTimer = setInterval(() => {
+      invoke<{ processes: Array<{ pid: number; name: string; mem: string; cpu: string }> }>(
+        'list_optimization_items'
+      )
+        .then((data) => setHeavyProcs(data.processes.slice(0, 5)))
+        .catch(() => {});
+    }, 2500);
+    return () => clearInterval(procTimer);
+  }, [activeDetail]);
 
   async function openMain(action?: string) {
     await invoke('open_main_window', { action: action ?? null });
@@ -955,7 +991,7 @@ export default function TrayPopover() {
             </div>
             <p className="mt-2 text-[11px] font-medium text-zinc-300">
               {bgActive
-                ? 'Arrière-plan actif · Virus, liens & documents'
+                ? `Arrière-plan actif · Dernier contrôle : ${lastScanAt}`
                 : 'Surveillance des maliciels activée'}
             </p>
             <div className="mt-1 flex items-center justify-between text-[11px] text-zinc-400">
