@@ -418,3 +418,26 @@ CREATE POLICY "takkit_reports_admin_all"
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated, service_role;
+
+-- ============================================================================
+-- 10. NŒUDS VPS WIREGUARD POUR TAKKIT VPN (MENSUEL & ANNUEL)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.vpn_nodes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  region text NOT NULL UNIQUE,
+  endpoint text NOT NULL,
+  public_key text NOT NULL,
+  private_key text NOT NULL,
+  client_address text NOT NULL DEFAULT '10.8.0.2/32',
+  dns text NOT NULL DEFAULT '1.1.1.1, 9.9.9.9',
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.vpn_nodes ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "vpn_nodes_admin_all" ON public.vpn_nodes;
+CREATE POLICY "vpn_nodes_admin_all"
+  ON public.vpn_nodes FOR ALL
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());

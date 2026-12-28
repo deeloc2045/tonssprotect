@@ -754,31 +754,77 @@ export default function App() {
   );
   const [vpnStatus, setVpnStatus] = useState<{
     connected: boolean;
+    tunnel_active: boolean;
+    wg_installed: boolean;
+    config_path: string;
     server: string;
     ip_masked: string;
     kill_switch: boolean;
     status_message: string;
   } | null>(null);
+  const [vpnLoading, setVpnLoading] = useState(false);
+
+  async function toggleVpnConnection() {
+    if (!isPaidPlan) return;
+    const nextEnabled = !vpnEnabled;
+    setVpnLoading(true);
+    try {
+      let wgConfig: string | null = null;
+      if (nextEnabled) {
+        const res = await fetch(`${apiUrl.replace(/\/$/, '')}/api/takkit/vpn/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: (subscription.email || subEmail).trim().toLowerCase(),
+            server: vpnServer,
+            kill_switch: vpnKillSwitch,
+          }),
+        }).catch(() => null);
+        if (res && res.ok) {
+          const data = await res.json();
+          if (data.wg_config) wgConfig = data.wg_config;
+        }
+      }
+      setVpnEnabled(nextEnabled);
+      localStorage.setItem('takkit_vpn_enabled', String(nextEnabled));
+      const status = await invoke<{
+        connected: boolean;
+        tunnel_active: boolean;
+        wg_installed: boolean;
+        config_path: string;
+        server: string;
+        ip_masked: string;
+        kill_switch: boolean;
+        status_message: string;
+      }>('set_vpn_enabled', {
+        enabled: nextEnabled,
+        server: vpnServer,
+        killSwitch: vpnKillSwitch,
+        wgConfig,
+      });
+      setVpnStatus(status);
+      if (soundEnabled) playChime('ok');
+    } finally {
+      setVpnLoading(false);
+    }
+  }
 
   useEffect(() => {
-    const effectiveEnabled = isPaidPlan ? vpnEnabled : false;
-    localStorage.setItem('takkit_vpn_enabled', String(effectiveEnabled));
     localStorage.setItem('takkit_vpn_server', vpnServer);
     localStorage.setItem('takkit_vpn_kill_switch', String(vpnKillSwitch));
     invoke<{
       connected: boolean;
+      tunnel_active: boolean;
+      wg_installed: boolean;
+      config_path: string;
       server: string;
       ip_masked: string;
       kill_switch: boolean;
       status_message: string;
-    }>('set_vpn_enabled', {
-      enabled: effectiveEnabled,
-      server: vpnServer,
-      killSwitch: vpnKillSwitch,
-    })
+    }>('get_vpn_status')
       .then((s) => setVpnStatus(s))
       .catch(() => {});
-  }, [isPaidPlan, vpnEnabled, vpnServer, vpnKillSwitch]);
+  }, [isPaidPlan, vpnServer, vpnKillSwitch]);
   const isPremiumLockedTab =
     !hasValidAccess &&
     (tab === 'firewall' ||
@@ -3921,17 +3967,15 @@ export default function App() {
                 <div className="flex justify-center pt-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setVpnEnabled((v) => !v);
-                      if (soundEnabled) playChime('ok');
-                    }}
-                    className={`flex h-22 w-22 items-center justify-center rounded-full border-2 px-5 py-5 text-xs font-bold text-white backdrop-blur-md transition hover:scale-105 ${
+                    disabled={vpnLoading}
+                    onClick={toggleVpnConnection}
+                    className={`flex h-22 w-22 items-center justify-center rounded-full border-2 px-5 py-5 text-xs font-bold text-white backdrop-blur-md transition hover:scale-105 disabled:opacity-50 ${
                       vpnEnabled
                         ? 'border-rose-400 bg-rose-500/25 shadow-[0_0_24px_rgba(225,29,72,0.4)]'
                         : 'border-emerald-400 bg-emerald-500/25 shadow-[0_0_24px_rgba(16,185,129,0.4)]'
                     }`}
                   >
-                    {vpnEnabled ? 'Déconnecter' : 'Connecter'}
+                    {vpnLoading ? '...' : vpnEnabled ? 'Déconnecter' : 'Connecter'}
                   </button>
                 </div>
               </div>

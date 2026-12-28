@@ -1333,65 +1333,194 @@ fn list_running_cleanup_apps() -> Vec<RunningCleanupApp> {
 #[derive(Serialize)]
 struct VpnStatus {
     connected: bool,
+    tunnel_active: bool,
+    wg_installed: bool,
+    config_path: String,
     server: String,
     ip_masked: String,
     kill_switch: bool,
     status_message: String,
 }
 
+fn find_wg_binary() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    {
+        for p in [
+            "/opt/homebrew/bin/wg-quick",
+            "/usr/local/bin/wg-quick",
+            "/usr/bin/wg-quick",
+        ] {
+            let pb = PathBuf::from(p);
+            if pb.exists() {
+                return Some(pb);
+            }
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let pb = PathBuf::from("C:\\Program Files\\WireGuard\\wireguard.exe");
+        if pb.exists() {
+            return Some(pb);
+        }
+    }
+    None
+}
+
 #[tauri::command]
 fn get_vpn_status() -> VpnStatus {
     let profile_path = home_dir().join(".takkit-vpn-profile");
+    let wg_dir = home_dir().join(".takkit-vpn");
+    let wg_conf_path = wg_dir.join("takkit-wg.conf");
+    let wg_installed = find_wg_binary().is_some();
+
+    let mut connected = false;
+    let mut tunnel_active = false;
+    let mut server = "France — Paris".to_string();
+    let mut kill_switch = true;
+    let mut status_override: Option<String> = None;
+
     if let Ok(content) = fs::read_to_string(&profile_path) {
-        let mut connected = false;
-        let mut server = "France — Paris".to_string();
-        let mut kill_switch = true;
         for line in content.lines() {
             if let Some(val) = line.strip_prefix("connected=") {
                 connected = val.trim() == "true";
+            } else if let Some(val) = line.strip_prefix("tunnel_active=") {
+                tunnel_active = val.trim() == "true";
             } else if let Some(val) = line.strip_prefix("server=") {
                 server = val.trim().to_string();
             } else if let Some(val) = line.strip_prefix("kill_switch=") {
                 kill_switch = val.trim() == "true";
+            } else if let Some(val) = line.strip_prefix("status_message=") {
+                if !val.trim().is_empty() {
+                    status_override = Some(val.trim().to_string());
+                }
             }
         }
-        return VpnStatus {
-            connected,
-            server: server.clone(),
-            ip_masked: if connected {
-                "185.214.xx.xx (Chiffrée)".to_string()
-            } else {
-                "Adresse locale visible".to_string()
-            },
-            kill_switch,
-            status_message: if connected {
-                format!("Tunnel sécurisé actif via {}", server)
-            } else {
-                "VPN prêt à être activé".to_string()
-            },
-        };
     }
 
+    let status_message = status_override.unwrap_or_else(|| {
+        if tunnel_active {
+            format!("Tunnel WireGuard actif via {}", server)
+        } else if connected {
+            format!("Profil {} prêt (configurez votre nœud VPS / WireGuard)", server)
+        } else {
+            "VPN prêt à être activé".to_string()
+        }
+    });
+
     VpnStatus {
-        connected: false,
-        server: "France — Paris".to_string(),
-        ip_masked: "Adresse locale visible".to_string(),
-        kill_switch: true,
-        status_message: "VPN prêt à être activé".to_string(),
+        connected,
+        tunnel_active,
+        wg_installed,
+        config_path: wg_conf_path.to_string_lossy().to_string(),
+        server,
+        ip_masked: if tunnel_active {
+            "Tunnel WireGuard chiffré actif".to_string()
+        } else {
+            "Adresse locale visible".to_string()
+        },
+        kill_switch,
+        status_message,
     }
 }
 
 #[tauri::command]
-fn set_vpn_enabled(enabled: bool, server: String, kill_switch: bool) -> VpnStatus {
+fn set_vpn_enabled(
+    enabled: bool,
+    server: String,
+    kill_switch: bool,
+    wg_config: Option<String>,
+) -> VpnStatus {
     let profile_path = home_dir().join(".takkit-vpn-profile");
+    let wg_dir = home_dir().join(".takkit-vpn");
+    let wg_conf_path = wg_dir.join("takkit-wg.conf");
+    let _ = fs::create_dir_all(&wg_dir);
+
     let clean_server = if server.trim().is_empty() {
         "France — Paris".to_string()
     } else {
         server.trim().to_string()
     };
+
+    if let Some(cfg) = wg_config {
+        if !cfg.trim().is_empty() {
+            let _ = fs::write(&wg_conf_path, cfg.trim());
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if let Ok(meta) = fs::metadata(&wg_conf_path) {
+                    let mut perms = meta.permissions();
+                    perms.set_mode(0o600);
+                    let _ = fs::set_permissions(&wg_conf_path, perms);
+                }
+            }
+        }
+    }
+
+    let mut tunnel_active = false;
+    let mut status_message = String::new();
+
+    if enabled {
+        if !wg_conf_path.exists() {
+            status_message =
+                "Aucun nœud VPS WireGuard configuré pour cette région dans TonssBase.".to_string();
+        } else if let Some(wg_bin) = find_wg_binary() {
+            #[cfg(target_os = "macos")]
+            {
+                let out = Command::new(&wg_bin)
+                    .arg("up")
+                    .arg(&wg_conf_path)
+                    .output();
+                match out {
+                    Ok(res) if res.status.success() => {
+                        tunnel_active = true;
+                        status_message = format!("Tunnel WireGuard actif via {}", clean_server);
+                    }
+                    Ok(res) => {
+                        let err = String::from_utf8_lossy(&res.stderr).trim().to_string();
+                        status_message = if err.is_empty() {
+                            "Autorisation système requise pour démarrer le tunnel WireGuard.".to_string()
+                        } else {
+                            format!("WireGuard : {}", err.lines().next().unwrap_or("erreur"))
+                        };
+                    }
+                    Err(e) => {
+                        status_message = format!("Impossible de lancer WireGuard : {}", e);
+                    }
+                }
+            }
+            #[cfg(target_os = "windows")]
+            {
+                let out = Command::new(&wg_bin)
+                    .args(["/installtunnelservice", &wg_conf_path.to_string_lossy()])
+                    .output();
+                if let Ok(res) = out {
+                    if res.status.success() {
+                        tunnel_active = true;
+                        status_message = format!("Tunnel WireGuard actif via {}", clean_server);
+                    } else {
+                        status_message = "Droits administrateur requis pour le tunnel WireGuard.".to_string();
+                    }
+                }
+            }
+        } else {
+            status_message =
+                "Config WireGuard enregistrée (~/.takkit-vpn/takkit-wg.conf) — installez wireguard-tools pour activer le tunnel.".to_string();
+        }
+    } else if wg_conf_path.exists() {
+        if let Some(wg_bin) = find_wg_binary() {
+            #[cfg(target_os = "macos")]
+            let _ = Command::new(&wg_bin).arg("down").arg(&wg_conf_path).output();
+            #[cfg(target_os = "windows")]
+            let _ = Command::new(&wg_bin)
+                .args(["/uninstalltunnelservice", "takkit-wg"])
+                .output();
+        }
+        status_message = "VPN déconnecté".to_string();
+    }
+
     let body = format!(
-        "# Takkit Secure VPN Profile\nconnected={}\nserver={}\nkill_switch={}\n",
-        enabled, clean_server, kill_switch
+        "# Takkit Secure VPN Profile\nconnected={}\ntunnel_active={}\nserver={}\nkill_switch={}\nstatus_message={}\n",
+        enabled, tunnel_active, clean_server, kill_switch, status_message
     );
     let _ = fs::write(&profile_path, body);
     get_vpn_status()
