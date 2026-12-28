@@ -1187,8 +1187,12 @@ export default function App() {
     {
       id: 'disk_info',
       title: 'Réparer les autorisations du disque',
-      desc: 'Vérifie l’état du disque principal et contrôle les permissions des dossiers système.',
-      tips: ['Des applications plantent au lancement', 'Contrôle de santé SMART du disque'],
+      desc: 'Vérifiez et réparez instantanément les fichiers endommagés et les autorisations de dossier dans l’ensemble du système pour permettre le bon fonctionnement de vos applications. Cette fonction est très utile en cas de problème d’accès.',
+      tips: [
+        'Dysfonctionnement des applications',
+        'Impossibilité de déplacer ou de supprimer des fichiers',
+        'Utilisation occasionnelle recommandée',
+      ],
     },
     {
       id: 'launch_services',
