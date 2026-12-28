@@ -8,6 +8,10 @@ export function TakkitPricingSection() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotMode, setForgotMode] = useState<'none' | 'request' | 'verify'>('none');
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [loadingPlan, setLoadingPlan] = useState<'register' | 'monthly' | 'yearly' | null>(
     null
   );
@@ -153,6 +157,71 @@ export function TakkitPricingSection() {
     }
   }
 
+  async function handleRequestResetCode() {
+    if (!email.trim() || !email.includes('@')) {
+      setMessage({ type: 'err', text: 'Veuillez saisir votre adresse e-mail.' });
+      return;
+    }
+    setLoadingPlan('register');
+    setMessage(null);
+    try {
+      const res = await fetch('/api/takkit/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'request', email: email.trim().toLowerCase() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMessage({ type: 'err', text: data.error ?? 'Demande impossible.' });
+        return;
+      }
+      setForgotMode('verify');
+      setMessage({ type: 'ok', text: data.message });
+    } catch {
+      setMessage({ type: 'err', text: 'Erreur réseau.' });
+    } finally {
+      setLoadingPlan(null);
+    }
+  }
+
+  async function handleConfirmResetPassword() {
+    if (!resetCode.trim() || newPassword.length < 6) {
+      setMessage({
+        type: 'err',
+        text: 'Code à 6 chiffres et nouveau mot de passe (6+ car.) requis.',
+      });
+      return;
+    }
+    setLoadingPlan('register');
+    setMessage(null);
+    try {
+      const res = await fetch('/api/takkit/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reset',
+          email: email.trim().toLowerCase(),
+          code: resetCode.trim(),
+          new_password: newPassword,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMessage({ type: 'err', text: data.error ?? 'Réinitialisation impossible.' });
+        return;
+      }
+      setForgotMode('none');
+      setPassword(newPassword);
+      setResetCode('');
+      setNewPassword('');
+      setMessage({ type: 'ok', text: data.message });
+    } catch {
+      setMessage({ type: 'err', text: 'Erreur réseau.' });
+    } finally {
+      setLoadingPlan(null);
+    }
+  }
+
   return (
     <section id="abonnements" className="pb-24">
       <div className="mb-8 text-center">
@@ -193,15 +262,80 @@ export function TakkitPricingSection() {
               </button>
             </div>
           </div>
-          <button
-            type="button"
-            disabled={loadingPlan !== null}
-            onClick={handleRegisterAccount}
-            className="mx-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12] disabled:opacity-50"
-          >
-            {loadingPlan === 'register' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            S’inscrire (Créer un compte Takkit)
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              disabled={loadingPlan !== null}
+              onClick={handleRegisterAccount}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/[0.12] disabled:opacity-50"
+            >
+              {loadingPlan === 'register' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              S’inscrire (Créer un compte Takkit)
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setForgotMode((m) => (m === 'none' ? 'request' : 'none'))
+              }
+              className="text-xs font-medium text-zinc-400 underline-offset-4 hover:text-white hover:underline"
+            >
+              Mot de passe oublié ?
+            </button>
+          </div>
+
+          {forgotMode !== 'none' && (
+            <div className="glass-panel mt-2 space-y-3 rounded-2xl p-4 text-left">
+              <p className="text-xs font-semibold text-white">
+                Réinitialisation du mot de passe
+              </p>
+              {forgotMode === 'request' ? (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={loadingPlan !== null}
+                    onClick={handleRequestResetCode}
+                    className="rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                  >
+                    Envoyer un code de vérification
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value)}
+                    placeholder="Code à 6 chiffres"
+                    className="rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3 py-2 text-xs text-white outline-none focus:border-[#E11D48]"
+                  />
+                  <div className="relative">
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Nouveau mot de passe"
+                      className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3 py-2 pr-9 text-xs text-white outline-none focus:border-[#E11D48]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((v) => !v)}
+                      className="absolute inset-y-0 right-0 flex items-center px-2.5 text-zinc-400 hover:text-white"
+                    >
+                      {showNewPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={loadingPlan !== null}
+                    onClick={handleConfirmResetPassword}
+                    className="rounded-xl bg-[#10B981] px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
+                  >
+                    Valider
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {message && (

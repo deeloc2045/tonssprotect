@@ -121,3 +121,39 @@ export async function authenticateTakkitAccount(
 
   return { ok: true };
 }
+
+export async function takkitAccountExists(email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  const inDb = await findAccountInDb(normalized);
+  if (inDb) return true;
+  const fallbackMap = await readTakkitAccountsFallback();
+  return Boolean(fallbackMap[normalized]);
+}
+
+export async function updateTakkitAccountPassword(
+  email: string,
+  newPassword: string
+): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = hashPassword(newPassword, salt);
+
+  try {
+    const admin = createTonssBaseAdminClient();
+    await admin
+      .from('takkit_accounts')
+      .update({
+        password_salt: salt,
+        password_hash: hash,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('email', normalized);
+  } catch {
+    // fallback
+  }
+
+  const fallbackMap = await readTakkitAccountsFallback();
+  fallbackMap[normalized] = { email: normalized, salt, hash };
+  await writeTakkitAccountsFallback(fallbackMap);
+  return true;
+}

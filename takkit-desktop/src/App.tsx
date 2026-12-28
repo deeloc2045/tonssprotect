@@ -1793,6 +1793,15 @@ export default function App() {
               >
                 {loginLoading ? 'Connexion...' : 'Se connecter'}
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  window.open(`${apiUrl.replace(/\/$/, '')}/takkit#abonnements`, '_blank')
+                }
+                className="w-full text-center text-[11px] text-zinc-400 hover:text-white"
+              >
+                Mot de passe oublié ? Réinitialiser sur le site
+              </button>
             </form>
           </div>
         )}
