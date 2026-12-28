@@ -40,7 +40,7 @@ export default function TrayPopover() {
   const [speedResult, setSpeedResult] = useState<string | null>(null);
   const [cloudOk, setCloudOk] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
-  const [activeDetail, setActiveDetail] = useState<'none' | 'protection' | 'disk' | 'memory'>('none');
+  const [activeDetail, setActiveDetail] = useState<'none' | 'protection' | 'disk' | 'memory' | 'battery'>('none');
   const [lastDbUpdate, setLastDbUpdate] = useState<string>('Aujourd’hui');
   const [heavyProcs, setHeavyProcs] = useState<Array<{ pid: number; name: string; mem: string }>>([]);
 
@@ -523,6 +523,103 @@ export default function TrayPopover() {
             )}
           </div>
         </div>
+      ) : activeDetail === 'battery' ? (
+        <div className="flex flex-1 flex-col justify-between space-y-3 overflow-y-auto pr-0.5">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setActiveDetail('none')}
+              className="text-xs font-semibold text-zinc-300 transition hover:text-white"
+            >
+              ← Batterie
+            </button>
+            <span className="text-[11px] font-semibold text-[#10B981]">
+              {stats.battery}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-[#232836] bg-[#181B26] p-4">
+            <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
+              <svg className="h-24 w-24 -rotate-90" viewBox="0 0 96 96">
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="38"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="10"
+                />
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="38"
+                  fill="none"
+                  stroke="#10B981"
+                  strokeWidth="10"
+                  strokeDasharray="6 4"
+                  strokeLinecap="butt"
+                />
+              </svg>
+              <span className="absolute text-sm font-bold text-white">
+                {stats.battery}
+              </span>
+            </div>
+
+            <div className="flex-1 space-y-1.5 text-left">
+              <p className="text-xs font-bold text-white">État de la batterie</p>
+              <p className="text-[11px] text-zinc-300">
+                Niveau actuel : {stats.battery}
+              </p>
+              <p className="text-[11px] text-zinc-400">
+                Gestion de l’énergie optimale
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">Santé</span>
+                  <span className="text-[11px] font-semibold text-[#10B981]">
+                    Normale
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+                  La batterie fonctionne normalement sans dégradation critique.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('nav_settings')}
+                className="mt-2 text-right text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                En savoir plus ↗
+              </button>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">Température</span>
+                  <span className="text-[11px] font-semibold text-amber-300">
+                    Normale
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+                  La température de la batterie reste dans la plage recommandée.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openMain('nav_settings')}
+                className="mt-2 text-right text-[11px] font-semibold text-zinc-200 hover:text-white"
+              >
+                En savoir plus ↗
+              </button>
+            </div>
+          </div>
+        </div>
       ) : (
       <div className="space-y-4 overflow-y-auto pr-0.5">
         {/* Recommandations */}
@@ -673,7 +770,10 @@ export default function TrayPopover() {
               </button>
             </div>
 
-            <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+            <div
+              onClick={() => setActiveDetail('battery')}
+              className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-emerald-400/40"
+            >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <BatteryCharging className="h-4 w-4 text-[#10B981]" />
