@@ -267,8 +267,8 @@ interface ModuleHeroProps {
   metaBottom: string;
   emblem: ReactNode;
   accentGlowClass: string;
-  actionLabel: string;
-  onAction: () => void;
+  actionLabel?: string;
+  onAction?: () => void;
   actionDisabled?: boolean;
   secondaryAction?: ReactNode;
 }
@@ -332,14 +332,16 @@ function ModuleHero({
       {/* Bouton d'action circulaire centré en bas */}
       <div className="mt-8 flex flex-col items-center justify-center gap-3">
         <div className="flex items-center gap-4">
-          <button
-            type="button"
-            disabled={actionDisabled}
-            onClick={onAction}
-            className="group relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#38BDF8]/70 bg-[#1B2232]/90 text-xs font-bold tracking-wide text-white shadow-[0_0_28px_rgba(56,189,248,0.28)] transition-all duration-200 hover:scale-105 hover:border-[#E11D48] hover:bg-[#E11D48]/20 hover:shadow-[0_0_32px_rgba(225,29,72,0.45)] active:scale-95 disabled:opacity-50"
-          >
-            <span>{actionLabel}</span>
-          </button>
+          {actionLabel && onAction && (
+            <button
+              type="button"
+              disabled={actionDisabled}
+              onClick={onAction}
+              className="group relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#38BDF8]/70 bg-[#1B2232]/90 text-xs font-bold tracking-wide text-white shadow-[0_0_28px_rgba(56,189,248,0.28)] transition-all duration-200 hover:scale-105 hover:border-[#E11D48] hover:bg-[#E11D48]/20 hover:shadow-[0_0_32px_rgba(225,29,72,0.45)] active:scale-95 disabled:opacity-50"
+            >
+              <span>{actionLabel}</span>
+            </button>
+          )}
           {secondaryAction}
         </div>
       </div>
@@ -4125,19 +4127,19 @@ export default function App() {
                     metaBottom="Portée : ~/Library/LaunchAgents & Processus actifs"
                     accentGlowClass="border-purple-500/35 bg-gradient-to-br from-purple-500/20 to-fuchsia-500/10 text-purple-300 shadow-[0_0_40px_rgba(168,85,247,0.2)]"
                     emblem={<SlidersHorizontal className="h-20 w-20" />}
-                    actionLabel={loadingOptimization ? '...' : 'Actualiser'}
-                    actionDisabled={loadingOptimization}
-                    onAction={loadOptimization}
                     secondaryAction={
                       <button
                         type="button"
                         onClick={() => {
+                          if (!optimizationLoaded) {
+                            loadOptimization();
+                          }
                           setOptimizationLoaded(true);
                           document
                             .getElementById('optimization-list')
                             ?.scrollIntoView({ behavior: 'smooth' });
                         }}
-                        className="rounded-xl bg-[#38BDF8] px-4 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
+                        className="rounded-xl bg-[#38BDF8] px-5 py-2.5 text-xs font-bold text-[#0B0D12] transition hover:bg-sky-300"
                       >
                         Voir les {totalItems} éléments...
                       </button>
