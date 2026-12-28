@@ -1028,7 +1028,7 @@ export default function App() {
     checkSchedule();
     const scheduleTimer = setInterval(checkSchedule, 60_000);
     const realtimeTimer = setInterval(() => {
-      if (!scanning && hasValidAccess) {
+      if (!scanning && hasValidAccess && protectionPrefs.realtime) {
         runSilentBackgroundWatch();
       }
     }, 45_000);
@@ -1036,7 +1036,7 @@ export default function App() {
       clearInterval(scheduleTimer);
       clearInterval(realtimeTimer);
     };
-  }, [backgroundProtection, scanSchedule, scanning, hasValidAccess]);
+  }, [backgroundProtection, scanSchedule, scanning, hasValidAccess, protectionPrefs.realtime]);
 
   useEffect(() => {
     if (lastScanAt) {
@@ -1578,19 +1578,19 @@ export default function App() {
       const detected: ThreatFinding[] = [];
       const cloudCandidates: ScannedFile[] = [];
       const DOC_EXT = new Set(['pdf', 'docm', 'xlsm', 'txt']);
+      const includeDocs =
+        deepDocScan && scanModules.attachments !== false && protectionPrefs.scanAttachments;
       const RISKY_EXT = new Set([
-        'exe', 'dmg', 'pkg', 'sh', 'command', 'apk', 'jar', 'py', 'php', 'js', 'ts', 'zip', 'rar',
-        ...(deepDocScan && scanModules.attachments !== false ? ['pdf', 'docm', 'xlsm', 'txt'] : []),
+        'sh', 'command', 'py', 'php', 'js', 'ts',
+        ...(protectionPrefs.scanDmg ? ['exe', 'dmg', 'pkg', 'apk'] : []),
+        ...(protectionPrefs.scanArchives ? ['zip', 'rar', 'jar'] : []),
+        ...(includeDocs ? ['pdf', 'docm', 'xlsm', 'txt'] : []),
       ]);
 
       if (mode === 'manuelle' || scanModules.malicious !== false) {
         for (const file of allFiles) {
           const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-          if (
-            mode === 'rapide' &&
-            DOC_EXT.has(ext) &&
-            (!deepDocScan || scanModules.attachments === false)
-          ) {
+          if (mode === 'rapide' && DOC_EXT.has(ext) && !includeDocs) {
             continue;
           }
           if (file.local_suspicious) {
@@ -1599,7 +1599,11 @@ export default function App() {
               threat_name: file.local_reason ?? 'Menace détectée localement',
               risk: 'élevé',
             });
-          } else if (RISKY_EXT.has(ext) || !file.name.includes('.')) {
+          } else if (
+            RISKY_EXT.has(ext) ||
+            (protectionPrefs.depth >= 2 && !file.name.includes('.')) ||
+            protectionPrefs.depth === 3
+          ) {
             cloudCandidates.push(file);
           }
         }
