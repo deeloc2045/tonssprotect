@@ -1721,6 +1721,10 @@ fn ensure_autostart_registered() {
 <dict>
     <key>Label</key>
     <string>com.tonssproduction.takkit</string>
+    <key>AssociatedBundleIdentifiers</key>
+    <array>
+        <string>com.tonssproduction.takkit</string>
+    </array>
     <key>ProgramArguments</key>
     <array>
         <string>{}</string>
@@ -1728,6 +1732,11 @@ fn ensure_autostart_registered() {
     </array>
     <key>RunAtLoad</key>
     <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
     <key>LimitLoadToSessionType</key>
     <string>Aqua</string>
 </dict>
