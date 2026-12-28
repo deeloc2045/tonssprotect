@@ -12,6 +12,7 @@ use std::time::Instant;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, PhysicalPosition, WindowEvent};
+use tauri_plugin_shell::ShellExt;
 use walkdir::WalkDir;
 
 static BACKGROUND_MODE: AtomicBool = AtomicBool::new(true);
@@ -1533,6 +1534,7 @@ fn get_vpn_status() -> VpnStatus {
 
 #[tauri::command]
 fn set_vpn_enabled(
+    app: tauri::AppHandle,
     enabled: bool,
     server: String,
     kill_switch: bool,
@@ -1611,8 +1613,30 @@ fn set_vpn_enabled(
                 }
             }
         } else {
-            status_message =
-                "Config WireGuard enregistrée (~/.takkit-vpn/takkit-wg.conf) — installez wireguard-tools pour activer le tunnel.".to_string();
+            // Utiliser le sidecar boringtun-cli embarqué dans l'application
+            let sidecar_res = app
+                .shell()
+                .sidecar("boringtun-cli")
+                .map_err(|e| e.to_string())
+                .and_then(|cmd| {
+                    #[cfg(target_os = "macos")]
+                    let args = ["--foreground", "utun"];
+                    #[cfg(not(target_os = "macos"))]
+                    let args = ["--foreground", "takkit-wg"];
+                    cmd.args(args).spawn().map_err(|e| e.to_string())
+                });
+            match sidecar_res {
+                Ok(_) => {
+                    tunnel_active = true;
+                    status_message = format!("Tunnel WireGuard embarqué actif via {}", clean_server);
+                }
+                Err(err) => {
+                    status_message = format!(
+                        "Config WireGuard enregistrée (~/.takkit-vpn/takkit-wg.conf) — {}",
+                        err
+                    );
+                }
+            }
         }
     } else if wg_conf_path.exists() {
         if let Some(wg_bin) = find_wg_binary() {
@@ -1682,6 +1706,7 @@ fn open_main_window(app: tauri::AppHandle, action: Option<String>) {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_shell::init())
         .setup(|app| {
             let app_menu = SubmenuBuilder::new(app, "Takkit")
                 .item(

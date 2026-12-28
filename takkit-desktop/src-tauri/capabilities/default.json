@@ -5,6 +5,17 @@
   "windows": ["main", "tray"],
   "permissions": [
     "core:default",
-    "dialog:default"
+    "dialog:default",
+    "shell:allow-execute",
+    {
+      "identifier": "shell:allow-spawn",
+      "allow": [
+        {
+          "name": "binaries/boringtun-cli",
+          "sidecar": true,
+          "args": true
+        }
+      ]
+    }
   ]
 }

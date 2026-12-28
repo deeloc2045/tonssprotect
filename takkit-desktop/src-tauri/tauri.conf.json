@@ -35,6 +35,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "externalBin": [
+      "binaries/boringtun-cli"
+    ],
     "macOS": {
       "minimumSystemVersion": "12.0"
     },

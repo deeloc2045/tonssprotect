@@ -50,6 +50,29 @@ jobs:
         working-directory: takkit-desktop
         run: npm ci || npm install
 
+      - name: Prepare WireGuard sidecar (macOS)
+        if: matrix.platform == 'macos-latest'
+        run: |
+          mkdir -p takkit-desktop/src-tauri/binaries
+          cargo install boringtun-cli --locked --target aarch64-apple-darwin --root /tmp/bt-arm
+          cargo install boringtun-cli --locked --target x86_64-apple-darwin --root /tmp/bt-x64
+          cp /tmp/bt-arm/bin/boringtun-cli takkit-desktop/src-tauri/binaries/boringtun-cli-aarch64-apple-darwin
+          cp /tmp/bt-x64/bin/boringtun-cli takkit-desktop/src-tauri/binaries/boringtun-cli-x86_64-apple-darwin
+          lipo -create /tmp/bt-arm/bin/boringtun-cli /tmp/bt-x64/bin/boringtun-cli -output takkit-desktop/src-tauri/binaries/boringtun-cli-universal-apple-darwin
+          chmod +x takkit-desktop/src-tauri/binaries/boringtun-cli-*
+
+      - name: Prepare WireGuard sidecar & wintun.dll (Windows)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path takkit-desktop/src-tauri/binaries
+          New-Item -ItemType Directory -Force -Path takkit-desktop/src-tauri/resources
+          cargo install boringtun-cli --locked --target x86_64-pc-windows-msvc --root C:\bt-win
+          Copy-Item C:\bt-win\bin\boringtun-cli.exe takkit-desktop\src-tauri\binaries\boringtun-cli-x86_64-pc-windows-msvc.exe
+          Invoke-WebRequest -Uri "https://www.wintun.net/builds/wintun-0.14.1.zip" -OutFile C:\wintun.zip
+          Expand-Archive -Path C:\wintun.zip -DestinationPath C:\wintun-extract -Force
+          Copy-Item C:\wintun-extract\wintun\bin\amd64\wintun.dll takkit-desktop\src-tauri\resources\wintun.dll
+
       - name: Build Takkit Desktop (${{ matrix.platform }})
         working-directory: takkit-desktop
         run: npm run tauri build -- ${{ matrix.args }}

@@ -14,3 +14,5 @@ takkit-desktop/dist/
 takkit-desktop/src-tauri/target/
 takkit-android/.gradle/
 takkit-android/app/build/
+takkit-desktop/src-tauri/binaries/
+takkit-desktop/src-tauri/resources/
