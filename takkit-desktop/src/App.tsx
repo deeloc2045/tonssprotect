@@ -1167,8 +1167,12 @@ export default function App() {
     {
       id: 'font_cache',
       title: 'Accélérer Mail',
-      desc: 'Optimise les caches locaux et index de messagerie pour accélérer la recherche et l’ouverture des messages.',
-      tips: ['Votre messagerie met du temps à s’ouvrir', 'Les recherches d’e-mails sont lentes'],
+      desc: 'Réindexez la base de données générale de votre application Mail pour améliorer les performances de la boîte de réception et la vitesse des recherches. Cette procédure n’a aucune incidence sur vos e-mails.',
+      tips: [
+        'Recherche lente dans l’application Mail',
+        'Divers problèmes liés aux boîtes aux lettres',
+        'Utilisation occasionnelle recommandée',
+      ],
     },
     {
       id: 'spotlight_status',
