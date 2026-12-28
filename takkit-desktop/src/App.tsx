@@ -1136,21 +1136,65 @@ export default function App() {
   }
 
   const MAINTENANCE_TASKS = [
-    { id: 'dns_flush', title: 'Vider le cache réseau', desc: 'Résout les problèmes de connexion internet.' },
-    { id: 'disk_info', title: 'Vérifier la santé du disque', desc: 'Contrôle le bon fonctionnement du disque principal.' },
-    { id: 'spotlight_status', title: 'Vérifier la recherche Spotlight', desc: 'Contrôle l’indexation des recherches.' },
-    { id: 'launch_services', title: 'Réparer les associations d’apps', desc: 'Corrige les icônes et ouvertures de fichiers.' },
-    { id: 'free_ram', title: 'Libérer la mémoire vive', desc: 'Optimise la mémoire disponible du système.' },
-    { id: 'font_cache', title: 'Vider le cache des polices', desc: 'Élimine les erreurs d’affichage.' },
-    { id: 'logs_cleanup', title: 'Nettoyer les journaux système', desc: 'Supprime les anciens historiques système.' },
-    { id: 'tmp_cleanup', title: 'Nettoyer les fichiers temporaires', desc: 'Supprime les fichiers temporaires inutiles.' },
+    {
+      id: 'free_ram',
+      title: 'Libérer de la RAM',
+      desc: 'Il n’est pas rare que la mémoire vive soit saturée. Takkit retire les éléments inutiles de la mémoire pour faire de la place.',
+      tips: ['Votre système semble lent', 'Vous devez ouvrir une application lourde'],
+    },
+    {
+      id: 'tmp_cleanup',
+      title: 'Libérer l’espace purgeable',
+      desc: 'Votre système peut accumuler de nombreux fichiers purgeables sur votre disque. Prenez le contrôle et libérez cet espace en un clic.',
+      tips: ['Libère les fichiers temporaires et purgeables', 'Cette opération peut prendre quelques instants'],
+    },
+    {
+      id: 'logs_cleanup',
+      title: 'Exécuter des scripts de maintenance',
+      desc: 'Exécute les routines de nettoyage des journaux et fichiers système pour maintenir la stabilité.',
+      tips: ['Recommandé chaque semaine', 'Améliore la réactivité générale'],
+    },
+    {
+      id: 'dns_flush',
+      title: 'Vider le cache DNS',
+      desc: 'Réinitialise le cache de résolution réseau pour corriger les lenteurs ou erreurs de connexion.',
+      tips: ['Des sites web refusent de charger', 'Vous venez de changer de réseau Wi-Fi ou VPN'],
+    },
+    {
+      id: 'font_cache',
+      title: 'Accélérer Mail',
+      desc: 'Optimise les caches locaux et index de messagerie pour accélérer la recherche et l’ouverture des messages.',
+      tips: ['Votre messagerie met du temps à s’ouvrir', 'Les recherches d’e-mails sont lentes'],
+    },
+    {
+      id: 'spotlight_status',
+      title: 'Réindexer Spotlight',
+      desc: 'Contrôle et rafraîchit l’index de recherche système pour retrouver vos fichiers instantanément.',
+      tips: ['Des fichiers n’apparaissent plus dans la recherche', 'Les résultats semblent incomplets'],
+    },
+    {
+      id: 'disk_info',
+      title: 'Réparer les autorisations du disque',
+      desc: 'Vérifie l’état du disque principal et contrôle les permissions des dossiers système.',
+      tips: ['Des applications plantent au lancement', 'Contrôle de santé SMART du disque'],
+    },
+    {
+      id: 'launch_services',
+      title: 'Nettoyer les instantanés Time Machine',
+      desc: 'Nettoie les associations et anciens instantanés locaux pour récupérer de l’espace disque.',
+      tips: ['Espace disque faible malgré des suppressions', 'Nettoyage des références obsolètes'],
+    },
   ];
+
+  const [maintenanceTimestamps, setMaintenanceTimestamps] = useState<Record<string, string>>({});
 
   async function handleRunMaintenanceTask(taskId: string) {
     setRunningTaskId(taskId);
     try {
       const msg = await invoke<string>('run_maintenance_task', { taskId });
       setMaintenanceResults((prev) => ({ ...prev, [taskId]: msg }));
+      const nowStr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      setMaintenanceTimestamps((prev) => ({ ...prev, [taskId]: `aujourd’hui à ${nowStr}` }));
     } catch (err) {
       setMaintenanceResults((prev) => ({
         ...prev,
@@ -4541,7 +4585,7 @@ export default function App() {
                                 {activeTask.title}
                               </h2>
                               <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-                                {activeTask.desc} Takkit aide votre système à maintenir des performances fluides et stables.
+                                {activeTask.desc}
                               </p>
                             </div>
 
@@ -4550,8 +4594,9 @@ export default function App() {
                                 Conseils d’utilisation :
                               </p>
                               <ul className="list-disc space-y-1 pl-4 text-zinc-300/90">
-                                <li>Votre système semble ralenti</li>
-                                <li>Vous souhaitez nettoyer les caches techniques en sécurité</li>
+                                {activeTask.tips.map((tip) => (
+                                  <li key={tip}>{tip}</li>
+                                ))}
                               </ul>
                             </div>
 
@@ -4563,8 +4608,8 @@ export default function App() {
                           </div>
 
                           <p className="mt-4 text-[11px] text-zinc-400">
-                            {res
-                              ? 'Dernière exécution : effectuée'
+                            {maintenanceTimestamps[activeTask.id]
+                              ? `Dernière exécution : ${maintenanceTimestamps[activeTask.id]}`
                               : `Exécutées : ${Object.keys(maintenanceResults).length} / ${MAINTENANCE_TASKS.length}`}
                           </p>
                         </>
