@@ -4302,8 +4302,8 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Bouton circulaire Exécuter */}
-                  <div className="flex justify-center pt-2">
+                  {/* Bouton circulaire Exécuter / Quitter */}
+                  <div className="flex items-center justify-center gap-4 pt-2">
                     <button
                       type="button"
                       disabled={
@@ -4322,10 +4322,21 @@ export default function App() {
                         setOptSelectedAgents([]);
                         setOptSelectedProcs([]);
                       }}
-                      className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-white/25 bg-black/35 text-xs font-bold text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:border-purple-400 disabled:cursor-not-allowed disabled:opacity-40"
+                      className={`flex h-20 w-20 items-center justify-center rounded-full border-2 bg-black/35 text-xs font-bold text-white backdrop-blur-md transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-40 ${
+                        optSelectedAgents.length > 0 || optSelectedProcs.length > 0
+                          ? 'border-[#38BDF8] shadow-[0_0_24px_rgba(56,189,248,0.45)]'
+                          : 'border-white/25 shadow-lg'
+                      }`}
                     >
-                      Exécuter
+                      {optCategory === 'heavy' || optCategory === 'hung' ? 'Quitter' : 'Exécuter'}
                     </button>
+                    {(optCategory === 'heavy' || optCategory === 'hung') &&
+                      optSelectedProcs.length > 0 && (
+                        <span className="text-xs font-medium text-zinc-200">
+                          {optSelectedProcs.length}{' '}
+                          {optSelectedProcs.length > 1 ? 'applications' : 'application'}
+                        </span>
+                      )}
                   </div>
                 </div>
               ) : (
