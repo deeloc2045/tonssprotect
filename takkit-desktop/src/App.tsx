@@ -674,16 +674,26 @@ export default function App() {
     }
   });
   useEffect(() => { localStorage.setItem('takkit_protection_prefs', JSON.stringify(protectionPrefs)); }, [protectionPrefs]);
-  const [exclusions, setExclusions] = useState<string[]>(() => {
+  const [exclusionsByModule, setExclusionsByModule] = useState<Record<string, string[]>>(() => {
     try {
-      const raw = localStorage.getItem('takkit_exclusions');
-      return raw ? JSON.parse(raw) : [];
+      const rawMap = localStorage.getItem('takkit_exclusions_map');
+      if (rawMap) return JSON.parse(rawMap);
+      const legacy = localStorage.getItem('takkit_exclusions');
+      const legacyArr: string[] = legacy ? JSON.parse(legacy) : [];
+      return legacyArr.length > 0 ? { system: legacyArr } : {};
     } catch {
-      return [];
+      return {};
     }
   });
   const [selectedExclusion, setSelectedExclusion] = useState<string | null>(null);
   const [exclusionModule, setExclusionModule] = useState<string>('system');
+  const activeExclusions = exclusionsByModule[exclusionModule] ?? [];
+  const allScanExclusions = [
+    ...(exclusionsByModule.system ?? []),
+    ...(exclusionsByModule.attachments ?? []),
+    ...(exclusionsByModule.malicious ?? []),
+    ...(exclusionsByModule.other ?? []),
+  ];
   const [diskAccessStatus, setDiskAccessStatus] = useState<string | null>(null);
   const [deviceId] = useState<string>(() => {
     const saved = localStorage.getItem('takkit_device_id');
@@ -933,12 +943,22 @@ export default function App() {
   useEffect(() => { localStorage.setItem('takkit_notify_threats', String(notifyThreats)); }, [notifyThreats]);
   useEffect(() => { localStorage.setItem('takkit_notify_reminders', String(notifyReminders)); }, [notifyReminders]);
   useEffect(() => { localStorage.setItem('takkit_menu_icon', String(showMenuBarIcon)); }, [showMenuBarIcon]);
-  useEffect(() => { localStorage.setItem('takkit_exclusions', JSON.stringify(exclusions)); }, [exclusions]);
+  useEffect(() => {
+    localStorage.setItem('takkit_exclusions_map', JSON.stringify(exclusionsByModule));
+  }, [exclusionsByModule]);
 
   async function addExclusionFolder() {
-    const selected = await open({ directory: true, multiple: false });
-    if (typeof selected === 'string' && !exclusions.includes(selected)) {
-      setExclusions((prev) => [...prev, selected]);
+    try {
+      const selected = await open({ directory: true, multiple: false });
+      if (typeof selected === 'string' && selected) {
+        setExclusionsByModule((prev) => {
+          const curr = prev[exclusionModule] ?? [];
+          if (curr.includes(selected)) return prev;
+          return { ...prev, [exclusionModule]: [...curr, selected] };
+        });
+      }
+    } catch {
+      // ignore picker cancel
     }
   }
 
@@ -1560,7 +1580,7 @@ export default function App() {
             dirPath: zonePath,
           });
           const filteredZoneFiles = zoneFiles.filter(
-            (f) => !exclusions.some((ex) => f.path.startsWith(ex))
+            (f) => !allScanExclusions.some((ex) => f.path.startsWith(ex))
           );
           allFiles.push(...filteredZoneFiles);
           setScannedCount(allFiles.length);
@@ -7041,7 +7061,10 @@ export default function App() {
                             <button
                               key={mod.id}
                               type="button"
-                              onClick={() => setExclusionModule(mod.id)}
+                              onClick={() => {
+                                setExclusionModule(mod.id);
+                                setSelectedExclusion(null);
+                              }}
                               className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition ${
                                 active
                                   ? 'bg-white/[0.12] text-white'
@@ -7064,12 +7087,12 @@ export default function App() {
                             Fichiers et applications à ignorer :
                           </p>
                           <div className="max-h-44 min-h-[140px] divide-y divide-white/[0.06] overflow-y-auto rounded-lg border border-white/[0.08] bg-[#13161F]/60">
-                            {exclusions.length === 0 ? (
+                            {activeExclusions.length === 0 ? (
                               <p className="px-3 py-10 text-center text-zinc-500">
                                 Aucun élément exclu pour ce module.
                               </p>
                             ) : (
-                              exclusions.map((item) => (
+                              activeExclusions.map((item) => (
                                 <button
                                   key={item}
                                   type="button"
@@ -7100,7 +7123,12 @@ export default function App() {
                             type="button"
                             onClick={() => {
                               if (selectedExclusion) {
-                                setExclusions((prev) => prev.filter((x) => x !== selectedExclusion));
+                                setExclusionsByModule((prev) => ({
+                                  ...prev,
+                                  [exclusionModule]: (prev[exclusionModule] ?? []).filter(
+                                    (x) => x !== selectedExclusion
+                                  ),
+                                }));
                                 setSelectedExclusion(null);
                               }
                             }}
