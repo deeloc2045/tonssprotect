@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createTonssBaseAdminClient, createTonssBaseServerClient } from '@/lib/tonssbase/server';
+import { getLockdownState } from '@/lib/takkit/lockdown';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -126,11 +127,12 @@ export async function GET(req: NextRequest) {
 
   let devices: any[] | undefined;
   if (includeDevices) {
+    const lockState = await getLockdownState();
     const supabase = await createTonssBaseServerClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (user) {
+    if (user && !lockState.locked) {
       devices = Object.values(await readDevices()).sort((a, b) =>
         String(b.last_sync_at ?? '').localeCompare(String(a.last_sync_at ?? ''))
       );

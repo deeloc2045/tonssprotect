@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Environment, Paddle } from '@paddle/paddle-node-sdk';
 import { createTonssBaseAdminClient } from '@/lib/tonssbase/server';
+import { getServerPlanPricing } from '@/lib/takkit/pricing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -75,6 +76,49 @@ export async function POST(req: Request) {
         event.eventType === 'subscription.canceled')
     ) {
       const isCancelled = event.eventType === 'subscription.canceled' || data?.status === 'canceled';
+
+      // Vérification stricte du montant payé côté serveur avant de valider la commande
+      if (!isCancelled && event.eventType === 'transaction.completed') {
+        const serverPlan = await getServerPlanPricing(plan);
+        const paidTotalRaw =
+          data?.details?.totals?.grandTotal ??
+          data?.details?.totals?.total ??
+          data?.payments?.[0]?.amount ??
+          null;
+        const paidCurrency = String(
+          data?.currencyCode ?? data?.details?.totals?.currencyCode ?? serverPlan.currency
+        ).toUpperCase();
+
+        if (paidTotalRaw !== null) {
+          const paidCents = Number(paidTotalRaw);
+          if (
+            Number.isNaN(paidCents) ||
+            paidCents < serverPlan.amount_cents ||
+            paidCurrency !== serverPlan.currency
+          ) {
+            try {
+              await tonssbaseAdmin.from('audit_logs').insert({
+                event_type: 'payment_amount_mismatch',
+                email,
+                details: {
+                  plan,
+                  expected_cents: serverPlan.amount_cents,
+                  expected_currency: serverPlan.currency,
+                  paid_cents: paidCents,
+                  paid_currency: paidCurrency,
+                },
+              });
+            } catch {
+              // ignore
+            }
+            return NextResponse.json(
+              { error: 'Montant ou devise invalide : commande non validée.' },
+              { status: 400 }
+            );
+          }
+        }
+      }
+
       const days = plan === 'yearly' ? 365 : 30;
       const expiresAt = isCancelled
         ? new Date(Date.now() - 86_400_000).toISOString()

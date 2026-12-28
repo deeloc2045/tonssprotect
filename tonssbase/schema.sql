@@ -362,6 +362,33 @@ CREATE POLICY "takkit_accounts_admin_all"
   WITH CHECK (public.is_admin());
 
 -- ============================================================================
+-- 13. TARIFS SERVEUR TAKKIT (SOURCE DE VÉRITÉ POUR PAIEMENT PADDLE)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.takkit_plans (
+  plan_key text PRIMARY KEY CHECK (plan_key IN ('monthly', 'yearly')),
+  name text NOT NULL,
+  amount_cents integer NOT NULL CHECK (amount_cents > 0),
+  currency text NOT NULL DEFAULT 'EUR',
+  paddle_price_id text,
+  active boolean NOT NULL DEFAULT true,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.takkit_plans ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "takkit_plans_admin_all" ON public.takkit_plans;
+CREATE POLICY "takkit_plans_admin_all"
+  ON public.takkit_plans FOR ALL
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+INSERT INTO public.takkit_plans (plan_key, name, amount_cents, currency)
+VALUES
+  ('monthly', 'Takkit Abonnement Mensuel', 499, 'EUR'),
+  ('yearly', 'Takkit Abonnement Annuel', 3999, 'EUR')
+ON CONFLICT (plan_key) DO NOTHING;
+
+-- ============================================================================
 -- 10. DROITS POSTGRESQL POUR TONSSBASE AUTO-HÉBERGÉ (authenticated / service_role)
 -- ============================================================================
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;

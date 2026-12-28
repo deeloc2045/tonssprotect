@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createTonssBaseAdminClient, createTonssBaseServerClient } from '@/lib/tonssbase/server';
+import { getLockdownState, isBotIpBanned } from '@/lib/takkit/lockdown';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,15 @@ async function writeAuditLog(eventType: string, ip: string, email: string, detai
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
 
-  if (bannedIps.has(ip)) {
+  const lockState = await getLockdownState();
+  if (lockState.locked) {
+    return NextResponse.json(
+      { error: 'Administration verrouillée par sécurité jusqu’à réouverture manuelle.' },
+      { status: 423 }
+    );
+  }
+
+  if (bannedIps.has(ip) || (await isBotIpBanned(ip))) {
     return NextResponse.json(
       { error: 'Accès bloqué.' },
       { status: 403 }

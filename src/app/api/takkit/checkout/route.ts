@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Environment, Paddle } from '@paddle/paddle-node-sdk';
 import { authenticateTakkitAccount } from '@/lib/takkit/accounts';
+import { getServerPlanPricing } from '@/lib/takkit/pricing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -68,7 +69,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const priceId = plan === 'monthly' ? priceMonthly : priceYearly;
+    // Calcul du prix et de l'ID tarifaire uniquement sur le serveur depuis la base de données
+    const serverPlan = await getServerPlanPricing(plan);
+    const priceId = serverPlan.paddle_price_id || (plan === 'monthly' ? priceMonthly : priceYearly);
     if (!priceId.startsWith('pri_')) {
       return NextResponse.json(
         {
@@ -90,7 +93,12 @@ export async function POST(req: NextRequest) {
         });
         const txn = await paddle.transactions.create({
           items: [{ priceId, quantity: 1 }],
-          customData: { email, plan },
+          customData: {
+            email,
+            plan,
+            expected_amount_cents: serverPlan.amount_cents,
+            expected_currency: serverPlan.currency,
+          },
         });
         transactionId = txn.id;
       } catch (err: any) {

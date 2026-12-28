@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createTonssBaseServerClient } from '@/lib/tonssbase/server';
+import { getLockdownState } from '@/lib/takkit/lockdown';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -61,6 +62,14 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const lockState = await getLockdownState();
+  if (lockState.locked) {
+    return NextResponse.json(
+      { error: 'Modifications refusées : mode verrouillage d’urgence actif.' },
+      { status: 423 }
+    );
+  }
+
   const supabase = await createTonssBaseServerClient();
   const {
     data: { user },

@@ -18,6 +18,16 @@ const TRAP_PREFIXES = [
   '/login',
 ];
 
+const COPIER_BOT_SIGNATURES = [
+  'httrack',
+  'webcopier',
+  'sitesucker',
+  'offline explorer',
+  'teleport',
+  'archiver',
+  'wget/',
+];
+
 function notFoundResponse() {
   return new NextResponse('404 Not Found', {
     status: 404,
@@ -30,6 +40,12 @@ function notFoundResponse() {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const ua = (request.headers.get('user-agent') ?? '').toLowerCase();
+
+  // 0. Blocage des robots aspirateurs / copieurs de site
+  if (COPIER_BOT_SIGNATURES.some((sig) => ua.includes(sig))) {
+    return new NextResponse('403 Forbidden', { status: 403 });
+  }
 
   // 1. Blocage immédiat (404 neutre) des routes prévisibles / scanners
   if (
@@ -40,12 +56,14 @@ export async function middleware(request: NextRequest) {
     return notFoundResponse();
   }
 
-  // 2. Routes publiques ou authentifiées par clé API / Paddle
+  // 2. Routes publiques ou authentifiées par clé API / Paddle / Sécurité
   if (
     pathname.startsWith('/api/agent/') ||
     pathname.startsWith('/api/auth/') ||
     pathname.startsWith('/api/takkit/') ||
     pathname.startsWith('/api/webhooks/') ||
+    pathname.startsWith('/api/trap') ||
+    pathname.startsWith('/api/security/lockdown') ||
     pathname.startsWith('/takkit') ||
     pathname.startsWith('/downloads/')
   ) {
