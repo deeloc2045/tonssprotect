@@ -116,16 +116,54 @@ fn get_quick_scan_paths() -> Vec<String> {
         expand_tilde("~/Downloads"),
         expand_tilde("~/Desktop"),
         expand_tilde("~/Documents"),
+        expand_tilde("~/Applications"),
+        expand_tilde("~/Pictures"),
+        expand_tilde("~/Movies"),
+        expand_tilde("~/Public"),
         std::env::temp_dir(),
     ];
-    #[cfg(target_os = "macos")]
-    paths.push(expand_tilde("~/Library/LaunchAgents"));
 
-    paths
-        .into_iter()
-        .filter(|p| p.exists())
-        .map(|p| p.to_string_lossy().to_string())
-        .collect()
+    #[cfg(target_os = "macos")]
+    {
+        paths.extend([
+            expand_tilde("~/Library/LaunchAgents"),
+            expand_tilde("~/Library/Caches"),
+            expand_tilde("~/Library/Mail"),
+            expand_tilde("~/Library/Application Support"),
+            PathBuf::from("/Library/LaunchAgents"),
+            PathBuf::from("/Library/LaunchDaemons"),
+            PathBuf::from("/Applications"),
+            PathBuf::from("/tmp"),
+        ]);
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            let p = PathBuf::from(&appdata);
+            paths.push(p.join("Microsoft\\Windows\\Start Menu\\Programs\\Startup"));
+            paths.push(p);
+        }
+        if let Ok(localappdata) = std::env::var("LOCALAPPDATA") {
+            let p = PathBuf::from(&localappdata);
+            paths.push(p.join("Temp"));
+            paths.push(p);
+        }
+        paths.push(PathBuf::from(
+            "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup",
+        ));
+    }
+
+    let mut unique: Vec<String> = Vec::new();
+    for p in paths {
+        if p.exists() {
+            let s = p.to_string_lossy().to_string();
+            if !unique.contains(&s) {
+                unique.push(s);
+            }
+        }
+    }
+    unique
 }
 
 const SKIP_DIRS: &[&str] = &[

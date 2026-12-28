@@ -521,24 +521,62 @@ private suspend fun runDeviceScan(context: Context): Pair<List<ScanAlert>, Int> 
         }
     }
 
-    val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-    if (downloadsDir != null && downloadsDir.exists()) {
-        downloadsDir.listFiles()?.filter { it.isFile && it.extension.equals("apk", ignoreCase = true) }
-            ?.forEach { apkFile ->
+    val sensitiveExtensions = setOf(
+        "apk", "xapk", "apkm", "dex", "so", "sh", "bin",
+        "pdf", "docm", "xlsm", "zip", "rar", "html"
+    )
+    val extStorage = Environment.getExternalStorageDirectory()
+    val sensitiveDirs = listOfNotNull(
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM),
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+        extStorage?.let { File(it, "WhatsApp/Media/WhatsApp Documents") },
+        extStorage?.let { File(it, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents") },
+        extStorage?.let { File(it, "Telegram/Telegram Documents") },
+        context.filesDir,
+        context.cacheDir
+    )
+
+    val visited = HashSet<String>()
+    for (dir in sensitiveDirs) {
+        if (!dir.exists() || !dir.isDirectory) continue
+        val queue = ArrayDeque<Pair<File, Int>>()
+        queue.add(dir to 0)
+        var scannedInDir = 0
+        while (queue.isNotEmpty() && scannedInDir < 250) {
+            val (current, depth) = queue.removeFirst()
+            val children = current.listFiles() ?: continue
+            for (child in children) {
+                if (scannedInDir >= 250) break
+                if (child.isDirectory) {
+                    if (depth < 2 && !child.name.startsWith(".")) {
+                        queue.add(child to (depth + 1))
+                    }
+                    continue
+                }
+                if (!child.isFile || child.length() > 15L * 1024L * 1024L) continue
+                val ext = child.extension.lowercase()
+                if (ext !in sensitiveExtensions) continue
+                if (!visited.add(child.absolutePath)) continue
+
+                scannedInDir++
                 count++
-                val sha256 = sha256File(apkFile)
+                val sha256 = sha256File(child)
                 val threat = checkHashWithTonssProtect(sha256)
                 if (threat != null) {
                     found.add(
                         ScanAlert(
-                            title = "APK malveillant : ${apkFile.name}",
-                            detail = "Menace identifiée par TonssProtect : $threat",
+                            title = "Fichier malveillant : ${child.name}",
+                            detail = "Menace identifiée par TonssProtect (${dir.name}) : $threat",
                             severity = "critical",
                             category = "malware"
                         )
                     )
                 }
             }
+        }
     }
 
     Pair(found, count)
