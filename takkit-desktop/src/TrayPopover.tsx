@@ -87,6 +87,22 @@ export default function TrayPopover() {
       return true;
     }
   });
+  const [showDrives, setShowDrives] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem('takkit_menu_widgets');
+      return raw ? JSON.parse(raw).drives !== false : true;
+    } catch {
+      return true;
+    }
+  });
+  const [showDropbox, setShowDropbox] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem('takkit_menu_widgets');
+      return raw ? JSON.parse(raw).dropbox !== false : true;
+    } catch {
+      return true;
+    }
+  });
   const scheduleLabel =
     schedule === 'daily'
       ? 'Quotidien'
@@ -102,7 +118,10 @@ export default function TrayPopover() {
     try {
       const raw = localStorage.getItem('takkit_menu_widgets');
       if (raw) {
-        setShowRecommendations(JSON.parse(raw).recommendations !== false);
+        const parsed = JSON.parse(raw);
+        setShowRecommendations(parsed.recommendations !== false);
+        setShowDrives(parsed.drives !== false);
+        setShowDropbox(parsed.dropbox !== false);
       }
     } catch {
       // ignore
@@ -1156,6 +1175,7 @@ export default function TrayPopover() {
                 )}
               </div>
 
+              {showDrives && (
               <div
                 onClick={() => setActiveDetail('devices')}
                 className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
@@ -1175,7 +1195,16 @@ export default function TrayPopover() {
                   </ul>
                 )}
               </div>
+              )}
             </div>
+            {showDropbox && (
+              <div className="rounded-xl border border-[#232836] bg-[#181B26] p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">Dropbox</span>
+                  <span className="text-[11px] text-sky-300">Surveillance prête</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
