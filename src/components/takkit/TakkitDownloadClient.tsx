@@ -31,7 +31,7 @@ const RELEASES: ReleaseItem[] = [
     name: 'Takkit pour macOS',
     tagline: 'Compatible Mac Apple Silicon (M1–M4) & Intel',
     version: 'v1.0.0',
-    size: '14,2 Mo',
+    size: '5,2 Mo',
     format: '.dmg',
     downloadUrl: '/downloads/takkit-1.0.0-universal.dmg',
     sha256: '',
