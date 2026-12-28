@@ -1620,10 +1620,16 @@ fn set_vpn_enabled(
                 .map_err(|e| e.to_string())
                 .and_then(|cmd| {
                     #[cfg(target_os = "macos")]
-                    let args = ["--foreground", "utun"];
+                    {
+                        cmd.args(["--foreground", "utun"]).spawn().map_err(|e| e.to_string())
+                    }
                     #[cfg(not(target_os = "macos"))]
-                    let args = ["--foreground", "takkit-wg"];
-                    cmd.args(args).spawn().map_err(|e| e.to_string())
+                    {
+                        let conf_arg = wg_conf_path.to_string_lossy().to_string();
+                        cmd.args(["/installtunnelservice", &conf_arg])
+                            .spawn()
+                            .map_err(|e| e.to_string())
+                    }
                 });
             match sidecar_res {
                 Ok(_) => {
