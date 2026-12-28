@@ -42,6 +42,8 @@ import {
   Minus,
   Bot,
   BarChart3,
+  Fingerprint,
+  Gauge,
 } from 'lucide-react';
 
 type SettingsTab =
@@ -1259,7 +1261,12 @@ export default function App() {
     setCheckingUpdates(false);
   }
 
-  async function analyzeFiles(paths: string[], mode: 'rapide' | 'manuelle', label: string) {
+  async function analyzeFiles(
+    paths: string[],
+    mode: 'rapide' | 'manuelle',
+    label: string,
+    stayOnDashboard = false
+  ) {
     cancelScanRef.current = false;
     setScanError(null);
     setScanMode(mode);
@@ -1268,7 +1275,9 @@ export default function App() {
     setScannedCount(0);
     setFindings([]);
     setLastScannedTarget(label);
-    setTab('scan');
+    if (!stayOnDashboard) {
+      setTab('scan');
+    }
 
     try {
       const allFiles: ScannedFile[] = [];
@@ -1422,7 +1431,12 @@ export default function App() {
         setTab('scan');
         return;
       }
-      await analyzeFiles(paths, 'rapide', 'Système complet (zones critiques)');
+      await analyzeFiles(
+        paths,
+        'rapide',
+        'Système complet (zones critiques)',
+        tab === 'dashboard'
+      );
     } catch (err) {
       setScanError(
         typeof err === 'string' ? err : 'Impossible de démarrer l’analyse rapide.'
@@ -1867,16 +1881,26 @@ export default function App() {
                   : `radial-gradient(circle at 50% 22%, rgba(255,255,255,0.12), transparent 55%), linear-gradient(145deg, ${eventTheme.gradient_from}, ${eventTheme.gradient_to})`,
               }}
             >
-              {/* Barre supérieure : badge événement + bouton Assistant */}
+              {/* Barre supérieure : badge événement / titre + bouton Assistant */}
               <div className="flex w-full items-center justify-between">
-                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md">
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      isProtected ? 'bg-[#10B981]' : 'bg-[#EF4444]'
-                    }`}
-                  />
-                  {eventTheme.badge_text}
-                </span>
+                {scanning ? (
+                  <span className="w-24" />
+                ) : (
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        isProtected ? 'bg-[#10B981]' : 'bg-[#EF4444]'
+                      }`}
+                    />
+                    {eventTheme.badge_text}
+                  </span>
+                )}
+
+                {scanning && (
+                  <span className="text-xs font-medium tracking-wide text-zinc-200/90">
+                    Analyse intelligente
+                  </span>
+                )}
 
                 <button
                   type="button"
@@ -1891,50 +1915,161 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Emblème central + Titre de bienvenue */}
-              <div className="my-6 flex flex-col items-center space-y-4">
-                <div className="relative flex h-32 w-32 items-center justify-center rounded-[32px] border border-white/20 bg-white/10 p-5 shadow-[0_18px_40px_rgba(0,0,0,0.35)] backdrop-blur-xl">
-                  <img
-                    src="./logo-takkit.svg"
-                    alt="Logo Takkit Antivirus"
-                    className="h-full w-full object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
-                  />
-                </div>
+              {scanning ? (
+                <>
+                  {/* Titre Examen en cours */}
+                  <div className="mt-4 space-y-1.5">
+                    <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
+                      Examen en cours…
+                    </h1>
+                    <p className="mx-auto max-w-md text-sm text-zinc-100/80">
+                      Un instant, s’il vous plaît ! Je vais faire au plus vite.
+                    </p>
+                  </div>
 
-                <div className="space-y-2">
-                  <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
-                    {eventTheme.title}
-                  </h1>
-                  <p className="mx-auto max-w-md text-sm text-zinc-100/85">
-                    {eventTheme.subtitle}
-                  </p>
-                </div>
-              </div>
+                  {/* 3 piliers animés : Nettoyage / Protection / Performances */}
+                  <div className="my-6 grid w-full max-w-2xl grid-cols-1 gap-6 sm:grid-cols-3">
+                    {/* Pilier 1 : Nettoyage */}
+                    <div className="flex flex-col items-center space-y-3 rounded-2xl border border-white/10 bg-black/20 p-5 backdrop-blur-md">
+                      <div className="relative flex h-24 w-20 items-center justify-center rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 shadow-[0_14px_30px_rgba(37,99,235,0.4)]">
+                        <HardDrive className="h-11 w-11 animate-pulse text-white" />
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-white">Nettoyage</p>
+                        <p className="text-xs text-zinc-200/80">
+                          Recherche de fichiers inutiles…
+                        </p>
+                        <p className="text-[11px] font-medium text-sky-300">
+                          {scanProgress < 35 ? 'Cache système' : 'Terminé'}
+                        </p>
+                      </div>
+                    </div>
 
-              {/* Bouton circulaire Analyser + Analyse manuelle */}
-              <div className="flex flex-col items-center gap-3">
-                <button
-                  type="button"
-                  disabled={scanning}
-                  onClick={runQuickSystemScan}
-                  className="flex h-24 w-24 items-center justify-center rounded-full border-2 bg-black/30 text-sm font-bold text-white backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50"
-                  style={{
-                    borderColor: eventTheme.accent_color,
-                    boxShadow: `0 0 32px ${eventTheme.accent_color}55`,
-                  }}
-                >
-                  Analyser
-                </button>
-                <button
-                  type="button"
-                  onClick={() => runManualScan(true)}
-                  disabled={scanning}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-3.5 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-md transition hover:bg-black/45 hover:text-white"
-                >
-                  <FolderSearch className="h-3.5 w-3.5" />
-                  Analyse manuelle
-                </button>
-              </div>
+                    {/* Pilier 2 : Protection */}
+                    <div className="flex flex-col items-center space-y-3 rounded-2xl border border-white/15 bg-black/25 p-5 shadow-[0_0_24px_rgba(16,185,129,0.18)] backdrop-blur-md">
+                      <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-b from-emerald-400 to-teal-600 shadow-[0_14px_30px_rgba(16,185,129,0.4)]">
+                        <Fingerprint className="h-12 w-12 animate-pulse text-white" />
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-white">Protection</p>
+                        <p className="text-xs text-zinc-200/80">
+                          Identification des menaces potentielles…
+                        </p>
+                        <p className="text-[11px] font-medium text-emerald-300">
+                          {scannedCount > 0
+                            ? `${scannedCount} fichiers analysés`
+                            : 'Analyse active…'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Pilier 3 : Performances */}
+                    <div className="flex flex-col items-center space-y-3 rounded-2xl border border-white/10 bg-black/20 p-5 backdrop-blur-md">
+                      <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-b from-rose-400 to-pink-600 shadow-[0_14px_30px_rgba(225,29,72,0.4)]">
+                        <Gauge className="h-12 w-12 animate-pulse text-white" />
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-white">Performances</p>
+                        <p className="text-xs text-zinc-200/80">
+                          Identification des tâches adéquates…
+                        </p>
+                        <p className="text-[11px] font-medium text-rose-300">
+                          {scanProgress >= 75 ? 'Vérification finale…' : 'En attente…'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bouton circulaire Arrêter avec anneau de progression */}
+                  <div className="flex items-center gap-4">
+                    <div className="relative flex h-24 w-24 items-center justify-center">
+                      <svg className="h-24 w-24 -rotate-90" viewBox="0 0 96 96">
+                        <circle
+                          cx="48"
+                          cy="48"
+                          r="43"
+                          fill="none"
+                          stroke="rgba(255,255,255,0.18)"
+                          strokeWidth="4"
+                        />
+                        <circle
+                          cx="48"
+                          cy="48"
+                          r="43"
+                          fill="none"
+                          stroke="#FFFFFF"
+                          strokeWidth="4"
+                          strokeLinecap="round"
+                          strokeDasharray={2 * Math.PI * 43}
+                          strokeDashoffset={
+                            2 * Math.PI * 43 * (1 - Math.min(100, Math.max(0, scanProgress)) / 100)
+                          }
+                          className="transition-all duration-300"
+                        />
+                      </svg>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          cancelScanRef.current = true;
+                        }}
+                        className="absolute flex h-[78px] w-[78px] items-center justify-center rounded-full bg-black/35 text-sm font-bold text-white backdrop-blur-md transition hover:scale-105 hover:bg-black/50 active:scale-95"
+                      >
+                        Arrêter
+                      </button>
+                    </div>
+                    <span className="text-xs font-semibold text-zinc-100/85">
+                      {scanProgress}% · {scannedCount} fichiers
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* Emblème central + Titre de bienvenue */}
+                  <div className="my-6 flex flex-col items-center space-y-4">
+                    <div className="relative flex h-32 w-32 items-center justify-center rounded-[32px] border border-white/20 bg-white/10 p-5 shadow-[0_18px_40px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+                      <img
+                        src="./logo-takkit.svg"
+                        alt="Logo Takkit Antivirus"
+                        className="h-full w-full object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow">
+                        {eventTheme.title}
+                      </h1>
+                      <p className="mx-auto max-w-md text-sm text-zinc-100/85">
+                        {eventTheme.subtitle}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Bouton circulaire Analyser + Analyse manuelle */}
+                  <div className="flex flex-col items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={scanning}
+                      onClick={runQuickSystemScan}
+                      className="flex h-24 w-24 items-center justify-center rounded-full border-2 bg-black/30 text-sm font-bold text-white backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50"
+                      style={{
+                        borderColor: eventTheme.accent_color,
+                        boxShadow: `0 0 32px ${eventTheme.accent_color}55`,
+                      }}
+                    >
+                      Analyser
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runManualScan(true)}
+                      disabled={scanning}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-3.5 py-1 text-[11px] font-medium text-zinc-200 backdrop-blur-md transition hover:bg-black/45 hover:text-white"
+                    >
+                      <FolderSearch className="h-3.5 w-3.5" />
+                      Analyse manuelle
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
