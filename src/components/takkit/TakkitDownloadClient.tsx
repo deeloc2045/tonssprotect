@@ -90,7 +90,7 @@ export function TakkitHeroCta() {
     <div className="flex flex-wrap items-center gap-3.5">
       <a
         href={current.downloadUrl}
-        download
+        download={current.downloadUrl.split('/').pop()}
         className="inline-flex items-center gap-2.5 rounded-xl bg-[#E11D48] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_0_32px_rgba(225,29,72,0.38)] transition hover:bg-[#EF4444]"
       >
         <Download className="h-4 w-4" />
@@ -111,6 +111,13 @@ export function TakkitHeroCta() {
 export function TakkitDownloadClient() {
   const [selected, setSelected] = useState<PlatformId>('macos');
   const [detected, setDetected] = useState<PlatformId>('macos');
+
+  useEffect(() => {
+    const os = detectOs();
+    setDetected(os);
+    setSelected(os);
+  }, []);
+
   const active = RELEASES.find((r) => r.id === selected) ?? RELEASES[0];
 
   return (
@@ -189,7 +196,7 @@ export function TakkitDownloadClient() {
         <div className="flex flex-col items-stretch justify-center gap-3 lg:col-span-5">
           <a
             href={active.downloadUrl}
-            download
+            download={active.downloadUrl.split('/').pop()}
             className="flex items-center justify-center gap-2.5 rounded-2xl bg-[#E11D48] px-6 py-4 text-sm font-bold text-white shadow-[0_0_28px_rgba(225,29,72,0.3)] transition hover:bg-[#EF4444]"
           >
             <Download className="h-4 w-4" />
