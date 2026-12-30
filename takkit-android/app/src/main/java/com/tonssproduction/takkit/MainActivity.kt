@@ -39,13 +39,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.wireguard.android.backend.GoBackend
-import com.wireguard.android.backend.Tunnel
-import com.wireguard.config.Config
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -121,12 +117,13 @@ fun TakkitMainScreen() {
     var toolsMessage by remember { mutableStateOf<String?>(null) }
 
     // VPN WireGuard
-    val wgBackend = remember { GoBackend(context.applicationContext) }
-    var wgTunnel by remember { mutableStateOf<Tunnel?>(null) }
+    var vpnConnected by remember { mutableStateOf(false) }
+    val vpnManager = remember {
+        TakkitVpnManager(context) { isUp -> vpnConnected = isUp }
+    }
     var vpnRegions by remember { mutableStateOf(DEFAULT_VPN_REGIONS) }
     var selectedRegion by remember { mutableStateOf(DEFAULT_VPN_REGIONS.first()) }
     var killSwitch by remember { mutableStateOf(true) }
-    var vpnConnected by remember { mutableStateOf(false) }
     var vpnConnecting by remember { mutableStateOf(false) }
     var vpnIpText by remember { mutableStateOf("Adresse locale visible") }
     var vpnStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -138,26 +135,7 @@ fun TakkitMainScreen() {
             vpnStatusMessage = null
             val res = withContext(Dispatchers.IO) {
                 try {
-                    val tunnel = wgTunnel ?: object : Tunnel {
-                        override fun getName(): String = "takkit_vpn"
-                        override fun onStateChange(newState: Tunnel.State) {
-                            vpnConnected = (newState == Tunnel.State.UP)
-                        }
-                    }.also { wgTunnel = it }
-                    val wgText = """
-                        [Interface]
-                        PrivateKey = ${cfg.privateKey}
-                        Address = ${cfg.clientAddress}
-                        DNS = ${cfg.dns}
-
-                        [Peer]
-                        PublicKey = ${cfg.publicKey}
-                        Endpoint = ${cfg.endpoint}
-                        AllowedIPs = 0.0.0.0/0, ::/0
-                        PersistentKeepalive = 25
-                    """.trimIndent()
-                    val parsed = Config.parse(ByteArrayInputStream(wgText.toByteArray()))
-                    wgBackend.setState(tunnel, Tunnel.State.UP, parsed)
+                    vpnManager.connect(cfg)
                     Result.success(cfg)
                 } catch (e: Exception) {
                     Result.failure(e)
@@ -402,7 +380,7 @@ fun TakkitMainScreen() {
                         if (vpnConnected) {
                             scope.launch {
                                 withContext(Dispatchers.IO) {
-                                    wgTunnel?.let { wgBackend.setState(it, Tunnel.State.DOWN, null) }
+                                    vpnManager.disconnect()
                                 }
                                 vpnConnected = false
                                 vpnIpText = "Adresse locale visible"
@@ -421,7 +399,7 @@ fun TakkitMainScreen() {
                                     TakkitBackend.fetchVpnConfig(email, selectedRegion, killSwitch)
                                 }
                                 cfgRes.onSuccess { cfg ->
-                                    val prepare = VpnService.prepare(context)
+                                    val prepare = vpnManager.prepareVpn(context)
                                     if (prepare != null) {
                                         pendingWgConfig = cfg
                                         vpnPermissionLauncher.launch(prepare)
