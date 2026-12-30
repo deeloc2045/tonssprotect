@@ -6,12 +6,39 @@ export const dynamic = 'force-dynamic';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+const DEFAULT_REGIONS = [
+  'France — Paris',
+  'Suisse — Zurich',
+  'Sénégal — Dakar',
+  'Canada — Montréal',
+  'États-Unis — New York',
+  'Japon — Tokyo',
+];
+
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function GET() {
+  try {
+    const admin = createTonssBaseAdminClient();
+    const { data } = await admin
+      .from('vpn_nodes')
+      .select('region, endpoint')
+      .eq('active', true);
+
+    const dbRegions = Array.isArray(data)
+      ? data.map((r: { region?: string }) => r.region).filter(Boolean) as string[]
+      : [];
+    const merged = Array.from(new Set([...dbRegions, ...DEFAULT_REGIONS]));
+    return NextResponse.json({ regions: merged }, { headers: CORS_HEADERS });
+  } catch {
+    return NextResponse.json({ regions: DEFAULT_REGIONS }, { headers: CORS_HEADERS });
+  }
 }
 
 export async function POST(req: NextRequest) {

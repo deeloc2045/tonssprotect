@@ -1,706 +1,1540 @@
 package com.tonssproduction.takkit
 
-import android.annotation.SuppressLint
-import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.net.VpnService
-import android.os.BatteryManager
-import android.os.Build
 import android.os.Bundle
-import android.os.Environment
-import android.os.StatFs
 import android.provider.Settings
-import android.webkit.JavascriptInterface
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.webkit.WebViewAssetLoader
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
-import java.io.File
-import java.io.FileOutputStream
-import java.security.MessageDigest
 
 class MainActivity : ComponentActivity() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private lateinit var webView: WebView
-
-    private val wgBackend: GoBackend by lazy { GoBackend(applicationContext) }
-    private var wgTunnel: Tunnel? = null
-    private var vpnConnected = false
-    private var vpnEndpoint = "203.161.47.52:51820"
-    private var pendingVpnCallId: Int? = null
-    private var pendingVpnConfig: String? = null
-    private var strictFirewallActive = true
-
-    private lateinit var vpnConsentLauncher: ActivityResultLauncher<Intent>
-
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        vpnConsentLauncher = registerForActivityResult(
-            ActivityResultContracts.StartActivityForResult()
-        ) { result ->
-            val callId = pendingVpnCallId
-            val conf = pendingVpnConfig
-            pendingVpnCallId = null
-            pendingVpnConfig = null
-            if (callId != null) {
-                if (result.resultCode == RESULT_OK && conf != null) {
-                    scope.launch(Dispatchers.IO) {
-                        val res = startWireGuardTunnel(conf)
-                        resolveBridgeCall(callId, res.first, res.second)
-                    }
-                } else {
-                    resolveBridgeCall(
-                        callId,
-                        false,
-                        JSONObject.quote("Autorisation VPN refusée par l'utilisateur.")
-                    )
-                }
-            }
-        }
-
-        val assetLoader = WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-            .build()
-
         @Suppress("DEPRECATION")
         run {
             window.statusBarColor = AndroidColor.parseColor("#0B0D12")
             window.navigationBarColor = AndroidColor.parseColor("#0B0D12")
         }
-
-        webView = WebView(this).apply {
-            fitsSystemWindows = true
-            setBackgroundColor(AndroidColor.parseColor("#0B0D12"))
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.allowFileAccess = true
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            settings.userAgentString = "${settings.userAgentString} TakkitAndroid/1.0.0"
-
-            addJavascriptInterface(TakkitAndroidBridge(), "TakkitAndroid")
-
-            webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(
-                    view: WebView?,
-                    request: WebResourceRequest?
-                ): WebResourceResponse? {
-                    val url = request?.url ?: return null
-                    return assetLoader.shouldInterceptRequest(url)
-                }
+        setContent {
+            TakkitTheme {
+                TakkitMainScreen()
             }
         }
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                }
-            }
-        })
-
-        setContentView(webView)
-        webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
+}
 
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
-    }
+@Composable
+fun TakkitTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = TakkitColors.AccentRed,
+            background = TakkitColors.BgCanvas,
+            surface = TakkitColors.CardSurface,
+            onPrimary = Color.White,
+            onBackground = TakkitColors.TextPrimary,
+            onSurface = TakkitColors.TextPrimary
+        ),
+        content = content
+    )
+}
 
-    private fun resolveBridgeCall(callId: Int, ok: Boolean, payloadJson: String) {
-        val escaped = JSONObject.quote(payloadJson)
-        runOnUiThread {
-            webView.evaluateJavascript(
-                "window.__takkitAndroidResolve && window.__takkitAndroidResolve($callId, $ok, $escaped);",
-                null
+@Composable
+fun TakkitMainScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("takkit_prefs", Context.MODE_PRIVATE) }
+
+    var activeTab by remember { mutableStateOf(TakkitNavTab.ACCUEIL) }
+    var protectionSubTab by remember { mutableStateOf(ProtectionSubTab.MENACES) }
+    var showAssistant by remember { mutableStateOf(false) }
+
+    // État principal
+    var isScanning by remember { mutableStateOf(false) }
+    var scanProgress by remember { mutableIntStateOf(0) }
+    var scanStatusLabel by remember { mutableStateOf("En attente") }
+    var scannedCount by remember { mutableIntStateOf(0) }
+    var lastScanLabel by remember { mutableStateOf("En attente") }
+    var alerts by remember { mutableStateOf<List<ScanAlert>>(emptyList()) }
+    var quarantineItems by remember { mutableStateOf(TakkitBackend.listQuarantine(context)) }
+    var privacyApps by remember { mutableStateOf<List<PrivacyAppAudit>>(emptyList()) }
+    var privacyLoading by remember { mutableStateOf(false) }
+
+    var strictFirewall by remember { mutableStateOf(prefs.getBoolean("strict_firewall", true)) }
+    var backgroundProtection by remember { mutableStateOf(prefs.getBoolean("bg_protection", true)) }
+    var scanFrequency by remember { mutableStateOf(prefs.getString("scan_freq", "Quotidien") ?: "Quotidien") }
+
+    // Abonnement & Cloud
+    var savedEmail by remember { mutableStateOf(prefs.getString("email", null)) }
+    var subscription by remember {
+        mutableStateOf(
+            SubscriptionState(
+                active = true,
+                plan = prefs.getString("plan", "trial"),
+                daysRemaining = prefs.getInt("days_remaining", 7),
+                email = savedEmail
             )
-        }
+        )
     }
+    var cloudSynced by remember { mutableStateOf(false) }
+    var signatureCount by remember { mutableIntStateOf(1) }
+    var storageStats by remember { mutableStateOf(TakkitBackend.getStorageStats(context)) }
+    var toolsMessage by remember { mutableStateOf<String?>(null) }
 
-    private fun startWireGuardTunnel(configText: String): Pair<Boolean, String> {
-        return try {
-            val tunnel = wgTunnel ?: object : Tunnel {
-                override fun getName(): String = "takkit_vpn"
-                override fun onStateChange(newState: Tunnel.State) {
-                    vpnConnected = (newState == Tunnel.State.UP)
-                }
-            }.also { wgTunnel = it }
+    // VPN WireGuard
+    val wgBackend = remember { GoBackend(context.applicationContext) }
+    var wgTunnel by remember { mutableStateOf<Tunnel?>(null) }
+    var vpnRegions by remember { mutableStateOf(DEFAULT_VPN_REGIONS) }
+    var selectedRegion by remember { mutableStateOf(DEFAULT_VPN_REGIONS.first()) }
+    var killSwitch by remember { mutableStateOf(true) }
+    var vpnConnected by remember { mutableStateOf(false) }
+    var vpnConnecting by remember { mutableStateOf(false) }
+    var vpnIpText by remember { mutableStateOf("Adresse locale visible") }
+    var vpnStatusMessage by remember { mutableStateOf<String?>(null) }
+    var pendingWgConfig by remember { mutableStateOf<VpnNodeConfig?>(null) }
 
-            val parsedConfig = Config.parse(ByteArrayInputStream(configText.toByteArray()))
-            wgBackend.setState(tunnel, Tunnel.State.UP, parsedConfig)
-            vpnConnected = true
-            true to buildVpnStatusJson("Tunnel WireGuard Takkit actif (${vpnEndpoint}).")
-        } catch (e: Exception) {
-            vpnConnected = false
-            false to JSONObject.quote("Erreur tunnel WireGuard : ${e.message ?: "échec"}")
-        }
-    }
-
-    private fun stopWireGuardTunnel(): String {
-        return try {
-            wgTunnel?.let { wgBackend.setState(it, Tunnel.State.DOWN, null) }
-            vpnConnected = false
-            buildVpnStatusJson("Tunnel VPN déconnecté.")
-        } catch (e: Exception) {
-            vpnConnected = false
-            buildVpnStatusJson("Tunnel arrêté (${e.message ?: "ok"}).").toString()
-        }
-    }
-
-    private fun buildVpnStatusJson(message: String): String {
-        return JSONObject().apply {
-            put("connected", vpnConnected)
-            put("tool_installed", true)
-            put("interface_name", "takkit_vpn")
-            put("endpoint", vpnEndpoint)
-            put("kill_switch", true)
-            put("status_message", message)
-        }.toString()
-    }
-
-    inner class TakkitAndroidBridge {
-        @JavascriptInterface
-        fun callAsync(callId: Int, cmd: String, argsJson: String) {
-            scope.launch(Dispatchers.IO) {
+    fun connectTunnelWithConfig(cfg: VpnNodeConfig) {
+        scope.launch {
+            vpnConnecting = true
+            vpnStatusMessage = null
+            val res = withContext(Dispatchers.IO) {
                 try {
-                    val args = try {
-                        if (argsJson.isBlank()) JSONObject() else JSONObject(argsJson)
-                    } catch (_: Exception) {
-                        JSONObject()
-                    }
+                    val tunnel = wgTunnel ?: object : Tunnel {
+                        override fun getName(): String = "takkit_vpn"
+                        override fun onStateChange(newState: Tunnel.State) {
+                            vpnConnected = (newState == Tunnel.State.UP)
+                        }
+                    }.also { wgTunnel = it }
+                    val wgText = """
+                        [Interface]
+                        PrivateKey = ${cfg.privateKey}
+                        Address = ${cfg.clientAddress}
+                        DNS = ${cfg.dns}
 
-                    when (cmd) {
-                        "get_quick_scan_paths" -> {
-                            resolveBridgeCall(callId, true, getQuickScanPathsJson())
-                        }
-                        "scan_directory" -> {
-                            val dirPath = args.optString("dirPath", "")
-                            resolveBridgeCall(callId, true, scanDirectoryJson(dirPath))
-                        }
-                        "quarantine_file" -> {
-                            val filePath = args.optString("filePath", "")
-                            resolveBridgeCall(callId, true, quarantineFileJson(filePath))
-                        }
-                        "restore_quarantined_file" -> {
-                            val qPath = args.optString("quarantinePath", "")
-                            val origPath = args.optString("originalPath", "")
-                            restoreQuarantinedFile(qPath, origPath)
-                            resolveBridgeCall(callId, true, "true")
-                        }
-                        "delete_quarantined_file" -> {
-                            val qPath = args.optString("quarantinePath", "")
-                            File(qPath).delete()
-                            resolveBridgeCall(callId, true, "true")
-                        }
-                        "list_installed_apps" -> {
-                            resolveBridgeCall(callId, true, listInstalledAppsJson())
-                        }
-                        "uninstall_app" -> {
-                            val pkg = args.optString("appPath", "")
-                            runOnUiThread {
-                                val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))
-                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                startActivity(intent)
+                        [Peer]
+                        PublicKey = ${cfg.publicKey}
+                        Endpoint = ${cfg.endpoint}
+                        AllowedIPs = 0.0.0.0/0, ::/0
+                        PersistentKeepalive = 25
+                    """.trimIndent()
+                    val parsed = Config.parse(ByteArrayInputStream(wgText.toByteArray()))
+                    wgBackend.setState(tunnel, Tunnel.State.UP, parsed)
+                    Result.success(cfg)
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+            }
+            vpnConnecting = false
+            res.onSuccess {
+                vpnConnected = true
+                vpnIpText = it.clientAddress.substringBefore("/")
+                vpnStatusMessage = "Tunnel chiffré actif via ${it.region}"
+            }.onFailure {
+                vpnConnected = false
+                vpnStatusMessage = "Erreur tunnel : ${it.message}"
+            }
+        }
+    }
+
+    val vpnPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val cfg = pendingWgConfig
+        pendingWgConfig = null
+        if (result.resultCode == android.app.Activity.RESULT_OK && cfg != null) {
+            connectTunnelWithConfig(cfg)
+        } else {
+            vpnConnecting = false
+            vpnStatusMessage = "Autorisation VPN annulée."
+        }
+    }
+
+    // Synchro initiale TonssBase + régions VPN
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            vpnRegions = TakkitBackend.fetchVpnRegions()
+            if (vpnRegions.isNotEmpty() && !vpnRegions.contains(selectedRegion)) {
+                selectedRegion = vpnRegions.first()
+            }
+            val (ok, count, sub) = TakkitBackend.syncWithCloud(
+                context = context,
+                email = savedEmail,
+                scannedCount = scannedCount,
+                threatsFound = alerts.size,
+                strictFirewall = strictFirewall,
+                backgroundMode = backgroundProtection
+            )
+            cloudSynced = ok
+            if (count > 0) signatureCount = count
+            if (sub != null) {
+                subscription = sub
+                prefs.edit()
+                    .putString("plan", sub.plan ?: "trial")
+                    .putInt("days_remaining", sub.daysRemaining)
+                    .apply()
+            }
+        }
+    }
+
+    fun startScan(fullScan: Boolean) {
+        if (isScanning) return
+        scope.launch {
+            isScanning = true
+            scanProgress = 5
+            scanStatusLabel = "Initialisation..."
+            val (total, found) = withContext(Dispatchers.IO) {
+                TakkitBackend.runDeviceScan(context, fullScan, savedEmail) { pct, msg ->
+                    scanProgress = pct
+                    scanStatusLabel = msg
+                }
+            }
+            scannedCount = total
+            alerts = found
+            lastScanLabel = if (found.isEmpty()) "Propre ($total éléments)" else "${found.size} alerte(s)"
+            isScanning = false
+        }
+    }
+
+    Scaffold(
+        containerColor = TakkitColors.BgCanvas,
+        bottomBar = {
+            NavigationBar(
+                containerColor = TakkitColors.CardSurface,
+                tonalElevation = 0.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(width = 1.dp, color = TakkitColors.BorderSubtle)
+            ) {
+                TakkitNavTab.entries.forEach { tab ->
+                    val selected = activeTab == tab
+                    val icon = when (tab) {
+                        TakkitNavTab.ACCUEIL -> Icons.Rounded.Home
+                        TakkitNavTab.PROTECTIONS -> Icons.Rounded.Shield
+                        TakkitNavTab.VPN -> Icons.Rounded.VpnLock
+                        TakkitNavTab.OUTILS -> Icons.Rounded.Build
+                        TakkitNavTab.COMPTE -> Icons.Rounded.Person
+                    }
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { activeTab = tab },
+                        icon = {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = tab.label,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = tab.label,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = TakkitColors.AccentRedBright,
+                            selectedTextColor = TakkitColors.AccentRedBright,
+                            unselectedIconColor = TakkitColors.TextSecondary,
+                            unselectedTextColor = TakkitColors.TextSecondary,
+                            indicatorColor = TakkitColors.AccentRed.copy(alpha = 0.16f)
+                        )
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF141122), TakkitColors.BgCanvas, TakkitColors.BgCanvas)
+                    )
+                )
+                .padding(innerPadding)
+        ) {
+            when (activeTab) {
+                TakkitNavTab.ACCUEIL -> AccueilScreen(
+                    isProtected = alerts.isEmpty(),
+                    alertsCount = alerts.size,
+                    subscription = subscription,
+                    isScanning = isScanning,
+                    scanProgress = scanProgress,
+                    scanStatusLabel = scanStatusLabel,
+                    lastScanLabel = lastScanLabel,
+                    scannedCount = scannedCount,
+                    strictFirewall = strictFirewall,
+                    backgroundProtection = backgroundProtection,
+                    scanFrequency = scanFrequency,
+                    onOpenAssistant = { showAssistant = true },
+                    onStartQuickScan = { startScan(fullScan = false) },
+                    onToggleFirewall = {
+                        strictFirewall = it
+                        prefs.edit().putBoolean("strict_firewall", it).apply()
+                    },
+                    onToggleBackground = {
+                        backgroundProtection = it
+                        prefs.edit().putBoolean("bg_protection", it).apply()
+                    },
+                    onSelectFrequency = {
+                        scanFrequency = it
+                        prefs.edit().putString("scan_freq", it).apply()
+                    }
+                )
+
+                TakkitNavTab.PROTECTIONS -> ProtectionsScreen(
+                    subTab = protectionSubTab,
+                    onSelectSubTab = {
+                        protectionSubTab = it
+                        if (it == ProtectionSubTab.CONFIDENTIALITE && privacyApps.isEmpty() && !privacyLoading) {
+                            scope.launch {
+                                privacyLoading = true
+                                privacyApps = withContext(Dispatchers.IO) {
+                                    TakkitBackend.auditPrivacyApps(context)
+                                }
+                                privacyLoading = false
                             }
-                            resolveBridgeCall(callId, true, "true")
                         }
-                        "audit_privacy_items" -> {
-                            resolveBridgeCall(callId, true, auditPrivacyItemsJson())
-                        }
-                        "clear_privacy_cache" -> {
-                            val target = args.optString("targetPath", "")
-                            val cleared = clearDirectoryFiles(File(target))
-                            resolveBridgeCall(callId, true, cleared.toString())
-                        }
-                        "inspect_system_trash" -> {
-                            val cacheBytes = dirSize(cacheDir) + (externalCacheDir?.let { dirSize(it) } ?: 0L)
-                            val count = countFiles(cacheDir) + (externalCacheDir?.let { countFiles(it) } ?: 0)
-                            val res = JSONObject().apply {
-                                put("size_bytes", cacheBytes)
-                                put("size_human", formatBytes(cacheBytes))
-                                put("item_count", count)
-                                put("path", cacheDir.absolutePath)
-                            }.toString()
-                            resolveBridgeCall(callId, true, res)
-                        }
-                        "empty_system_trash" -> {
-                            val deleted = clearDirectoryFiles(cacheDir) +
-                                (externalCacheDir?.let { clearDirectoryFiles(it) } ?: 0)
-                            resolveBridgeCall(callId, true, deleted.toString())
-                        }
-                        "get_system_telescope" -> {
-                            resolveBridgeCall(callId, true, getSystemTelescopeJson())
-                        }
-                        "shred_file" -> {
-                            val filePath = args.optString("filePath", "")
-                            val target = File(filePath)
-                            if (target.exists() && target.isFile) {
-                                shredFile(target)
-                                resolveBridgeCall(callId, true, JSONObject.quote(target.name))
-                            } else {
-                                resolveBridgeCall(callId, false, JSONObject.quote("Fichier introuvable."))
+                    },
+                    isScanning = isScanning,
+                    alerts = alerts,
+                    quarantineItems = quarantineItems,
+                    strictFirewall = strictFirewall,
+                    privacyApps = privacyApps,
+                    privacyLoading = privacyLoading,
+                    onQuickScan = { startScan(fullScan = false) },
+                    onFullScan = { startScan(fullScan = true) },
+                    onQuarantineAlert = { alert ->
+                        alert.path?.let { p ->
+                            scope.launch {
+                                withContext(Dispatchers.IO) { TakkitBackend.quarantineFile(context, p) }
+                                alerts = alerts.filterNot { it.id == alert.id }
+                                quarantineItems = TakkitBackend.listQuarantine(context)
                             }
                         }
-                        "list_optimization_items" -> {
-                            resolveBridgeCall(callId, true, listOptimizationItemsJson())
+                    },
+                    onRestoreQuarantine = { item ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) { TakkitBackend.restoreQuarantine(context, item) }
+                            quarantineItems = TakkitBackend.listQuarantine(context)
                         }
-                        "toggle_launch_agent" -> {
-                            val label = args.optString("label", "")
-                            val enabled = args.optBoolean("enabled", false)
-                            val item = JSONObject().apply {
-                                put("label", label)
-                                put("path", label)
-                                put("enabled", enabled)
-                                put("scope", "Android")
-                            }.toString()
-                            resolveBridgeCall(callId, true, item)
+                    },
+                    onDeleteQuarantine = { item ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) { TakkitBackend.deleteQuarantine(context, item) }
+                            quarantineItems = TakkitBackend.listQuarantine(context)
                         }
-                        "quit_process", "set_background_mode", "set_tray_visible", "open_main_window" -> {
-                            resolveBridgeCall(callId, true, "true")
-                        }
-                        "list_running_cleanup_apps" -> {
-                            resolveBridgeCall(callId, true, "[]")
-                        }
-                        "run_maintenance_task" -> {
-                            val taskId = args.optString("taskId", "")
-                            val msg = when (taskId) {
-                                "dns_flush" -> "Cache DNS Android rafraîchi."
-                                "disk_info" -> "Stockage vérifié (${formatBytes(freeStorageBytes())} libres)."
-                                else -> "Maintenance exécutée avec succès."
+                    },
+                    onToggleFirewall = {
+                        strictFirewall = it
+                        prefs.edit().putBoolean("strict_firewall", it).apply()
+                    },
+                    onRefreshPrivacy = {
+                        scope.launch {
+                            privacyLoading = true
+                            privacyApps = withContext(Dispatchers.IO) {
+                                TakkitBackend.auditPrivacyApps(context)
                             }
-                            resolveBridgeCall(callId, true, JSONObject.quote(msg))
+                            privacyLoading = false
                         }
-                        "get_tray_system_stats" -> {
-                            resolveBridgeCall(callId, true, getSystemStatsJson())
+                    },
+                    onOpenAppSettings = { pkg ->
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:$pkg")
+                        )
+                        context.startActivity(intent)
+                    }
+                )
+
+                TakkitNavTab.VPN -> VpnScreen(
+                    regions = vpnRegions,
+                    selectedRegion = selectedRegion,
+                    onSelectRegion = { selectedRegion = it },
+                    killSwitch = killSwitch,
+                    onToggleKillSwitch = { killSwitch = it },
+                    vpnConnected = vpnConnected,
+                    vpnConnecting = vpnConnecting,
+                    vpnIpText = vpnIpText,
+                    statusMessage = vpnStatusMessage,
+                    onToggleVpn = {
+                        if (vpnConnected) {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    wgTunnel?.let { wgBackend.setState(it, Tunnel.State.DOWN, null) }
+                                }
+                                vpnConnected = false
+                                vpnIpText = "Adresse locale visible"
+                                vpnStatusMessage = "VPN déconnecté."
+                            }
+                        } else {
+                            val email = savedEmail
+                            if (email.isNullOrBlank()) {
+                                vpnStatusMessage = "Connectez votre compte Mensuel ou Annuel dans l'onglet Compte."
+                                return@VpnScreen
+                            }
+                            scope.launch {
+                                vpnConnecting = true
+                                vpnStatusMessage = "Récupération de la configuration WireGuard..."
+                                val cfgRes = withContext(Dispatchers.IO) {
+                                    TakkitBackend.fetchVpnConfig(email, selectedRegion, killSwitch)
+                                }
+                                cfgRes.onSuccess { cfg ->
+                                    val prepare = VpnService.prepare(context)
+                                    if (prepare != null) {
+                                        pendingWgConfig = cfg
+                                        vpnPermissionLauncher.launch(prepare)
+                                    } else {
+                                        connectTunnelWithConfig(cfg)
+                                    }
+                                }.onFailure { err ->
+                                    vpnConnecting = false
+                                    vpnStatusMessage = err.message
+                                }
+                            }
                         }
-                        "check_link_safety" -> {
-                            val url = args.optString("url", "")
-                            resolveBridgeCall(callId, true, checkLinkSafetyJson(url))
+                    }
+                )
+
+                TakkitNavTab.OUTILS -> OutilsScreen(
+                    storageStats = storageStats,
+                    signatureCount = signatureCount,
+                    cloudSynced = cloudSynced,
+                    message = toolsMessage,
+                    onCleanCache = {
+                        scope.launch {
+                            val count = withContext(Dispatchers.IO) { TakkitBackend.clearCache(context) }
+                            storageStats = TakkitBackend.getStorageStats(context)
+                            toolsMessage = "$count élément(s) temporaire(s) nettoyé(s)."
                         }
-                        "get_firewall_status" -> {
-                            resolveBridgeCall(callId, true, firewallStatusJson())
-                        }
-                        "set_strict_firewall" -> {
-                            strictFirewallActive = args.optBoolean("enabled", true)
-                            resolveBridgeCall(callId, true, firewallStatusJson())
-                        }
-                        "get_vpn_status" -> {
-                            resolveBridgeCall(
-                                callId,
-                                true,
-                                buildVpnStatusJson(
-                                    if (vpnConnected) "Tunnel WireGuard actif" else "VPN déconnecté"
+                    },
+                    onCheckUpdates = {
+                        scope.launch {
+                            toolsMessage = "Vérification en cours..."
+                            val (ok, count, _) = withContext(Dispatchers.IO) {
+                                TakkitBackend.syncWithCloud(
+                                    context,
+                                    savedEmail,
+                                    scannedCount,
+                                    alerts.size,
+                                    strictFirewall,
+                                    backgroundProtection
                                 )
+                            }
+                            cloudSynced = ok
+                            if (count > 0) signatureCount = count
+                            toolsMessage = if (ok) {
+                                "Base virus à jour ($signatureCount signatures) · Takkit v1.0.0"
+                            } else {
+                                "Impossible de joindre TonssProtect Cloud."
+                            }
+                        }
+                    }
+                )
+
+                TakkitNavTab.COMPTE -> CompteScreen(
+                    subscription = subscription,
+                    deviceId = TakkitBackend.getDeviceId(context),
+                    cloudSynced = cloudSynced,
+                    onAuthSuccess = { sub ->
+                        savedEmail = sub.email
+                        subscription = sub
+                        prefs.edit()
+                            .putString("email", sub.email)
+                            .putString("plan", sub.plan ?: "trial")
+                            .putInt("days_remaining", sub.daysRemaining)
+                            .apply()
+                    },
+                    onLogout = {
+                        savedEmail = null
+                        subscription = SubscriptionState(active = true, plan = "trial", daysRemaining = 7, email = null)
+                        prefs.edit().remove("email").putString("plan", "trial").putInt("days_remaining", 7).apply()
+                    }
+                )
+            }
+        }
+    }
+
+    if (showAssistant) {
+        AlertDialog(
+            onDismissRequest = { showAssistant = false },
+            containerColor = TakkitColors.CardElevated,
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = TakkitColors.Cyan)
+                    Text("Assistant Takkit", color = TakkitColors.TextPrimary, fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (alerts.isEmpty()) {
+                            "Votre appareil est protégé. Le pare-feu strict et la détection locale sont actifs."
+                        } else {
+                            "${alerts.size} élément(s) nécessitent votre attention dans l'onglet Protections."
+                        },
+                        color = TakkitColors.TextSecondary,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = "Conseil : activez le VPN WireGuard avant de vous connecter à un Wi-Fi public.",
+                        color = TakkitColors.Cyan,
+                        fontSize = 12.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAssistant = false }) {
+                    Text("Compris", color = TakkitColors.AccentRedBright)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun GlassCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(TakkitColors.CardSurface)
+            .border(1.dp, TakkitColors.BorderSubtle, RoundedCornerShape(18.dp))
+            .padding(16.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun AccueilScreen(
+    isProtected: Boolean,
+    alertsCount: Int,
+    subscription: SubscriptionState,
+    isScanning: Boolean,
+    scanProgress: Int,
+    scanStatusLabel: String,
+    lastScanLabel: String,
+    scannedCount: Int,
+    strictFirewall: Boolean,
+    backgroundProtection: Boolean,
+    scanFrequency: String,
+    onOpenAssistant: () -> Unit,
+    onStartQuickScan: () -> Unit,
+    onToggleFirewall: (Boolean) -> Unit,
+    onToggleBackground: (Boolean) -> Unit,
+    onSelectFrequency: (String) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Header avec logo Takkit, badges et bouton Assistant
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.mipmap.ic_launcher),
+                        contentDescription = "Logo Takkit",
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                    )
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Takkit",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TakkitColors.TextPrimary,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = TakkitBackend.TAKKIT_VERSION,
+                                fontSize = 11.sp,
+                                color = TakkitColors.TextMuted,
+                                maxLines = 1
                             )
                         }
-                        "set_vpn_enabled" -> {
-                            val enabled = args.optBoolean("enabled", false)
-                            if (!enabled) {
-                                resolveBridgeCall(callId, true, stopWireGuardTunnel())
-                                return@launch
-                            }
-                            val endpoint = args.optString("endpoint", "203.161.47.52:51820")
-                            val serverPub = args.optString("publicKey", "")
-                            val clientPriv = args.optString("privateKey", "")
-                            val clientAddr = args.optString("clientAddress", "10.8.0.2/32")
-                            val dns = args.optString("dns", "1.1.1.1, 9.9.9.9")
-                            vpnEndpoint = endpoint
-
-                            if (serverPub.isBlank() || clientPriv.isBlank()) {
-                                resolveBridgeCall(
-                                    callId,
-                                    false,
-                                    JSONObject.quote("Clés WireGuard manquantes pour activer le VPN.")
-                                )
-                                return@launch
-                            }
-
-                            val wgConfig = """
-                                [Interface]
-                                PrivateKey = $clientPriv
-                                Address = $clientAddr
-                                DNS = $dns
-
-                                [Peer]
-                                PublicKey = $serverPub
-                                Endpoint = $endpoint
-                                AllowedIPs = 0.0.0.0/0, ::/0
-                                PersistentKeepalive = 25
-                            """.trimIndent()
-
-                            val prepareIntent = VpnService.prepare(this@MainActivity)
-                            if (prepareIntent != null) {
-                                pendingVpnCallId = callId
-                                pendingVpnConfig = wgConfig
-                                runOnUiThread { vpnConsentLauncher.launch(prepareIntent) }
-                            } else {
-                                val res = startWireGuardTunnel(wgConfig)
-                                resolveBridgeCall(callId, res.first, res.second)
-                            }
-                        }
-                        "open_full_disk_access_settings" -> {
-                            runOnUiThread {
-                                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                    Intent(
-                                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                        Uri.parse("package:$packageName")
-                                    )
-                                } else {
-                                    Intent(
-                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.parse("package:$packageName")
-                                    )
-                                }
-                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                startActivity(intent)
-                            }
-                            resolveBridgeCall(callId, true, "true")
-                        }
-                        else -> {
-                            resolveBridgeCall(callId, true, "null")
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(top = 3.dp)
+                        ) {
+                            StatusPill(
+                                text = if (isProtected) "Protégé" else "$alertsCount alerte(s)",
+                                color = if (isProtected) TakkitColors.Emerald else TakkitColors.AccentRedBright
+                            )
+                            StatusPill(
+                                text = subscription.badgeLabel(),
+                                color = if (subscription.active) TakkitColors.Amber else TakkitColors.AccentRedBright
+                            )
                         }
                     }
-                } catch (e: Exception) {
-                    resolveBridgeCall(callId, false, JSONObject.quote(e.message ?: "Erreur interne"))
+                }
+
+                OutlinedButton(
+                    onClick = onOpenAssistant,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, TakkitColors.BorderSubtle),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = TakkitColors.Cyan,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Assistant",
+                        color = TakkitColors.TextPrimary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+
+        // Carte centrale d'analyse
+        item {
+            GlassCard {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val ringColor = if (isProtected) TakkitColors.Emerald else TakkitColors.AccentRedBright
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(84.dp)
+                            .clip(CircleShape)
+                            .background(ringColor.copy(alpha = 0.14f))
+                            .border(2.dp, ringColor.copy(alpha = 0.6f), CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = if (isProtected) Icons.Rounded.VerifiedUser else Icons.Rounded.GppBad,
+                            contentDescription = null,
+                            tint = ringColor,
+                            modifier = Modifier.size(40.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Text(
+                        text = if (isProtected) "Votre appareil est protégé" else "Menace(s) détectée(s)",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TakkitColors.TextPrimary,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(Modifier.height(4.dp))
+
+                    Text(
+                        text = "Dernier scan : $lastScanLabel · Analysés : $scannedCount",
+                        fontSize = 12.sp,
+                        color = TakkitColors.TextSecondary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    if (isScanning) {
+                        Spacer(Modifier.height(12.dp))
+                        LinearProgressIndicator(
+                            progress = { (scanProgress / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = TakkitColors.AccentRed,
+                            trackColor = Color(0xFF232836)
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "$scanProgress% · $scanStatusLabel",
+                            fontSize = 11.sp,
+                            color = TakkitColors.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    Button(
+                        onClick = onStartQuickScan,
+                        enabled = !isScanning,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = TakkitColors.AccentRed,
+                            disabledContainerColor = TakkitColors.AccentRed.copy(alpha = 0.5f)
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text(
+                            text = if (isScanning) "Analyse en cours..." else "Lancer une analyse rapide",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
+        // Raccourcis interrupteurs & Fréquence d'analyse (Row équilibré sans débordement)
+        item {
+            GlassCard {
+                ToggleSettingRow(
+                    title = "Pare-feu strict & Anti-pistage",
+                    subtitle = "Bloque les traceurs publicitaires et domaines malveillants",
+                    checked = strictFirewall,
+                    onCheckedChange = onToggleFirewall
+                )
+
+                HorizontalDivider(color = TakkitColors.BorderSubtle, modifier = Modifier.padding(vertical = 10.dp))
+
+                ToggleSettingRow(
+                    title = "Protection en arrière-plan",
+                    subtitle = "Surveille les APK et fichiers téléchargés en continu",
+                    checked = backgroundProtection,
+                    onCheckedChange = onToggleBackground
+                )
+
+                HorizontalDivider(color = TakkitColors.BorderSubtle, modifier = Modifier.padding(vertical = 10.dp))
+
+                Text(
+                    text = "Analyse automatique : $scanFrequency",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TakkitColors.TextPrimary
+                )
+                Spacer(Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("Quotidien", "Hebdomadaire", "Manuel").forEach { option ->
+                        val active = scanFrequency == option
+                        OutlinedButton(
+                            onClick = { onSelectFrequency(option) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (active) TakkitColors.AccentRed else TakkitColors.BorderSubtle
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (active) TakkitColors.AccentRed.copy(alpha = 0.18f) else Color.Transparent,
+                                contentColor = if (active) Color.White else TakkitColors.TextSecondary
+                            ),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Text(
+                                text = option,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+}
 
-    private fun getQuickScanPathsJson(): String {
-        val ext = Environment.getExternalStorageDirectory()
-        val candidates = listOf(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM),
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-            File(ext, "Android/media/com.whatsapp/WhatsApp/Media"),
-            File(ext, "Telegram"),
-            filesDir
+@Composable
+private fun ProtectionsScreen(
+    subTab: ProtectionSubTab,
+    onSelectSubTab: (ProtectionSubTab) -> Unit,
+    isScanning: Boolean,
+    alerts: List<ScanAlert>,
+    quarantineItems: List<QuarantineEntry>,
+    strictFirewall: Boolean,
+    privacyApps: List<PrivacyAppAudit>,
+    privacyLoading: Boolean,
+    onQuickScan: () -> Unit,
+    onFullScan: () -> Unit,
+    onQuarantineAlert: (ScanAlert) -> Unit,
+    onRestoreQuarantine: (QuarantineEntry) -> Unit,
+    onDeleteQuarantine: (QuarantineEntry) -> Unit,
+    onToggleFirewall: (Boolean) -> Unit,
+    onRefreshPrivacy: () -> Unit,
+    onOpenAppSettings: (String) -> Unit
+) {
+    var urlInput by remember { mutableStateOf("") }
+    var urlResult by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Text(
+            text = "Protections & Sécurité",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = TakkitColors.TextPrimary
         )
-        val arr = JSONArray()
-        candidates.filter { it.exists() }.forEach { arr.put(it.absolutePath) }
-        return arr.toString()
-    }
+        Spacer(Modifier.height(10.dp))
 
-    private fun scanDirectoryJson(dirPath: String): String {
-        val root = File(dirPath)
-        val arr = JSONArray()
-        if (!root.exists()) return arr.toString()
-
-        val suspiciousExts = setOf("apk", "dex", "sh", "exe", "bat", "vbs", "jar", "scr", "cmd")
-        var count = 0
-        val files = if (root.isFile) sequenceOf(root) else root.walkTopDown().filter { it.isFile }
-
-        for (file in files) {
-            if (count >= 350) break
-            if (file.length() > 30L * 1024L * 1024L) continue
-            count++
-
-            val sha = sha256(file)
-            val ext = file.extension.lowercase()
-            val nameLower = file.name.lowercase()
-            var localSuspicious = false
-            var localReason: String? = null
-
-            val head = readHeadString(file, 2048)
-            if (head.contains("EICAR-STANDARD-ANTIVIRUS-TEST-FILE")) {
-                localSuspicious = true
-                localReason = "Signature EICAR détectée localement"
-            } else if (suspiciousExts.contains(ext) && (nameLower.contains("crack") || nameLower.contains("payload") || nameLower.contains("trojan") || nameLower.contains("mod"))) {
-                localSuspicious = true
-                localReason = "Fichier exécutable/APK suspect (.$ext)"
+        // Sous-onglets équilibrés sur 1 ligne
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ProtectionSubTab.entries.forEach { item ->
+                val active = subTab == item
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) TakkitColors.AccentRed else TakkitColors.CardSurface)
+                        .border(1.dp, TakkitColors.BorderSubtle, RoundedCornerShape(10.dp))
+                        .clickable { onSelectSubTab(item) }
+                        .padding(vertical = 8.dp, horizontal = 4.dp)
+                ) {
+                    Text(
+                        text = item.label,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (active) Color.White else TakkitColors.TextSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-
-            arr.put(JSONObject().apply {
-                put("path", file.absolutePath)
-                put("name", file.name)
-                put("size_bytes", file.length())
-                put("sha256", sha)
-                put("local_suspicious", localSuspicious)
-                put("local_reason", localReason)
-            })
         }
-        return arr.toString()
-    }
 
-    private fun quarantineFileJson(filePath: String): String {
-        val src = File(filePath)
-        val qDir = File(filesDir, "takkit_quarantine").apply { mkdirs() }
-        val dst = File(qDir, "${System.currentTimeMillis()}_${src.name}")
-        if (src.exists()) {
-            src.copyTo(dst, overwrite = true)
-            src.delete()
-        }
-        return JSONObject().apply {
-            put("original_path", filePath)
-            put("quarantine_path", dst.absolutePath)
-            put("file_name", src.name)
-        }.toString()
-    }
+        Spacer(Modifier.height(14.dp))
 
-    private fun restoreQuarantinedFile(qPath: String, origPath: String) {
-        val qFile = File(qPath)
-        val dst = File(origPath)
-        dst.parentFile?.mkdirs()
-        if (qFile.exists()) {
-            qFile.copyTo(dst, overwrite = true)
-            qFile.delete()
-        }
-    }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            when (subTab) {
+                ProtectionSubTab.MENACES -> {
+                    item {
+                        GlassCard {
+                            Text(
+                                text = "Analyse des APK et fichiers",
+                                fontWeight = FontWeight.Bold,
+                                color = TakkitColors.TextPrimary,
+                                fontSize = 15.sp
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Vérifie les applications installées, Téléchargements, Documents, WhatsApp et Telegram.",
+                                color = TakkitColors.TextSecondary,
+                                fontSize = 12.sp
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = onQuickScan,
+                                    enabled = !isScanning,
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = TakkitColors.AccentRed),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Scan rapide", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                                }
+                                OutlinedButton(
+                                    onClick = onFullScan,
+                                    enabled = !isScanning,
+                                    modifier = Modifier.weight(1f),
+                                    border = BorderStroke(1.dp, TakkitColors.BorderSubtle),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Scan complet", fontSize = 12.sp, color = TakkitColors.TextPrimary, maxLines = 1, softWrap = false)
+                                }
+                            }
+                        }
+                    }
 
-    private fun listInstalledAppsJson(): String {
-        val pm = packageManager
-        val pkgs = pm.getInstalledApplications(PackageManager.GET_META_DATA)
-        val arr = JSONArray()
-        for (app in pkgs) {
-            if ((app.flags and ApplicationInfo.FLAG_SYSTEM) != 0) continue
-            val label = pm.getApplicationLabel(app).toString()
-            val srcFile = File(app.sourceDir)
-            val sizeBytes = if (srcFile.exists()) srcFile.length() else 0L
-            val version = try {
-                pm.getPackageInfo(app.packageName, 0).versionName ?: "1.0"
-            } catch (_: Exception) {
-                "1.0"
+                    if (alerts.isEmpty()) {
+                        item {
+                            GlassCard {
+                                Text(
+                                    text = "Aucune menace détectée pour le moment.",
+                                    color = TakkitColors.Emerald,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    } else {
+                        items(alerts, key = { it.id }) { alert ->
+                            GlassCard {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(alert.title, color = TakkitColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text(alert.detail, color = TakkitColors.TextSecondary, fontSize = 12.sp)
+                                    }
+                                    if (alert.path != null) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Button(
+                                            onClick = { onQuarantineAlert(alert) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = TakkitColors.AccentRed),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Text("Isoler", fontSize = 12.sp, maxLines = 1)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                ProtectionSubTab.QUARANTAINE -> {
+                    if (quarantineItems.isEmpty()) {
+                        item {
+                            GlassCard {
+                                Text(
+                                    text = "Quarantaine vide",
+                                    fontWeight = FontWeight.Bold,
+                                    color = TakkitColors.TextPrimary,
+                                    fontSize = 14.sp
+                                )
+                                Text(
+                                    text = "Les fichiers suspects isolés apparaîtront ici.",
+                                    color = TakkitColors.TextSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    } else {
+                        items(quarantineItems, key = { it.quarantinePath }) { item ->
+                            GlassCard {
+                                Text(item.fileName, fontWeight = FontWeight.Bold, color = TakkitColors.TextPrimary, fontSize = 14.sp)
+                                Text("${item.sizeHuman} · ${item.originalPath}", color = TakkitColors.TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = { onRestoreQuarantine(item) },
+                                        modifier = Modifier.weight(1f),
+                                        border = BorderStroke(1.dp, TakkitColors.BorderSubtle)
+                                    ) {
+                                        Text("Restaurer", fontSize = 12.sp, color = TakkitColors.TextPrimary, maxLines = 1)
+                                    }
+                                    Button(
+                                        onClick = { onDeleteQuarantine(item) },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = TakkitColors.AccentRed)
+                                    ) {
+                                        Text("Supprimer", fontSize = 12.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                ProtectionSubTab.PARE_FEU -> {
+                    item {
+                        GlassCard {
+                            ToggleSettingRow(
+                                title = "Pare-feu strict & Anti-pistage",
+                                subtitle = "Bloque les traceurs publicitaires et domaines malveillants",
+                                checked = strictFirewall,
+                                onCheckedChange = onToggleFirewall
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = "Vérificateur de lien suspect",
+                                fontWeight = FontWeight.SemiBold,
+                                color = TakkitColors.TextPrimary,
+                                fontSize = 13.sp
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = urlInput,
+                                onValueChange = { urlInput = it },
+                                placeholder = { Text("https://exemple.com", fontSize = 13.sp) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                onClick = { urlResult = TakkitBackend.checkLinkSafety(urlInput) },
+                                colors = ButtonDefaults.buttonColors(containerColor = TakkitColors.AccentRed),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Analyser le lien", fontSize = 13.sp)
+                            }
+                            urlResult?.let { (safe, msg) ->
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = msg,
+                                    color = if (safe) TakkitColors.Emerald else TakkitColors.AccentRedBright,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                ProtectionSubTab.CONFIDENTIALITE -> {
+                    item {
+                        GlassCard {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Audit des permissions sensibles", fontWeight = FontWeight.Bold, color = TakkitColors.TextPrimary, fontSize = 14.sp)
+                                    Text("Caméra, Micro, Localisation, Contacts, SMS", color = TakkitColors.TextSecondary, fontSize = 12.sp)
+                                }
+                                IconButton(onClick = onRefreshPrivacy) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = "Actualiser", tint = TakkitColors.Cyan)
+                                }
+                            }
+                        }
+                    }
+                    if (privacyLoading) {
+                        item {
+                            Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = TakkitColors.AccentRed)
+                            }
+                        }
+                    } else {
+                        items(privacyApps, key = { it.packageName }) { app ->
+                            GlassCard {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(app.appName, fontWeight = FontWeight.Bold, color = TakkitColors.TextPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            text = app.permissions.joinToString(" · "),
+                                            color = TakkitColors.Amber,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                    TextButton(onClick = { onOpenAppSettings(app.packageName) }) {
+                                        Text("Gérer", color = TakkitColors.Cyan, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
-            arr.put(JSONObject().apply {
-                put("name", label)
-                put("path", app.packageName)
-                put("size_bytes", sizeBytes)
-                put("size_human", formatBytes(sizeBytes))
-                put("version", version)
-            })
         }
-        return arr.toString()
     }
+}
 
-    private fun auditPrivacyItemsJson(): String {
-        val arr = JSONArray()
-        val items = listOf(
-            Triple("Cache interne Takkit", cacheDir, "Fichiers temporaires d'analyse"),
-            Triple("Cache externe", externalCacheDir ?: cacheDir, "Données temporaires en cache")
-        )
-        for ((title, dir, desc) in items) {
-            val sz = dirSize(dir)
-            arr.put(JSONObject().apply {
-                put("name", title)
-                put("path", dir.absolutePath)
-                put("size_bytes", sz)
-                put("size_human", formatBytes(sz))
-                put("category", desc)
-            })
-        }
-        return arr.toString()
-    }
+@Composable
+private fun VpnScreen(
+    regions: List<String>,
+    selectedRegion: String,
+    onSelectRegion: (String) -> Unit,
+    killSwitch: Boolean,
+    onToggleKillSwitch: (Boolean) -> Unit,
+    vpnConnected: Boolean,
+    vpnConnecting: Boolean,
+    vpnIpText: String,
+    statusMessage: String?,
+    onToggleVpn: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
 
-    private fun getSystemTelescopeJson(): String {
-        val dirs = listOf(
-            "Téléchargements" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "Documents" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-            "Photos (DCIM)" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM),
-            "Vidéos" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-            "Musique" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-        )
-        val foldersArr = JSONArray()
-        var total = 0L
-        for ((name, d) in dirs) {
-            val sz = if (d.exists()) dirSize(d) else 0L
-            total += sz
-            foldersArr.put(JSONObject().apply {
-                put("name", name)
-                put("path", d.absolutePath)
-                put("size_bytes", sz)
-                put("size_human", formatBytes(sz))
-            })
-        }
-        return JSONObject().apply {
-            put("total_bytes", total)
-            put("total_human", formatBytes(total))
-            put("folders", foldersArr)
-            put("largest_files", JSONArray())
-        }.toString()
-    }
-
-    private fun listOptimizationItemsJson(): String {
-        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val memInfo = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(memInfo)
-        val procs = JSONArray()
-        procs.put(JSONObject().apply {
-            put("pid", android.os.Process.myPid())
-            put("name", "Takkit Protection Engine")
-            put("cpu", "1.2%")
-            put("mem", "${formatBytes(memInfo.availMem)} libres")
-        })
-        return JSONObject().apply {
-            put("launch_agents", JSONArray())
-            put("processes", procs)
-        }.toString()
-    }
-
-    private fun getSystemStatsJson(): String {
-        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val memInfo = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(memInfo)
-        val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        val bat = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        return JSONObject().apply {
-            put("disk_free", formatBytes(freeStorageBytes()))
-            put("ram_free", formatBytes(memInfo.availMem))
-            put("cpu_load", "Actif")
-            put("battery", if (bat in 0..100) "$bat%" else "Secteur")
-            put("wifi_name", if (vpnConnected) "Takkit VPN" else "Réseau mobile/Wi-Fi")
-            put("wifi_up", "0 ko/s")
-            put("wifi_down", "0 ko/s")
-            put("connected_devices", JSONArray())
-        }.toString()
-    }
-
-    private fun checkLinkSafetyJson(rawUrl: String): String {
-        val lower = rawUrl.lowercase().trim()
-        val suspicious = lower.startsWith("http://") ||
-            lower.contains("phish") ||
-            lower.contains("free-gift") ||
-            lower.contains("login-verify") ||
-            lower.endsWith(".tk") ||
-            lower.endsWith(".ru")
-        return JSONObject().apply {
-            put("safe", !suspicious)
-            put("risk", if (suspicious) "Élevé" else "Sûr")
-            put(
-                "reason",
-                if (suspicious) "Lien potentiellement non sécurisé ou suspect détecté."
-                else "Aucune menace connue détectée sur ce lien."
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "VPN sécurisé Takkit",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TakkitColors.TextPrimary
+                )
+                StatusPill(
+                    text = if (vpnConnected) "Connecté" else "Déconnecté",
+                    color = if (vpnConnected) TakkitColors.Emerald else TakkitColors.TextSecondary
+                )
+            }
+            Text(
+                text = "Tunnel WireGuard natif chiffré pour protéger votre trafic sur tous les réseaux Wi-Fi et mobiles.",
+                color = TakkitColors.TextSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
             )
-        }.toString()
-    }
+        }
 
-    private fun firewallStatusJson(): String {
-        return JSONObject().apply {
-            put("strict_active", strictFirewallActive)
-            put("system_firewall_on", strictFirewallActive)
-            put("stealth_mode_on", strictFirewallActive)
-            put("blocked_categories", JSONArray(listOf("Trackers publicitaires", "Sites de phishing", "Connexions non chiffrées")))
-            put(
-                "status_message",
-                if (strictFirewallActive) "Pare-feu strict et anti-pistage actifs sur Android."
-                else "Pare-feu strict désactivé."
+        item {
+            GlassCard {
+                Text(
+                    text = "SERVEUR DE SORTIE",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TakkitColors.TextMuted
+                )
+                Spacer(Modifier.height(8.dp))
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, TakkitColors.BorderSubtle)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(selectedRegion, color = TakkitColors.TextPrimary, fontSize = 14.sp)
+                            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, tint = TakkitColors.TextSecondary)
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        modifier = Modifier.background(TakkitColors.CardElevated)
+                    ) {
+                        regions.forEach { region ->
+                            DropdownMenuItem(
+                                text = { Text(region, color = TakkitColors.TextPrimary) },
+                                onClick = {
+                                    onSelectRegion(region)
+                                    menuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = TakkitColors.BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+
+                ToggleSettingRow(
+                    title = "Kill Switch automatique",
+                    subtitle = "Coupe le trafic si le tunnel sécurisé s'interrompt",
+                    checked = killSwitch,
+                    onCheckedChange = onToggleKillSwitch
+                )
+            }
+        }
+
+        item {
+            GlassCard {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    val btnColor = if (vpnConnected) TakkitColors.AccentRed else TakkitColors.Emerald
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(144.dp)
+                            .clip(CircleShape)
+                            .background(btnColor.copy(alpha = 0.14f))
+                            .border(2.dp, btnColor, CircleShape)
+                            .clickable(enabled = !vpnConnecting) { onToggleVpn() }
+                    ) {
+                        if (vpnConnecting) {
+                            CircularProgressIndicator(color = btnColor)
+                        } else {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PowerSettingsNew,
+                                    contentDescription = null,
+                                    tint = btnColor,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = if (vpnConnected) "Déconnecter" else "Connecter",
+                                    color = TakkitColors.TextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "Adresse réseau : $vpnIpText",
+                        color = if (vpnConnected) TakkitColors.Emerald else TakkitColors.TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    statusMessage?.let {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = it,
+                            color = TakkitColors.TextSecondary,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OutilsScreen(
+    storageStats: StorageStats,
+    signatureCount: Int,
+    cloudSynced: Boolean,
+    message: String?,
+    onCleanCache: () -> Unit,
+    onCheckUpdates: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text(
+                text = "Outils & Entretien",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = TakkitColors.TextPrimary
             )
-        }.toString()
-    }
-
-    private fun shredFile(target: File) {
-        val len = target.length()
-        if (len > 0 && len <= 20L * 1024L * 1024L) {
-            FileOutputStream(target).use { out ->
-                val zeros = ByteArray(4096)
-                var rem = len
-                while (rem > 0) {
-                    val chunk = minOf(rem, zeros.size.toLong()).toInt()
-                    out.write(zeros, 0, chunk)
-                    rem -= chunk
-                }
-                out.fd.sync()
-            }
         }
-        target.delete()
-    }
 
-    private fun freeStorageBytes(): Long {
-        val stat = StatFs(Environment.getDataDirectory().path)
-        return stat.availableBytes
-    }
-
-    private fun dirSize(dir: File): Long {
-        if (!dir.exists()) return 0L
-        var sum = 0L
-        dir.walkTopDown().maxDepth(3).filter { it.isFile }.forEach { sum += it.length() }
-        return sum
-    }
-
-    private fun countFiles(dir: File): Int {
-        if (!dir.exists()) return 0
-        return dir.walkTopDown().maxDepth(3).filter { it.isFile }.count()
-    }
-
-    private fun clearDirectoryFiles(dir: File): Int {
-        if (!dir.exists()) return 0
-        var count = 0
-        dir.listFiles()?.forEach { f ->
-            if (f.deleteRecursively()) count++
-        }
-        return count
-    }
-
-    private fun sha256(file: File): String {
-        return try {
-            val digest = MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { input ->
-                val buf = ByteArray(8192)
-                while (true) {
-                    val r = input.read(buf)
-                    if (r <= 0) break
-                    digest.update(buf, 0, r)
+        item {
+            GlassCard {
+                Text("Stockage & Mémoire", fontWeight = FontWeight.Bold, color = TakkitColors.TextPrimary, fontSize = 15.sp)
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { storageStats.usedFraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = TakkitColors.AccentRed,
+                    trackColor = Color(0xFF232836)
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Libre : ${storageStats.freeHuman} / ${storageStats.totalHuman} · RAM libre : ${storageStats.ramFreeHuman}",
+                    color = TakkitColors.TextSecondary,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Cache temporaire Takkit : ${storageStats.cacheHuman}",
+                    color = TakkitColors.TextMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onCleanCache,
+                    colors = ButtonDefaults.buttonColors(containerColor = TakkitColors.AccentRed),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Nettoyer le cache et fichiers temporaires", fontSize = 13.sp, maxLines = 1)
                 }
             }
-            digest.digest().joinToString("") { "%02x".format(it) }
-        } catch (_: Exception) {
-            ""
         }
-    }
 
-    private fun readHeadString(file: File, maxBytes: Int): String {
-        return try {
-            file.inputStream().use { input ->
-                val buf = ByteArray(maxBytes)
-                val read = input.read(buf)
-                if (read > 0) String(buf, 0, read) else ""
+        item {
+            GlassCard {
+                Text("Base virus & Mises à jour", fontWeight = FontWeight.Bold, color = TakkitColors.TextPrimary, fontSize = 15.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Signatures actives : $signatureCount · Cloud : ${if (cloudSynced) "Connecté" else "Local"}",
+                    color = TakkitColors.TextSecondary,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onCheckUpdates,
+                    border = BorderStroke(1.dp, TakkitColors.BorderSubtle),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Vérifier les mises à jour", color = TakkitColors.TextPrimary, fontSize = 13.sp)
+                }
+                message?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = TakkitColors.Emerald, fontSize = 12.sp)
+                }
             }
-        } catch (_: Exception) {
-            ""
         }
     }
+}
 
-    private fun formatBytes(bytes: Long): String {
-        val kb = 1024.0
-        val mb = kb * 1024.0
-        val gb = mb * 1024.0
-        return when {
-            bytes >= gb -> String.format("%.1f Go", bytes / gb)
-            bytes >= mb -> String.format("%.1f Mo", bytes / mb)
-            bytes >= kb -> String.format("%.0f Ko", bytes / kb)
-            else -> "$bytes o"
+@Composable
+private fun CompteScreen(
+    subscription: SubscriptionState,
+    deviceId: String,
+    cloudSynced: Boolean,
+    onAuthSuccess: (SubscriptionState) -> Unit,
+    onLogout: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var emailInput by remember { mutableStateOf("") }
+    var passwordInput by remember { mutableStateOf("") }
+    var authBusy by remember { mutableStateOf(false) }
+    var authError by remember { mutableStateOf<String?>(null) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text(
+                text = "Compte & Abonnement",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = TakkitColors.TextPrimary
+            )
         }
+
+        item {
+            GlassCard {
+                Text("Abonnement actuel", fontWeight = FontWeight.Bold, color = TakkitColors.TextPrimary, fontSize = 15.sp)
+                Spacer(Modifier.height(6.dp))
+                StatusPill(
+                    text = subscription.badgeLabel(),
+                    color = if (subscription.active) TakkitColors.Emerald else TakkitColors.AccentRedBright
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "E-mail : ${subscription.email ?: "Non connecté (essai local)"}",
+                    color = TakkitColors.TextSecondary,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Appareil : $deviceId · TonssBase : ${if (cloudSynced) "Synchronisé" else "En attente"}",
+                    color = TakkitColors.TextMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        item {
+            GlassCard {
+                if (subscription.email != null) {
+                    Button(
+                        onClick = onLogout,
+                        colors = ButtonDefaults.buttonColors(containerColor = TakkitColors.AccentRed),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Se déconnecter")
+                    }
+                } else {
+                    Text("Connexion TonssBase Auth", fontWeight = FontWeight.Bold, color = TakkitColors.TextPrimary, fontSize = 15.sp)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = emailInput,
+                        onValueChange = { emailInput = it },
+                        label = { Text("E-mail") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = passwordInput,
+                        onValueChange = { passwordInput = it },
+                        label = { Text("Mot de passe") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    authError?.let {
+                        Spacer(Modifier.height(6.dp))
+                        Text(it, color = TakkitColors.AccentRedBright, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    authBusy = true
+                                    authError = null
+                                    val res = withContext(Dispatchers.IO) {
+                                        TakkitBackend.loginOrRegister(context, emailInput, passwordInput, "login")
+                                    }
+                                    authBusy = false
+                                    res.onSuccess { onAuthSuccess(it) }
+                                        .onFailure { authError = it.message }
+                                }
+                            },
+                            enabled = !authBusy,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = TakkitColors.AccentRed)
+                        ) {
+                            Text("Connexion", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    authBusy = true
+                                    authError = null
+                                    val res = withContext(Dispatchers.IO) {
+                                        TakkitBackend.loginOrRegister(context, emailInput, passwordInput, "register")
+                                    }
+                                    authBusy = false
+                                    res.onSuccess { onAuthSuccess(it) }
+                                        .onFailure { authError = it.message }
+                                }
+                            },
+                            enabled = !authBusy,
+                            modifier = Modifier.weight(1f),
+                            border = BorderStroke(1.dp, TakkitColors.BorderSubtle)
+                        ) {
+                            Text("Créer compte", color = TakkitColors.TextPrimary, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(text: String, color: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(color.copy(alpha = 0.14f))
+            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(50))
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+    ) {
+        Text(
+            text = text,
+            color = color,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ToggleSettingRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                text = title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TakkitColors.TextPrimary
+            )
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = TakkitColors.TextSecondary
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = TakkitColors.AccentRed,
+                uncheckedThumbColor = TakkitColors.TextSecondary,
+                uncheckedTrackColor = Color(0xFF232836)
+            )
+        )
     }
 }
