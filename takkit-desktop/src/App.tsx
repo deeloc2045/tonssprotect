@@ -702,13 +702,25 @@ export default function App() {
     ...(exclusionsByModule.other ?? []),
   ];
   const [diskAccessStatus, setDiskAccessStatus] = useState<string | null>(null);
-  const [deviceId] = useState<string>(() => {
+  const [deviceId, setDeviceId] = useState<string>(() => {
     const saved = localStorage.getItem('takkit_device_id');
     if (saved) return saved;
     const generated = `takkit-${Math.random().toString(36).slice(2, 10)}-${Date.now()}`;
     localStorage.setItem('takkit_device_id', generated);
     return generated;
   });
+
+  useEffect(() => {
+    invoke<string>('get_machine_id')
+      .then((id) => {
+        if (id && id.trim()) {
+          const clean = id.trim();
+          setDeviceId(clean);
+          localStorage.setItem('takkit_device_id', clean);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [subscription, setSubscription] = useState<{
     active: boolean;
     plan: 'trial_7d' | 'monthly' | 'yearly' | null;
@@ -866,13 +878,16 @@ export default function App() {
         setLoginError(data.error ?? 'Identifiants invalides.');
         return;
       }
-      localStorage.setItem('takkit_sub_email', data.email);
+      const emailValue = String(data.email ?? subEmail).trim().toLowerCase();
+      setSubEmail(emailValue);
+      localStorage.setItem('takkit_sub_email', emailValue);
       if (data.subscription) {
         setSubscription(data.subscription);
         localStorage.setItem('takkit_subscription', JSON.stringify(data.subscription));
       }
       setLoginPassword('');
       setShowLoginModal(false);
+      void syncWithTonssProtectCloud();
     } catch {
       setLoginError('Impossible de joindre le serveur.');
     } finally {

@@ -1932,6 +1932,54 @@ route -n add -net 128.0.0.0/1 -interface "$UTUN_IF" >/dev/null 2>&1 || true
 }
 
 #[tauri::command]
+fn get_machine_id() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(out) = Command::new("ioreg")
+            .args(["-rd1", "-c", "IOPlatformExpertDevice"])
+            .output()
+        {
+            let text = String::from_utf8_lossy(&out.stdout);
+            for line in text.lines() {
+                if line.contains("IOPlatformUUID") {
+                    if let Some(uuid) = line.split('"').nth(3) {
+                        let clean = uuid.trim();
+                        if !clean.is_empty() {
+                            return format!("mac-{}", clean);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(out) = Command::new("reg")
+            .args([
+                "query",
+                r"HKLM\SOFTWARE\Microsoft\Cryptography",
+                "/v",
+                "MachineGuid",
+            ])
+            .output()
+        {
+            let text = String::from_utf8_lossy(&out.stdout);
+            for line in text.lines() {
+                if line.contains("MachineGuid") {
+                    if let Some(guid) = line.split_whitespace().last() {
+                        let clean = guid.trim();
+                        if !clean.is_empty() {
+                            return format!("win-{}", clean);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    String::new()
+}
+
+#[tauri::command]
 fn set_tray_visible(app: tauri::AppHandle, visible: bool) {
     if let Some(tray) = app.tray_by_id("takkit-tray") {
         let _ = tray.set_visible(visible);
@@ -2402,6 +2450,7 @@ fn main() {
             list_running_cleanup_apps,
             get_vpn_status,
             set_vpn_enabled,
+            get_machine_id,
             set_tray_visible
         ])
         .build(tauri::generate_context!())

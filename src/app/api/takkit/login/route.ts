@@ -122,21 +122,36 @@ export async function POST(req: NextRequest) {
     if (deviceId && subscription.active && subscription.plan) {
       const planKey = (subscription.plan as TakkitPlanKey) || 'trial_7d';
       const bindingsMap = await readBindings();
-      const existingDevices = bindingsMap[email] ?? [];
-      const check = checkDeviceQuota(planKey, existingDevices, deviceId, deviceType);
-      if (!check.allowed) {
-        return NextResponse.json(
-          { error: check.reason },
-          { status: 403, headers: CORS_HEADERS }
-        );
-      }
+      let existingDevices = bindingsMap[email] ?? [];
+
       if (!existingDevices.some((d) => d.device_id === deviceId)) {
-        existingDevices.push({
-          device_id: deviceId,
-          device_type: deviceType,
-          platform,
-          bound_at: new Date().toISOString(),
-        });
+        const check = checkDeviceQuota(planKey, existingDevices, deviceId, deviceType);
+        if (!check.allowed) {
+          if (mode === 'login') {
+            // Lors d'une reconnexion après désinstallation/réinstallation, on remplace l'ancien slot du même type
+            const sameTypeIdx = existingDevices.findIndex((d) => d.device_type === deviceType);
+            if (sameTypeIdx >= 0) {
+              existingDevices.splice(sameTypeIdx, 1);
+            } else if (existingDevices.length > 0) {
+              existingDevices.shift();
+            }
+          } else {
+            return NextResponse.json(
+              { error: check.reason },
+              { status: 403, headers: CORS_HEADERS }
+            );
+          }
+        }
+
+        existingDevices = [
+          ...existingDevices,
+          {
+            device_id: deviceId,
+            device_type: deviceType,
+            platform,
+            bound_at: new Date().toISOString(),
+          },
+        ];
         bindingsMap[email] = existingDevices;
         await writeBindings(bindingsMap);
       }
