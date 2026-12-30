@@ -1476,6 +1476,84 @@ fn find_wg_binary() -> Option<PathBuf> {
     None
 }
 
+fn find_boringtun_sidecar(app: &tauri::AppHandle) -> Option<PathBuf> {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let candidate = dir.join("boringtun-cli");
+            if candidate.exists() {
+                return Some(candidate);
+            }
+            #[cfg(target_os = "macos")]
+            {
+                let univ = dir.join("boringtun-cli-universal-apple-darwin");
+                if univ.exists() {
+                    return Some(univ);
+                }
+            }
+        }
+    }
+    app.path()
+        .resolve("binaries/boringtun-cli", tauri::path::BaseDirectory::Resource)
+        .ok()
+        .filter(|p| p.exists())
+}
+
+#[cfg(target_os = "macos")]
+fn extract_wg_field(conf: &str, key: &str) -> String {
+    for line in conf.lines() {
+        let trimmed = line.trim();
+        if let Some((k, v)) = trimmed.split_once('=') {
+            if k.trim().eq_ignore_ascii_case(key) {
+                return v.trim().to_string();
+            }
+        }
+    }
+    String::new()
+}
+
+#[cfg(target_os = "macos")]
+fn verify_mac_tunnel_active(expected_ip: Option<&str>) -> Option<String> {
+    let running = Command::new("pgrep")
+        .args(["-x", "boringtun-cli"])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if !running {
+        return None;
+    }
+
+    let iface = fs::read_to_string("/tmp/takkit-vpn-iface")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    let ifconfig_out = if let Some(ref ifname) = iface {
+        Command::new("ifconfig").arg(ifname).output().ok()
+    } else {
+        Command::new("ifconfig").output().ok()
+    }?;
+
+    if !ifconfig_out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&ifconfig_out.stdout);
+    let ip_to_check = expected_ip.filter(|s| !s.is_empty());
+    if let Some(ip) = ip_to_check {
+        if text.contains(ip) {
+            return Some(ip.to_string());
+        }
+        return None;
+    }
+    for candidate in ["10.8.0.", "10.66.66."] {
+        if let Some(pos) = text.find(candidate) {
+            let rest = &text[pos..];
+            let end = rest.find(|c: char| c.is_whitespace()).unwrap_or(rest.len());
+            return Some(rest[..end].to_string());
+        }
+    }
+    None
+}
+
 #[tauri::command]
 fn get_vpn_status() -> VpnStatus {
     let profile_path = home_dir().join(".takkit-vpn-profile");
@@ -1488,6 +1566,7 @@ fn get_vpn_status() -> VpnStatus {
     let mut server = "France — Paris".to_string();
     let mut kill_switch = true;
     let mut status_override: Option<String> = None;
+    let mut expected_ip = String::new();
 
     if let Ok(content) = fs::read_to_string(&profile_path) {
         for line in content.lines() {
@@ -1499,6 +1578,8 @@ fn get_vpn_status() -> VpnStatus {
                 server = val.trim().to_string();
             } else if let Some(val) = line.strip_prefix("kill_switch=") {
                 kill_switch = val.trim() == "true";
+            } else if let Some(val) = line.strip_prefix("tunnel_ip=") {
+                expected_ip = val.trim().to_string();
             } else if let Some(val) = line.strip_prefix("status_message=") {
                 if !val.trim().is_empty() {
                     status_override = Some(val.trim().to_string());
@@ -1507,15 +1588,50 @@ fn get_vpn_status() -> VpnStatus {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    let mut verified_ip: Option<String> = None;
+    #[cfg(target_os = "macos")]
+    {
+        if find_wg_binary().is_none() {
+            verified_ip = verify_mac_tunnel_active(if expected_ip.is_empty() {
+                None
+            } else {
+                Some(expected_ip.as_str())
+            });
+            tunnel_active = verified_ip.is_some();
+            connected = tunnel_active;
+        } else {
+            connected = tunnel_active;
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        connected = tunnel_active;
+    }
+
     let status_message = status_override.unwrap_or_else(|| {
         if tunnel_active {
             format!("Tunnel WireGuard actif via {}", server)
-        } else if connected {
-            format!("Profil {} prêt (configurez votre nœud VPS / WireGuard)", server)
         } else {
             "VPN prêt à être activé".to_string()
         }
     });
+
+    #[cfg(target_os = "macos")]
+    let ip_masked = if let Some(ip) = verified_ip {
+        format!("Tunnel WireGuard ({})", ip)
+    } else if tunnel_active {
+        "Tunnel WireGuard chiffré actif".to_string()
+    } else {
+        "Adresse locale visible".to_string()
+    };
+
+    #[cfg(not(target_os = "macos"))]
+    let ip_masked = if tunnel_active {
+        "Tunnel WireGuard chiffré actif".to_string()
+    } else {
+        "Adresse locale visible".to_string()
+    };
 
     VpnStatus {
         connected,
@@ -1523,11 +1639,7 @@ fn get_vpn_status() -> VpnStatus {
         wg_installed,
         config_path: wg_conf_path.to_string_lossy().to_string(),
         server,
-        ip_masked: if tunnel_active {
-            "Tunnel WireGuard chiffré actif".to_string()
-        } else {
-            "Adresse locale visible".to_string()
-        },
+        ip_masked,
         kill_switch,
         status_message,
     }
@@ -1569,6 +1681,7 @@ fn set_vpn_enabled(
 
     let mut tunnel_active = false;
     let mut status_message = String::new();
+    let mut tunnel_ip = String::new();
 
     if enabled {
         if !wg_conf_path.exists() {
@@ -1614,52 +1727,205 @@ fn set_vpn_enabled(
                 }
             }
         } else {
-            // Utiliser le sidecar boringtun-cli embarqué dans l'application
-            let sidecar_res = app
-                .shell()
-                .sidecar("boringtun-cli")
-                .map_err(|e| e.to_string())
-                .and_then(|cmd| {
-                    #[cfg(target_os = "macos")]
+            #[cfg(target_os = "macos")]
+            {
+                if let Some(boringtun_bin) = find_boringtun_sidecar(&app) {
+                    let conf_text = fs::read_to_string(&wg_conf_path).unwrap_or_default();
+                    let raw_addr = extract_wg_field(&conf_text, "Address");
+                    let client_ip = raw_addr
+                        .split(',')
+                        .next()
+                        .unwrap_or("10.66.66.2/32")
+                        .split('/')
+                        .next()
+                        .unwrap_or("10.66.66.2")
+                        .trim()
+                        .to_string();
+                    let client_ip = if client_ip.is_empty() {
+                        "10.66.66.2".to_string()
+                    } else {
+                        client_ip
+                    };
+                    tunnel_ip = client_ip.clone();
+
+                    let priv_key = extract_wg_field(&conf_text, "PrivateKey");
+                    let pub_key = extract_wg_field(&conf_text, "PublicKey");
+                    let endpoint = extract_wg_field(&conf_text, "Endpoint");
+                    let endpoint_host = endpoint.split(':').next().unwrap_or("").trim().to_string();
+
+                    let up_script_path = wg_dir.join("takkit-up.sh");
+                    let script = format!(
+                        r#"#!/bin/bash
+set -e
+pkill -x boringtun-cli >/dev/null 2>&1 || true
+rm -f /tmp/takkit-vpn-iface /tmp/takkit-boringtun.log
+BEFORE_IF=$(ifconfig -l)
+nohup "{boringtun}" --foreground --disable-drop-privileges utun >/tmp/takkit-boringtun.log 2>&1 &
+BT_PID=$!
+sleep 1
+if ! kill -0 "$BT_PID" >/dev/null 2>&1; then
+  cat /tmp/takkit-boringtun.log >&2
+  exit 1
+fi
+AFTER_IF=$(ifconfig -l)
+UTUN_IF=""
+for iface in $AFTER_IF; do
+  case " $BEFORE_IF " in
+    *" $iface "*) ;;
+    *)
+      case "$iface" in
+        utun*) UTUN_IF="$iface" ;;
+      esac
+      ;;
+  esac
+done
+if [ -z "$UTUN_IF" ]; then
+  UTUN_IF=$(ls -t /var/run/wireguard/*.sock 2>/dev/null | head -n 1 | xargs -I{{}} basename {{}} .sock)
+fi
+if [ -z "$UTUN_IF" ]; then
+  echo "Interface utun introuvable après lancement de boringtun-cli" >&2
+  kill "$BT_PID" >/dev/null 2>&1 || true
+  exit 1
+fi
+echo "$UTUN_IF" > /tmp/takkit-vpn-iface
+ifconfig "$UTUN_IF" inet "{ip}" "{ip}" netmask 255.255.255.255 up
+if [ -n "{priv}" ] && [ -n "{pub}" ] && [ -n "{ep}" ] && [ -S "/var/run/wireguard/${{UTUN_IF}}.sock" ]; then
+  python3 - <<PYEOF
+import base64, socket
+priv_hex = base64.b64decode("{priv}").hex()
+pub_hex = base64.b64decode("{pub}").hex()
+msg = f"set=1\nprivate_key={{priv_hex}}\nreplace_peers=true\npublic_key={{pub_hex}}\nendpoint={ep}\nallowed_ip=0.0.0.0/0\npersistent_keepalive_interval=25\n\n"
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect("/var/run/wireguard/${{UTUN_IF}}.sock")
+s.sendall(msg.encode())
+resp = s.recv(1024).decode()
+s.close()
+if "errno=0" not in resp:
+    raise RuntimeError(f"WireGuard UAPI error: {{resp}}")
+PYEOF
+fi
+GW=$(route -n get default 2>/dev/null | awk '/gateway:/{{print $2; exit}}')
+if [ -n "{ep_host}" ] && [ -n "$GW" ]; then
+  route -n add -host "{ep_host}" "$GW" >/dev/null 2>&1 || true
+fi
+route -n add -net 0.0.0.0/1 -interface "$UTUN_IF" >/dev/null 2>&1 || true
+route -n add -net 128.0.0.0/1 -interface "$UTUN_IF" >/dev/null 2>&1 || true
+"#,
+                        boringtun = boringtun_bin.to_string_lossy(),
+                        ip = client_ip,
+                        priv = priv_key,
+                        pub = pub_key,
+                        ep = endpoint,
+                        ep_host = endpoint_host
+                    );
+                    let _ = fs::write(&up_script_path, script);
+                    #[cfg(unix)]
                     {
-                        cmd.args(["--foreground", "utun"]).spawn().map_err(|e| e.to_string())
+                        use std::os::unix::fs::PermissionsExt;
+                        if let Ok(meta) = fs::metadata(&up_script_path) {
+                            let mut perms = meta.permissions();
+                            perms.set_mode(0o700);
+                            let _ = fs::set_permissions(&up_script_path, perms);
+                        }
                     }
-                    #[cfg(not(target_os = "macos"))]
-                    {
+
+                    let apple_script = format!(
+                        "do shell script \"/bin/bash '{}'\" with administrator privileges",
+                        up_script_path.to_string_lossy()
+                    );
+                    let osascript_out = Command::new("osascript")
+                        .args(["-e", &apple_script])
+                        .output();
+
+                    match osascript_out {
+                        Ok(res) if res.status.success() => {
+                            if let Some(active_ip) = verify_mac_tunnel_active(Some(&client_ip)) {
+                                tunnel_active = true;
+                                status_message = format!(
+                                    "Tunnel WireGuard actif via {} ({})",
+                                    clean_server, active_ip
+                                );
+                            } else {
+                                let bt_log = fs::read_to_string("/tmp/takkit-boringtun.log")
+                                    .unwrap_or_default()
+                                    .trim()
+                                    .to_string();
+                                status_message = if bt_log.is_empty() {
+                                    "Échec de vérification du tunnel (boringtun-cli ou utun inactif)."
+                                        .to_string()
+                                } else {
+                                    format!(
+                                        "Erreur tunnel : {}",
+                                        bt_log.lines().next().unwrap_or("boringtun-cli arrêté")
+                                    )
+                                };
+                            }
+                        }
+                        Ok(res) => {
+                            let err = String::from_utf8_lossy(&res.stderr).trim().to_string();
+                            status_message = if err.is_empty() {
+                                "Autorisation administrateur annulée ou refusée.".to_string()
+                            } else {
+                                format!("Erreur VPN : {}", err.lines().next().unwrap_or(&err))
+                            };
+                        }
+                        Err(e) => {
+                            status_message = format!("Impossible de lancer osascript : {}", e);
+                        }
+                    }
+                } else {
+                    status_message = "Binaire boringtun-cli embarqué introuvable.".to_string();
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                let sidecar_res = app
+                    .shell()
+                    .sidecar("boringtun-cli")
+                    .map_err(|e| e.to_string())
+                    .and_then(|cmd| {
                         let conf_arg = wg_conf_path.to_string_lossy().to_string();
                         cmd.args(["/installtunnelservice", &conf_arg])
                             .spawn()
                             .map_err(|e| e.to_string())
+                    });
+                match sidecar_res {
+                    Ok(_) => {
+                        tunnel_active = true;
+                        status_message = format!("Tunnel WireGuard embarqué actif via {}", clean_server);
                     }
-                });
-            match sidecar_res {
-                Ok(_) => {
-                    tunnel_active = true;
-                    status_message = format!("Tunnel WireGuard embarqué actif via {}", clean_server);
-                }
-                Err(err) => {
-                    status_message = format!(
-                        "Config WireGuard enregistrée (~/.takkit-vpn/takkit-wg.conf) — {}",
-                        err
-                    );
+                    Err(err) => {
+                        status_message = format!(
+                            "Config WireGuard enregistrée (~/.takkit-vpn/takkit-wg.conf) — {}",
+                            err
+                        );
+                    }
                 }
             }
         }
-    } else if wg_conf_path.exists() {
+    } else {
         if let Some(wg_bin) = find_wg_binary() {
+            if wg_conf_path.exists() {
+                #[cfg(target_os = "macos")]
+                let _ = Command::new(&wg_bin).arg("down").arg(&wg_conf_path).output();
+                #[cfg(target_os = "windows")]
+                let _ = Command::new(&wg_bin)
+                    .args(["/uninstalltunnelservice", "takkit-wg"])
+                    .output();
+            }
+        } else {
             #[cfg(target_os = "macos")]
-            let _ = Command::new(&wg_bin).arg("down").arg(&wg_conf_path).output();
-            #[cfg(target_os = "windows")]
-            let _ = Command::new(&wg_bin)
-                .args(["/uninstalltunnelservice", "takkit-wg"])
-                .output();
+            {
+                let down_cmd = "do shell script \"pkill -x boringtun-cli >/dev/null 2>&1 || true; route -n delete -net 0.0.0.0/1 >/dev/null 2>&1 || true; route -n delete -net 128.0.0.0/1 >/dev/null 2>&1 || true; rm -f /tmp/takkit-vpn-iface\" with administrator privileges";
+                let _ = Command::new("osascript").args(["-e", down_cmd]).output();
+            }
         }
         status_message = "VPN déconnecté".to_string();
     }
 
     let body = format!(
-        "# Takkit Secure VPN Profile\nconnected={}\ntunnel_active={}\nserver={}\nkill_switch={}\nstatus_message={}\n",
-        enabled, tunnel_active, clean_server, kill_switch, status_message
+        "# Takkit Secure VPN Profile\nconnected={}\ntunnel_active={}\nserver={}\nkill_switch={}\ntunnel_ip={}\nstatus_message={}\n",
+        tunnel_active, tunnel_active, clean_server, kill_switch, tunnel_ip, status_message
     );
     let _ = fs::write(&profile_path, body);
     get_vpn_status()
