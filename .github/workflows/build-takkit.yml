@@ -40,6 +40,11 @@ jobs:
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || 'x86_64-pc-windows-msvc' }}
 
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: takkit-desktop/src-tauri
+
       - name: Install dependencies
         working-directory: takkit-desktop
         run: npm ci || npm install
