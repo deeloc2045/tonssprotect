@@ -11,6 +11,11 @@ import com.wireguard.config.Config
 import java.io.BufferedReader
 import java.io.StringReader
 
+data class VpnTunnelStats(
+    val rxBytes: Long = 0L,
+    val txBytes: Long = 0L
+)
+
 class TakkitVpnManager(
     context: Context,
     private val onStateChanged: (Boolean) -> Unit
@@ -42,6 +47,7 @@ class TakkitVpnManager(
             PrivateKey = $priv
             Address = $addr
             DNS = $dns
+            MTU = 1280
 
             [Peer]
             PublicKey = $pub
@@ -62,6 +68,18 @@ class TakkitVpnManager(
         } catch (e: Throwable) {
             val msg = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
             throw IllegalStateException(msg, e)
+        }
+    }
+
+    fun getTunnelStats(): VpnTunnelStats {
+        return try {
+            val stats = backend.getStatistics(tunnel)
+            VpnTunnelStats(
+                rxBytes = stats.totalRx(),
+                txBytes = stats.totalTx()
+            )
+        } catch (_: Throwable) {
+            VpnTunnelStats()
         }
     }
 

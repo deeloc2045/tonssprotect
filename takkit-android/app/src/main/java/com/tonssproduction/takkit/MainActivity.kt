@@ -153,7 +153,14 @@ fun TakkitMainScreen() {
             res.onSuccess {
                 vpnConnected = true
                 vpnIpText = it.clientAddress.substringBefore("/")
-                vpnStatusMessage = "Tunnel chiffré actif via ${it.region}"
+                vpnStatusMessage = "Tunnel chiffré actif via ${it.region} (vérification du handshake...)"
+                kotlinx.coroutines.delay(3000)
+                val stats = withContext(Dispatchers.IO) { vpnManager.getTunnelStats() }
+                vpnStatusMessage = if (stats.rxBytes > 0L) {
+                    "Tunnel actif via ${it.region} · Reçu ${stats.rxBytes / 1024} Ko / Envoyé ${stats.txBytes / 1024} Ko"
+                } else {
+                    "Tunnel monté (${it.endpoint}) mais aucune réponse du serveur VPS (RX: 0 o). Vérifiez le port UDP 51820, le NAT/ip_forward et la clé peer sur le VPS."
+                }
             }.onFailure { err ->
                 vpnConnected = false
                 val msg = err.message?.takeIf { m -> m.isNotBlank() } ?: err.javaClass.simpleName
