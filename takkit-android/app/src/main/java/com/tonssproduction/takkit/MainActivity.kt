@@ -1,14 +1,19 @@
 package com.tonssproduction.takkit
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
 import android.net.Uri
-import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -170,8 +175,35 @@ fun TakkitMainScreen() {
         }
     }
 
-    // Synchro initiale TonssBase + régions VPN
+    val runtimePermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        if (backgroundProtection) {
+            runCatching { TakkitProtectionService.start(context.applicationContext) }
+        }
+    }
+
+    // Synchro initiale TonssBase + régions VPN + service arrière-plan + permissions
     LaunchedEffect(Unit) {
+        val permsToAsk = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+                add(Manifest.permission.READ_MEDIA_IMAGES)
+                add(Manifest.permission.READ_MEDIA_VIDEO)
+                add(Manifest.permission.READ_MEDIA_AUDIO)
+            } else {
+                add(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+        }.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+
+        if (permsToAsk.isNotEmpty()) {
+            runtimePermLauncher.launch(permsToAsk.toTypedArray())
+        } else if (backgroundProtection) {
+            runCatching { TakkitProtectionService.start(context.applicationContext) }
+        }
+
         withContext(Dispatchers.IO) {
             vpnRegions = TakkitBackend.fetchVpnRegions()
             if (vpnRegions.isNotEmpty() && !vpnRegions.contains(selectedRegion)) {
@@ -298,6 +330,10 @@ fun TakkitMainScreen() {
                     onToggleBackground = {
                         backgroundProtection = it
                         prefs.edit().putBoolean("bg_protection", it).apply()
+                        runCatching {
+                            if (it) TakkitProtectionService.start(context.applicationContext)
+                            else TakkitProtectionService.stop(context.applicationContext)
+                        }
                     },
                     onSelectFrequency = {
                         scanFrequency = it
@@ -783,6 +819,108 @@ private fun AccueilScreen(
                     }
                 }
             }
+        }
+
+        // Autorisations système (Stockage complet & Batterie illimitée en arrière-plan)
+        item {
+            val ctx = LocalContext.current
+            val hasAllFiles = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Environment.isExternalStorageManager()
+            } else true
+            val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            val ignoringBattery = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                pm?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+            } else true
+
+            GlassCard {
+                Text(
+                    text = "Autorisations système",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TakkitColors.TextPrimary
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Nécessaires pour scanner tous les dossiers et garder Takkit actif en arrière-plan.",
+                    fontSize = 12.sp,
+                    color = TakkitColors.TextSecondary
+                )
+                Spacer(Modifier.height(10.dp))
+
+                SystemPermissionRow(
+                    title = "Accès complet aux fichiers",
+                    granted = hasAllFiles,
+                    onRequest = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:${ctx.packageName}")
+                            )
+                            ctx.startActivity(intent)
+                        }
+                    }
+                )
+
+                HorizontalDivider(color = TakkitColors.BorderSubtle, modifier = Modifier.padding(vertical = 8.dp))
+
+                SystemPermissionRow(
+                    title = "Arrière-plan illimité (Batterie)",
+                    granted = ignoringBattery,
+                    onRequest = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            val intent = Intent(
+                                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:${ctx.packageName}")
+                            )
+                            ctx.startActivity(intent)
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SystemPermissionRow(
+    title: String,
+    granted: Boolean,
+    onRequest: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(
+                text = title,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = TakkitColors.TextPrimary
+            )
+            Text(
+                text = if (granted) "Autorisé" else "Action requise",
+                fontSize = 11.sp,
+                color = if (granted) TakkitColors.Emerald else TakkitColors.Amber
+            )
+        }
+        if (!granted) {
+            OutlinedButton(
+                onClick = onRequest,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, TakkitColors.AccentRed),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "Autoriser",
+                    fontSize = 11.sp,
+                    color = TakkitColors.AccentRedBright,
+                    maxLines = 1
+                )
+            }
+        } else {
+            StatusPill(text = "Actif", color = TakkitColors.Emerald)
         }
     }
 }
