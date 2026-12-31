@@ -2023,6 +2023,19 @@ fn set_tray_visible(app: tauri::AppHandle, visible: bool) {
 fn open_full_disk_access_settings() -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
+        // Déclenche l'enregistrement de Takkit dans la liste TCC "Accès complet au disque"
+        let home = home_dir();
+        for protected in [
+            home.join("Library/Mail"),
+            home.join("Library/Messages"),
+            home.join("Library/Safari"),
+            home.join("Library/Safari/Bookmarks.plist"),
+            PathBuf::from("/Library/Application Support/com.apple.TCC/TCC.db"),
+        ] {
+            let _ = fs::read_dir(&protected);
+            let _ = fs::metadata(&protected);
+        }
+
         Command::new("open")
             .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
             .spawn()
