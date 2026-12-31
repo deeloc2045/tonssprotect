@@ -346,7 +346,7 @@ function ModuleHero({
               type="button"
               disabled={actionDisabled}
               onClick={onAction}
-              className="group relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#38BDF8]/70 bg-[#1B2232]/90 text-xs font-bold tracking-wide text-white shadow-[0_0_28px_rgba(56,189,248,0.28)] transition-all duration-200 hover:scale-105 hover:border-[#E11D48] hover:bg-[#E11D48]/20 hover:shadow-[0_0_32px_rgba(225,29,72,0.45)] active:scale-95 disabled:opacity-50"
+              className="group relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#38BDF8]/70 bg-[#1B2232]/90 text-xs font-bold tracking-wide text-white shadow-[0_0_28px_rgba(56,189,248,0.28)] transition-all duration-200 hover:scale-105 hover:border-[#EAB308] hover:bg-[#EAB308]/20 hover:shadow-[0_0_32px_rgba(234, 179, 8,0.45)] active:scale-95 disabled:opacity-50"
             >
               <span>{actionLabel}</span>
             </button>
@@ -2202,7 +2202,7 @@ export default function App() {
                         }}
                         className={`flex w-full items-center justify-between rounded-r-lg border-l-2 px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 ${
                           active
-                            ? 'border-l-[#E11D48] bg-[#E11D48]/10 text-white'
+                            ? 'border-l-[#EAB308] bg-[#EAB308]/10 text-white'
                             : 'border-l-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
                         }`}
                       >
@@ -2219,7 +2219,7 @@ export default function App() {
                           <span
                             className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                               item.badge > 0
-                                ? 'bg-[#E11D48]/20 text-[#EF4444]'
+                                ? 'bg-[#EAB308]/20 text-[#EF4444]'
                                 : 'bg-[#232836] text-zinc-400'
                             }`}
                           >
@@ -2336,7 +2336,7 @@ export default function App() {
                 value={subEmail}
                 onChange={(e) => setSubEmail(e.target.value)}
                 placeholder="Adresse e-mail"
-                className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3.5 py-2.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+                className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3.5 py-2.5 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#EAB308]"
               />
               <div className="relative">
                 <input
@@ -2344,7 +2344,7 @@ export default function App() {
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="Mot de passe"
-                  className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3.5 py-2.5 pr-10 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+                  className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3.5 py-2.5 pr-10 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#EAB308]"
                 />
                 <button
                   type="button"
@@ -2361,7 +2361,7 @@ export default function App() {
               <button
                 type="submit"
                 disabled={loginLoading}
-                className="w-full rounded-xl bg-[#E11D48] py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
+                className="w-full rounded-xl bg-[#EAB308] py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
               >
                 {loginLoading ? 'Connexion...' : 'Se connecter'}
               </button>
@@ -2381,7 +2381,7 @@ export default function App() {
         {/* VERROUILLAGE DES FONCTIONS AVANCÉES SI ESSAI OU ABONNEMENT EXPIRÉ */}
         {isPremiumLockedTab && (
           <div className="mx-auto max-w-xl rounded-2xl border border-red-500/35 bg-[#13161F]/90 p-8 text-center">
-            <Lock className="mx-auto mb-3 h-10 w-10 text-[#E11D48]" />
+            <Lock className="mx-auto mb-3 h-10 w-10 text-[#EAB308]" />
             <h2 className="text-lg font-bold text-white">
               Accès restreint — Essai ou abonnement expiré
             </h2>
@@ -2392,7 +2392,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowLoginModal(true)}
-                className="rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#EF4444]"
+                className="rounded-xl bg-[#EAB308] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#EF4444]"
               >
                 Se connecter
               </button>
@@ -2514,7 +2514,7 @@ export default function App() {
 
                     {/* Pilier 3 : Performances */}
                     <div className="flex flex-col items-center space-y-3 rounded-2xl border border-white/10 bg-black/20 p-5 backdrop-blur-md">
-                      <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-b from-rose-400 to-pink-600 shadow-[0_14px_30px_rgba(225,29,72,0.4)]">
+                      <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-b from-rose-400 to-pink-600 shadow-[0_14px_30px_rgba(234, 179, 8,0.4)]">
                         <Gauge className="h-12 w-12 animate-pulse text-white" />
                       </div>
                       <div className="space-y-1">
@@ -2581,7 +2581,7 @@ export default function App() {
                         <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-b from-emerald-400/35 to-teal-600/35 opacity-60">
                           <Fingerprint className="h-9 w-9 text-emerald-200" />
                         </div>
-                        <div className="flex h-36 w-36 items-center justify-center rounded-full bg-gradient-to-b from-rose-400 to-pink-600 shadow-[0_18px_40px_rgba(225,29,72,0.45)]">
+                        <div className="flex h-36 w-36 items-center justify-center rounded-full bg-gradient-to-b from-rose-400 to-pink-600 shadow-[0_18px_40px_rgba(234, 179, 8,0.45)]">
                           <Gauge className="h-20 w-20 animate-pulse text-white" />
                         </div>
                       </div>
@@ -3053,7 +3053,7 @@ export default function App() {
 
                     {/* Pilier 3 : Performances */}
                     <div className="flex flex-col items-center space-y-2.5 rounded-2xl border border-white/10 bg-black/20 p-5 backdrop-blur-md">
-                      <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-b from-rose-400 to-pink-600 shadow-[0_14px_30px_rgba(225,29,72,0.4)]">
+                      <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-b from-rose-400 to-pink-600 shadow-[0_14px_30px_rgba(234, 179, 8,0.4)]">
                         <Gauge className="h-12 w-12 text-white" />
                       </div>
                       <div className="flex items-center gap-1.5 pt-1">
@@ -3180,7 +3180,7 @@ export default function App() {
                 }
                 className={`rounded-xl border p-5 text-left transition ${
                   expandedCard === 'threats'
-                    ? 'border-[#E11D48] bg-[#13161F] shadow-[0_0_20px_rgba(225,29,72,0.18)]'
+                    ? 'border-[#EAB308] bg-[#13161F] shadow-[0_0_20px_rgba(234, 179, 8,0.18)]'
                     : 'border-[#232836] bg-[#13161F] hover:border-white/20'
                 }`}
               >
@@ -3321,7 +3321,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => handleQuarantine(item)}
-                          className="shrink-0 rounded-lg bg-[#E11D48] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#EF4444]"
+                          className="shrink-0 rounded-lg bg-[#EAB308] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#EF4444]"
                         >
                           Isoler
                         </button>
@@ -3443,7 +3443,7 @@ export default function App() {
                   type="button"
                   onClick={runQuickSystemScan}
                   disabled={scanning}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#EAB308] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
                 >
                   <Radar className="h-4 w-4" />
                   Analyse rapide
@@ -3476,7 +3476,7 @@ export default function App() {
             )}
 
             {scanning ? (
-              <div className="flex flex-col items-center rounded-2xl border border-[#E11D48]/35 bg-[#13161F] px-8 py-12 text-center">
+              <div className="flex flex-col items-center rounded-2xl border border-[#EAB308]/35 bg-[#13161F] px-8 py-12 text-center">
                 <div className="relative mb-6 flex h-24 w-24 items-center justify-center">
                   <div className="absolute inset-0 animate-spin rounded-full border-2 border-[#232836] border-t-[#EF4444]" />
                   <Radar className="h-10 w-10 text-[#EF4444]" />
@@ -3497,7 +3497,7 @@ export default function App() {
                   <div className="h-2 w-full overflow-hidden rounded-full bg-[#0B0D12]">
                     <div
                       style={{ width: `${scanProgress}%` }}
-                      className="h-full rounded-full bg-gradient-to-r from-[#E11D48] to-[#EF4444] transition-all duration-200"
+                      className="h-full rounded-full bg-gradient-to-r from-[#EAB308] to-[#EF4444] transition-all duration-200"
                     />
                   </div>
                 </div>
@@ -3564,13 +3564,13 @@ export default function App() {
                     if (e.key === 'Enter') handleCheckLink();
                   }}
                   placeholder="Collez un lien suspect ici (ex: https://...)"
-                  className="flex-1 rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]/60"
+                  className="flex-1 rounded-xl border border-[#232836] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#EAB308]/60"
                 />
                 <button
                   type="button"
                   onClick={handleCheckLink}
                   disabled={checkingLink || !linkInput.trim()}
-                  className="rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
+                  className="rounded-xl bg-[#EAB308] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444] disabled:opacity-50"
                 >
                   {checkingLink ? 'Vérification...' : 'Vérifier le lien'}
                 </button>
@@ -3626,7 +3626,7 @@ export default function App() {
                 </div>
 
                 <div className="my-6 flex flex-col items-center space-y-5">
-                  <div className="flex h-36 w-36 items-center justify-center rounded-[36px] border border-rose-300/30 bg-gradient-to-b from-rose-400 to-red-600 shadow-[0_20px_50px_rgba(225,29,72,0.5)]">
+                  <div className="flex h-36 w-36 items-center justify-center rounded-[36px] border border-rose-300/30 bg-gradient-to-b from-rose-400 to-red-600 shadow-[0_20px_50px_rgba(234, 179, 8,0.5)]">
                     <Bug className="h-20 w-20 animate-pulse text-white" />
                   </div>
                   <div className="space-y-2">
@@ -3718,7 +3718,7 @@ export default function App() {
 
                 <div className="my-8 grid w-full max-w-2xl grid-cols-1 items-center gap-8 sm:grid-cols-[200px_1fr]">
                   <div className="flex justify-center">
-                    <div className="flex h-40 w-40 items-center justify-center rounded-[38px] border border-rose-300/30 bg-gradient-to-b from-rose-400 to-red-600 shadow-[0_20px_50px_rgba(225,29,72,0.5)]">
+                    <div className="flex h-40 w-40 items-center justify-center rounded-[38px] border border-rose-300/30 bg-gradient-to-b from-rose-400 to-red-600 shadow-[0_20px_50px_rgba(234, 179, 8,0.5)]">
                       <Bug className="h-24 w-24 text-white" />
                     </div>
                   </div>
@@ -3755,7 +3755,7 @@ export default function App() {
                 ]}
                 metaTop={`Dernière analyse : ${lastScanAt ?? 'Jamais'}`}
                 metaBottom={`Mise à jour de la base de données : ${lastUpdateCheck}`}
-                accentGlowClass="border-[#EF4444]/40 bg-gradient-to-br from-[#EF4444]/25 to-[#E11D48]/10 text-[#EF4444] shadow-[0_0_40px_rgba(239,68,68,0.2)]"
+                accentGlowClass="border-[#EF4444]/40 bg-gradient-to-br from-[#EF4444]/25 to-[#EAB308]/10 text-[#EF4444] shadow-[0_0_40px_rgba(239,68,68,0.2)]"
                 emblem={<Bug className="h-20 w-20" />}
                 actionLabel="Analyser"
                 actionDisabled={scanning}
@@ -3784,7 +3784,7 @@ export default function App() {
                       type="button"
                       disabled={busyPath === f.path}
                       onClick={() => handleQuarantine(f)}
-                      className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#E11D48] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#EF4444]"
+                      className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#EAB308] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#EF4444]"
                     >
                       <Lock className="h-3.5 w-3.5" />
                       Mettre en quarantaine
@@ -3815,7 +3815,7 @@ export default function App() {
                   value={quarantineQuery}
                   onChange={(e) => setQuarantineQuery(e.target.value)}
                   placeholder="Filtrer un fichier..."
-                  className="w-full rounded-xl border border-[#232836] bg-[#13161F] py-2 pr-3 pl-9 text-xs text-white placeholder-zinc-500 outline-none focus:border-[#E11D48]/60"
+                  className="w-full rounded-xl border border-[#232836] bg-[#13161F] py-2 pr-3 pl-9 text-xs text-white placeholder-zinc-500 outline-none focus:border-[#EAB308]/60"
                 />
               </div>
             </div>
@@ -3911,7 +3911,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setShowLoginModal(true)}
-                    className="rounded-xl bg-[#E11D48] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444]"
+                    className="rounded-xl bg-[#EAB308] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#EF4444]"
                   >
                     Se connecter
                   </button>
@@ -4061,7 +4061,7 @@ export default function App() {
                     onClick={toggleVpnConnection}
                     className={`flex h-22 w-22 items-center justify-center rounded-full border-2 px-5 py-5 text-xs font-bold text-white backdrop-blur-md transition hover:scale-105 disabled:opacity-50 ${
                       vpnEnabled
-                        ? 'border-rose-400 bg-rose-500/25 shadow-[0_0_24px_rgba(225,29,72,0.4)]'
+                        ? 'border-rose-400 bg-rose-500/25 shadow-[0_0_24px_rgba(234, 179, 8,0.4)]'
                         : 'border-emerald-400 bg-emerald-500/25 shadow-[0_0_24px_rgba(16,185,129,0.4)]'
                     }`}
                   >
@@ -4169,13 +4169,13 @@ export default function App() {
                       if (e.key === 'Enter') handleCheckLink();
                     }}
                     placeholder="https://..."
-                    className="flex-1 rounded-xl border border-[#232836] bg-[#0B0D12] px-3 py-2 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]/60"
+                    className="flex-1 rounded-xl border border-[#232836] bg-[#0B0D12] px-3 py-2 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-[#EAB308]/60"
                   />
                   <button
                     type="button"
                     onClick={handleCheckLink}
                     disabled={checkingLink || !linkInput.trim()}
-                    className="rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#EF4444] disabled:opacity-50"
+                    className="rounded-xl bg-[#EAB308] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#EF4444] disabled:opacity-50"
                   >
                     {checkingLink ? '...' : 'Tester'}
                   </button>
@@ -4416,7 +4416,7 @@ export default function App() {
                     }}
                     className={`flex h-20 w-20 items-center justify-center rounded-full border-2 bg-black/35 text-xs font-bold text-white backdrop-blur-md transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-40 ${
                       uninstallCheckedPaths.length > 0
-                        ? 'border-[#E11D48] shadow-[0_0_24px_rgba(225,29,72,0.45)]'
+                        ? 'border-[#EAB308] shadow-[0_0_24px_rgba(234, 179, 8,0.45)]'
                         : 'border-white/25 shadow-lg'
                     }`}
                   >
@@ -6053,7 +6053,7 @@ export default function App() {
                             localStorage.setItem('takkit_sounds', String(next));
                             if (next) playChime('ok');
                           }}
-                          className="h-4 w-4 accent-[#E11D48]"
+                          className="h-4 w-4 accent-[#EAB308]"
                         />
                         <span>Signaler les principales actions de Takkit par un son</span>
                       </label>
@@ -6065,7 +6065,7 @@ export default function App() {
                           disabled={!hasValidAccess}
                           checked={hasValidAccess ? backgroundProtection : false}
                           onChange={(e) => setBackgroundProtection(e.target.checked)}
-                          className="h-4 w-4 accent-[#E11D48] disabled:opacity-40"
+                          className="h-4 w-4 accent-[#EAB308] disabled:opacity-40"
                         />
                         <span>Toujours tourner en arrière-plan quand la fenêtre est fermée</span>
                       </label>
@@ -6078,7 +6078,7 @@ export default function App() {
                           type="checkbox"
                           checked={autoUpdate}
                           onChange={(e) => setAutoUpdate(e.target.checked)}
-                          className="h-4 w-4 accent-[#E11D48]"
+                          className="h-4 w-4 accent-[#EAB308]"
                         />
                         <span>Mettre à jour Takkit automatiquement</span>
                       </label>
@@ -6091,7 +6091,7 @@ export default function App() {
                               type="checkbox"
                               checked={betaUpdates}
                               onChange={(e) => setBetaUpdates(e.target.checked)}
-                              className="h-4 w-4 accent-[#E11D48]"
+                              className="h-4 w-4 accent-[#EAB308]"
                             />
                             <span>Proposer d’installer les versions bêta</span>
                           </label>
@@ -6124,7 +6124,7 @@ export default function App() {
                             onClick={() => setAppLang('fr')}
                             className={`rounded-lg border px-3 py-1 text-[11px] font-semibold transition ${
                               appLang === 'fr'
-                                ? 'border-[#E11D48] bg-[#E11D48]/20 text-white'
+                                ? 'border-[#EAB308] bg-[#EAB308]/20 text-white'
                                 : 'border-white/10 bg-[#0B0D12] text-zinc-400 hover:text-white'
                             }`}
                           >
@@ -6135,7 +6135,7 @@ export default function App() {
                             onClick={() => setAppLang('en')}
                             className={`rounded-lg border px-3 py-1 text-[11px] font-semibold transition ${
                               appLang === 'en'
-                                ? 'border-[#E11D48] bg-[#E11D48]/20 text-white'
+                                ? 'border-[#EAB308] bg-[#EAB308]/20 text-white'
                                 : 'border-white/10 bg-[#0B0D12] text-zinc-400 hover:text-white'
                             }`}
                           >
@@ -6161,7 +6161,7 @@ export default function App() {
                                 if (lang.toLowerCase().includes('ang') || lang.toLowerCase().includes('en')) setAppLang('en');
                               }}
                               className={`flex w-full items-center justify-between gap-2.5 px-3 py-2 text-left transition ${
-                                selectedLang === lang ? 'bg-[#E11D48]/20 text-white' : 'hover:bg-white/[0.04]'
+                                selectedLang === lang ? 'bg-[#EAB308]/20 text-white' : 'hover:bg-white/[0.04]'
                               }`}
                             >
                               <span>{lang}</span>
@@ -6375,7 +6375,7 @@ export default function App() {
                             onClick={() => setScanSchedule(opt.id)}
                             className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                               scanSchedule === opt.id
-                                ? 'border-[#E11D48] bg-[#E11D48]/15 text-white'
+                                ? 'border-[#EAB308] bg-[#EAB308]/15 text-white'
                                 : 'border-white/[0.08] bg-[#0B0D12] text-zinc-400 hover:text-zinc-200'
                             }`}
                           >
@@ -6390,7 +6390,7 @@ export default function App() {
                         type="checkbox"
                         checked={deepDocScan}
                         onChange={(e) => setDeepDocScan(e.target.checked)}
-                        className="h-4 w-4 accent-[#E11D48]"
+                        className="h-4 w-4 accent-[#EAB308]"
                       />
                       <span>Analyser en profondeur les documents téléchargés et pièces jointes</span>
                     </label>
@@ -6857,7 +6857,7 @@ export default function App() {
                               setTab('dashboard');
                               runQuickSystemScan();
                             }}
-                            className="rounded-lg bg-[#E11D48] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#EF4444]"
+                            className="rounded-lg bg-[#EAB308] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#EF4444]"
                           >
                             Lancer une analyse
                           </button>
@@ -7038,7 +7038,7 @@ export default function App() {
                           type="text"
                           value={quarantineDir}
                           onChange={(e) => setQuarantineDir(e.target.value)}
-                          className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3 py-2 text-xs text-white outline-none focus:border-[#E11D48]/60"
+                          className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3 py-2 text-xs text-white outline-none focus:border-[#EAB308]/60"
                         />
                       </div>
                     </div>
@@ -7233,7 +7233,7 @@ export default function App() {
                                   onClick={() => setSelectedExclusion(item)}
                                   className={`flex w-full px-3 py-2 text-left transition ${
                                     selectedExclusion === item
-                                      ? 'bg-[#E11D48]/20 text-white'
+                                      ? 'bg-[#EAB308]/20 text-white'
                                       : 'hover:bg-white/[0.04]'
                                   }`}
                                 >

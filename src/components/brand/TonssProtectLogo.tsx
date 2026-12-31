@@ -14,7 +14,7 @@ export function TonssProtectLogo({
       <path
         d="M32 4L56 13.5V30.5C56 45.2 45.7 56.4 32 60C18.3 56.4 8 45.2 8 30.5V13.5L32 4Z"
         fill="#0B0D12"
-        stroke="#E11D48"
+        stroke="#EAB308"
         strokeWidth="3.5"
         strokeLinejoin="round"
       />

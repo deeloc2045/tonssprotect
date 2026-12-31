@@ -60,7 +60,7 @@ export function Sidebar() {
               href={item.href}
               className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${
                 active
-                  ? 'border border-[#E11D48]/35 bg-[#E11D48]/12 text-white shadow-[0_0_20px_rgba(225,29,72,0.16)]'
+                  ? 'border border-[#EAB308]/35 bg-[#EAB308]/12 text-white shadow-[0_0_20px_rgba(234, 179, 8,0.16)]'
                   : 'text-[#94A3B8] hover:bg-white/[0.04] hover:text-[#F8FAFC]'
               }`}
             >

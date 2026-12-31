@@ -242,7 +242,7 @@ export function TakkitPricingSection() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="E-mail (pour inscription / abonnement)"
-              className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+              className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#EAB308]"
             />
             <div className="relative">
               <input
@@ -250,7 +250,7 @@ export function TakkitPricingSection() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Mot de passe (6+ car.)"
-                className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 pr-11 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+                className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-4 py-3 pr-11 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#EAB308]"
               />
               <button
                 type="button"
@@ -294,7 +294,7 @@ export function TakkitPricingSection() {
                     type="button"
                     disabled={loadingPlan !== null}
                     onClick={handleRequestResetCode}
-                    className="rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                    className="rounded-xl bg-[#EAB308] px-4 py-2 text-xs font-semibold text-white hover:bg-[#CA8A04] disabled:opacity-50"
                   >
                     Envoyer un code de vérification
                   </button>
@@ -306,7 +306,7 @@ export function TakkitPricingSection() {
                     value={resetCode}
                     onChange={(e) => setResetCode(e.target.value)}
                     placeholder="Code à 6 chiffres"
-                    className="rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3 py-2 text-xs text-white outline-none focus:border-[#E11D48]"
+                    className="rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3 py-2 text-xs text-white outline-none focus:border-[#EAB308]"
                   />
                   <div className="relative">
                     <input
@@ -314,7 +314,7 @@ export function TakkitPricingSection() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Nouveau mot de passe"
-                      className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3 py-2 pr-9 text-xs text-white outline-none focus:border-[#E11D48]"
+                      className="w-full rounded-xl border border-white/[0.12] bg-[#0B0D12] px-3 py-2 pr-9 text-xs text-white outline-none focus:border-[#EAB308]"
                     />
                     <button
                       type="button"
@@ -412,8 +412,8 @@ export function TakkitPricingSection() {
           </button>
         </div>
 
-        <div className="glass-elevated relative flex flex-col justify-between rounded-2xl border border-[#E11D48]/50 p-6 shadow-[0_0_32px_rgba(225,29,72,0.18)]">
-          <span className="absolute -top-3 right-5 rounded-full bg-[#E11D48] px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+        <div className="glass-elevated relative flex flex-col justify-between rounded-2xl border border-[#EAB308]/50 p-6 shadow-[0_0_32px_rgba(234, 179, 8,0.18)]">
+          <span className="absolute -top-3 right-5 rounded-full bg-[#EAB308] px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
             Économisez 33 %
           </span>
           <div>
@@ -435,7 +435,7 @@ export function TakkitPricingSection() {
             type="button"
             disabled={loadingPlan !== null}
             onClick={() => handlePaddleCheckout('yearly')}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#E11D48] py-2.5 text-xs font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#EAB308] py-2.5 text-xs font-semibold text-white transition hover:bg-[#CA8A04] disabled:opacity-50"
           >
             {loadingPlan === 'yearly' ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

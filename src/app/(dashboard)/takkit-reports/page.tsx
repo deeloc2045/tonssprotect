@@ -59,7 +59,7 @@ export default function TakkitReportsPage() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-white">
-                <FileText className="h-6 w-6 text-[#E11D48]" />
+                <FileText className="h-6 w-6 text-[#EAB308]" />
                 Rapports Takkit Antivirus
               </h1>
               <p className="mt-1 text-sm text-zinc-400">

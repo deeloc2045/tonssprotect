@@ -180,7 +180,7 @@ export default function TakkitThemeAdminPage() {
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#E11D48] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,72,0.3)] transition hover:bg-[#BE123C] disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#EAB308] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(234, 179, 8,0.3)] transition hover:bg-[#CA8A04] disabled:opacity-50"
             >
               {saving ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               Publier sur Takkit
@@ -215,7 +215,7 @@ export default function TakkitThemeAdminPage() {
                     }}
                     className={`rounded-xl border p-3 text-left transition ${
                       active
-                        ? 'border-[#E11D48] bg-[#E11D48]/15 text-white'
+                        ? 'border-[#EAB308] bg-[#EAB308]/15 text-white'
                         : 'border-white/[0.08] bg-[#0B0D12]/60 text-zinc-300 hover:border-white/20'
                     }`}
                   >
@@ -243,7 +243,7 @@ export default function TakkitThemeAdminPage() {
                   type="text"
                   value={theme.title}
                   onChange={(e) => setTheme((t) => ({ ...t, title: e.target.value, theme_id: 'custom' }))}
-                  className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#E11D48]"
+                  className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#EAB308]"
                 />
               </div>
 
@@ -255,7 +255,7 @@ export default function TakkitThemeAdminPage() {
                   type="text"
                   value={theme.subtitle}
                   onChange={(e) => setTheme((t) => ({ ...t, subtitle: e.target.value, theme_id: 'custom' }))}
-                  className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#E11D48]"
+                  className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#EAB308]"
                 />
               </div>
 
@@ -267,7 +267,7 @@ export default function TakkitThemeAdminPage() {
                   type="text"
                   value={theme.badge_text}
                   onChange={(e) => setTheme((t) => ({ ...t, badge_text: e.target.value, theme_id: 'custom' }))}
-                  className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#E11D48]"
+                  className="w-full rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#EAB308]"
                 />
               </div>
 
@@ -286,7 +286,7 @@ export default function TakkitThemeAdminPage() {
                         ? 'Image locale chargée'
                         : 'https://.../fond-evenement.jpg'
                     }
-                    className="flex-1 rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#E11D48]"
+                    className="flex-1 rounded-xl border border-white/[0.1] bg-[#0B0D12] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#EAB308]"
                   />
                   <input
                     ref={fileInputRef}

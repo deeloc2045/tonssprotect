@@ -91,7 +91,7 @@ export function TakkitHeroCta() {
       <a
         href={current.downloadUrl}
         download={current.downloadUrl.split('/').pop()}
-        className="inline-flex items-center gap-2.5 rounded-xl bg-[#E11D48] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_0_32px_rgba(225,29,72,0.38)] transition hover:bg-[#EF4444]"
+        className="inline-flex items-center gap-2.5 rounded-xl bg-[#EAB308] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_0_32px_rgba(234, 179, 8,0.38)] transition hover:bg-[#EF4444]"
       >
         <Download className="h-4 w-4" />
         <span>
@@ -143,7 +143,7 @@ export function TakkitDownloadClient() {
                 onClick={() => setSelected(item.id)}
                 className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
                   isSelected
-                    ? 'bg-[#E11D48] text-white shadow'
+                    ? 'bg-[#EAB308] text-white shadow'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
@@ -164,7 +164,7 @@ export function TakkitDownloadClient() {
       <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-7">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#E11D48]/35 bg-[#E11D48]/10 text-[#EF4444]">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#EAB308]/35 bg-[#EAB308]/10 text-[#EF4444]">
               <PlatformIcon id={active.id} className="h-6 w-6" />
             </div>
             <div>
@@ -197,7 +197,7 @@ export function TakkitDownloadClient() {
           <a
             href={active.downloadUrl}
             download={active.downloadUrl.split('/').pop()}
-            className="flex items-center justify-center gap-2.5 rounded-2xl bg-[#E11D48] px-6 py-4 text-sm font-bold text-white shadow-[0_0_28px_rgba(225,29,72,0.3)] transition hover:bg-[#EF4444]"
+            className="flex items-center justify-center gap-2.5 rounded-2xl bg-[#EAB308] px-6 py-4 text-sm font-bold text-white shadow-[0_0_28px_rgba(234, 179, 8,0.3)] transition hover:bg-[#EF4444]"
           >
             <Download className="h-4 w-4" />
             Télécharger {active.label} ({active.format})

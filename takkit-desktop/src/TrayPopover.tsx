@@ -118,6 +118,7 @@ export default function TrayPopover() {
     try {
       const raw = localStorage.getItem('takkit_menu_widgets');
       if (raw) {
+        setShowRecommendations(JSON.parse(raw).recommendations !== false);
         const parsed = JSON.parse(raw);
         setShowRecommendations(parsed.recommendations !== false);
         setShowDrives(parsed.drives !== false);
@@ -957,50 +958,50 @@ export default function TrayPopover() {
           </div>
         </div>
       ) : (
-      <div className="space-y-4 overflow-y-auto pr-0.5">
-        {/* Recommandations */}
-        {showRecommendations && (
-        <div>
-          <h2 className="mb-2.5 text-xs font-bold tracking-wide text-zinc-200">
-            Recommandations
-          </h2>
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
-              <div>
-                <Monitor className="mb-2 h-4 w-4 text-zinc-300" />
-                <p className="text-[11px] leading-snug text-zinc-300">
-                  Faites de la place en effaçant les fichiers inutiles.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => openMain('nav_privacy')}
-                className="mt-3 w-full rounded-lg bg-[#FACC15] px-2 py-1.5 text-[11px] font-bold text-[#0B0D12] transition hover:bg-yellow-300"
-              >
-                Libérez de l’espace
-              </button>
-            </div>
+        <div className="space-y-4 overflow-y-auto pr-0.5">
+          {/* Recommandations */}
+          {showRecommendations && (
+            <div>
+              <h2 className="mb-2.5 text-xs font-bold tracking-wide text-zinc-200">
+                Recommandations
+              </h2>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+                  <div>
+                    <Monitor className="mb-2 h-4 w-4 text-zinc-300" />
+                    <p className="text-[11px] leading-snug text-zinc-300">
+                      Faites de la place en effaçant les fichiers inutiles.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openMain('nav_privacy')}
+                    className="mt-3 w-full rounded-lg bg-[#FACC15] px-2 py-1.5 text-[11px] font-bold text-[#0B0D12] transition hover:bg-yellow-300"
+                  >
+                    Libérez de l’espace
+                  </button>
+                </div>
 
-            <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
-              <div>
-                <Bug className="mb-2 h-4 w-4 text-[#EF4444]" />
-                <p className="text-[11px] leading-snug text-zinc-300">
-                  Lancez une analyse pour détecter d’éventuelles menaces.
-                </p>
+                <div className="flex flex-col justify-between rounded-xl border border-[#232836] bg-[#181B26] p-3">
+                  <div>
+                    <Bug className="mb-2 h-4 w-4 text-[#EF4444]" />
+                    <p className="text-[11px] leading-snug text-zinc-300">
+                      Lancez une analyse pour détecter d’éventuelles menaces.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openMain('scan_quick')}
+                    className="mt-3 w-full rounded-lg bg-[#FACC15] px-2 py-1.5 text-[11px] font-bold text-[#0B0D12] transition hover:bg-yellow-300"
+                  >
+                    Lancer l’Analyse
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => openMain('scan_quick')}
-                className="mt-3 w-full rounded-lg bg-[#FACC15] px-2 py-1.5 text-[11px] font-bold text-[#0B0D12] transition hover:bg-yellow-300"
-              >
-                Lancer l’Analyse
-              </button>
             </div>
-          </div>
-        </div>
-        )}
+          )}
 
-        {/* Vue d'ensemble */}
+          {/* Vue d'ensemble */}
           <div className="space-y-2.5">
             <h2 className="text-xs font-bold tracking-wide text-zinc-200">
               Vue d’ensemble du système
@@ -1176,25 +1177,25 @@ export default function TrayPopover() {
               </div>
 
               {showDrives && (
-              <div
-                onClick={() => setActiveDetail('devices')}
-                className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
-              >
-                <p className="text-xs font-bold text-white">Appareils connectés</p>
-                {stats.connected_devices.length === 0 ? (
-                  <p className="mt-2 text-[11px] text-zinc-400">
-                    Aucun appareil connecté
-                  </p>
-                ) : (
-                  <ul className="mt-1.5 space-y-1 text-[11px] text-zinc-300">
-                    {stats.connected_devices.map((dev) => (
-                      <li key={dev} className="truncate">
-                        • {dev}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+                <div
+                  onClick={() => setActiveDetail('devices')}
+                  className="cursor-pointer rounded-xl border border-[#232836] bg-[#181B26] p-3 transition hover:border-sky-400/40"
+                >
+                  <p className="text-xs font-bold text-white">Appareils connectés</p>
+                  {stats.connected_devices.length === 0 ? (
+                    <p className="mt-2 text-[11px] text-zinc-400">
+                      Aucun appareil connecté
+                    </p>
+                  ) : (
+                    <ul className="mt-1.5 space-y-1 text-[11px] text-zinc-300">
+                      {stats.connected_devices.map((dev) => (
+                        <li key={dev} className="truncate">
+                          • {dev}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
             </div>
             {showDropbox && (

@@ -74,7 +74,7 @@ fun TakkitTheme(content: @Composable () -> Unit) {
             primary = TakkitColors.AccentRed,
             background = TakkitColors.BgCanvas,
             surface = TakkitColors.CardSurface,
-            onPrimary = Color.White,
+            onPrimary = Color(0xFF0B0D12),
             onBackground = TakkitColors.TextPrimary,
             onSurface = TakkitColors.TextPrimary
         ),

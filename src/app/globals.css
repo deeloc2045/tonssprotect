@@ -9,9 +9,9 @@
     --glass-border: rgba(255, 255, 255, 0.08);
     --glass-border-hover: rgba(255, 255, 255, 0.16);
     --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.36);
-    --accent-primary: #E11D48;
-    --accent-primary-hover: #BE123C;
-    --accent-primary-glow: rgba(225, 29, 72, 0.22);
+    --accent-primary: #EAB308;
+    --accent-primary-hover: #CA8A04;
+    --accent-primary-glow: rgba(234, 179, 8, 0.22);
     --accent-amber: #F59E0B;
     --status-safe: #10B981;
     --status-safe-glow: rgba(16, 185, 129, 0.20);
@@ -31,7 +31,7 @@
 .soc-grid-bg {
   background-color: var(--bg-canvas);
   background-image:
-    radial-gradient(ellipse 65% 50% at 15% 0%, rgba(225, 29, 72, 0.08), transparent 70%),
+    radial-gradient(ellipse 65% 50% at 15% 0%, rgba(234, 179, 8, 0.08), transparent 70%),
     radial-gradient(ellipse 55% 45% at 88% 15%, rgba(56, 189, 248, 0.05), transparent 70%),
     linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);

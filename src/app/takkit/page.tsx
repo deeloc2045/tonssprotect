@@ -35,9 +35,9 @@ export const metadata = {
 
 export default function TakkitPage() {
   return (
-    <div className="soc-grid-bg min-h-screen text-[#F8FAFC] selection:bg-[#E11D48]/30 selection:text-white">
+    <div className="soc-grid-bg min-h-screen text-[#F8FAFC] selection:bg-[#EAB308]/30 selection:text-white">
       {/* Halo ambiant discret */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(225,29,72,0.14),transparent_65%)]" />
+      <div className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(234, 179, 8,0.14),transparent_65%)]" />
 
       {/* Navigation vitrine */}
       <header className="glass-elevated sticky top-0 z-30 border-b border-white/[0.08]">
@@ -72,7 +72,7 @@ export default function TakkitPage() {
 
           <a
             href="#telechargement"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EAB308] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#CA8A04]"
           >
             Télécharger
           </a>
@@ -142,7 +142,7 @@ export default function TakkitPage() {
                     <span className="font-semibold text-[#10B981]">Protégé</span>
                   </div>
                   <div className="space-y-1 text-zinc-400">
-                    <div className="rounded-md border-l-2 border-[#E11D48] bg-[#E11D48]/10 px-2 py-1.5 font-medium text-white">
+                    <div className="rounded-md border-l-2 border-[#EAB308] bg-[#EAB308]/10 px-2 py-1.5 font-medium text-white">
                       Tableau de bord
                     </div>
                     <div className="px-2 py-1">Scan rapide</div>
