@@ -149,9 +149,10 @@ fun TakkitMainScreen() {
                 vpnConnected = true
                 vpnIpText = it.clientAddress.substringBefore("/")
                 vpnStatusMessage = "Tunnel chiffré actif via ${it.region}"
-            }.onFailure {
+            }.onFailure { err ->
                 vpnConnected = false
-                vpnStatusMessage = "Erreur tunnel : ${it.message}"
+                val msg = err.message?.takeIf { m -> m.isNotBlank() } ?: err.javaClass.simpleName
+                vpnStatusMessage = "Erreur tunnel : $msg"
             }
         }
     }

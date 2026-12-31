@@ -3,8 +3,10 @@ package com.tonssproduction.takkit
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
+import com.wireguard.android.backend.BackendException
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
+import com.wireguard.config.BadConfigException
 import com.wireguard.config.Config
 import java.io.BufferedReader
 import java.io.StringReader
@@ -28,24 +30,45 @@ class TakkitVpnManager(
     }
 
     fun connect(node: VpnNodeConfig) {
+        val priv = node.privateKey.trim()
+        val addr = node.clientAddress.trim().ifEmpty { "10.8.0.2/32" }
+        val dns = node.dns.trim().ifEmpty { "1.1.1.1, 9.9.9.9" }
+        val pub = node.publicKey.trim()
+        val ep = node.endpoint.trim()
+        val allowedIps = if (addr.contains(":")) "0.0.0.0/0, ::/0" else "0.0.0.0/0"
+
         val wgConfigText = """
             [Interface]
-            PrivateKey = ${node.privateKey}
-            Address = ${node.clientAddress}
-            DNS = ${node.dns}
+            PrivateKey = $priv
+            Address = $addr
+            DNS = $dns
 
             [Peer]
-            PublicKey = ${node.publicKey}
-            Endpoint = ${node.endpoint}
-            AllowedIPs = 0.0.0.0/0, ::/0
+            PublicKey = $pub
+            Endpoint = $ep
+            AllowedIPs = $allowedIps
             PersistentKeepalive = 25
         """.trimIndent()
 
-        val config = Config.parse(BufferedReader(StringReader(wgConfigText)))
-        backend.setState(tunnel, Tunnel.State.UP, config)
+        try {
+            val config = Config.parse(BufferedReader(StringReader(wgConfigText)))
+            backend.setState(tunnel, Tunnel.State.UP, config)
+        } catch (e: BackendException) {
+            val detail = e.reason?.name ?: e.message ?: "Erreur GoBackend"
+            throw IllegalStateException("WireGuard ($detail)", e)
+        } catch (e: BadConfigException) {
+            val detail = e.reason?.name ?: e.message ?: "Configuration invalide"
+            throw IllegalStateException("Config WireGuard ($detail)", e)
+        } catch (e: Throwable) {
+            val msg = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+            throw IllegalStateException(msg, e)
+        }
     }
 
     fun disconnect() {
-        backend.setState(tunnel, Tunnel.State.DOWN, null)
+        try {
+            backend.setState(tunnel, Tunnel.State.DOWN, null)
+        } catch (_: Throwable) {
+        }
     }
 }

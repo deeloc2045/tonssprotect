@@ -19,7 +19,7 @@ object TakkitColors {
 
 enum class TakkitNavTab(val label: String) {
     ACCUEIL("Accueil"),
-    PROTECTIONS("Protections"),
+    PROTECTIONS("Sécurité"),
     VPN("VPN"),
     OUTILS("Outils"),
     COMPTE("Compte")
