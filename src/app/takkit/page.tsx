@@ -21,6 +21,17 @@ import {
   TakkitHeroCta,
 } from '@/components/takkit/TakkitDownloadClient';
 import { TakkitPricingSection } from '@/components/takkit/TakkitPricingSection';
+import { readTonssBaseDoc } from '@/lib/takkit/store';
+
+export const dynamic = 'force-dynamic';
+
+interface VitrineTheme {
+  wallpaper_url?: string;
+  gradient_from?: string;
+  gradient_to?: string;
+  badge_text?: string;
+  title?: string;
+}
 
 export const metadata = {
   title: 'Takkit — Antivirus & Protection Système par Tonss Production',
@@ -33,11 +44,30 @@ export const metadata = {
   },
 };
 
-export default function TakkitPage() {
+export default async function TakkitPage() {
+  const socTheme = await readTonssBaseDoc<VitrineTheme>(
+    'takkit_theme_config',
+    'tonssprotect-takkit-theme.json',
+    {}
+  );
+  const wallpaperUrl = socTheme?.wallpaper_url?.trim() || '';
+
   return (
-    <div className="soc-grid-bg min-h-screen text-[#F8FAFC] selection:bg-[#EAB308]/30 selection:text-white">
+    <div
+      className="soc-grid-bg relative min-h-screen text-[#F8FAFC] selection:bg-[#EAB308]/30 selection:text-white"
+      style={
+        wallpaperUrl
+          ? {
+              backgroundImage: `linear-gradient(to bottom, rgba(11,13,18,0.78), rgba(11,13,18,0.92)), url(${wallpaperUrl})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              backgroundAttachment: 'fixed',
+            }
+          : undefined
+      }
+    >
       {/* Halo ambiant discret */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(234, 179, 8,0.14),transparent_65%)]" />
+      <div className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(234,179,8,0.14),transparent_65%)]" />
 
       {/* Navigation vitrine */}
       <header className="glass-elevated sticky top-0 z-30 border-b border-white/[0.08]">
@@ -154,7 +184,18 @@ export default function TakkitPage() {
                   </div>
                 </div>
 
-                <div className="col-span-8 flex flex-col items-center justify-center p-6 text-center">
+                <div
+                  className="col-span-8 flex flex-col items-center justify-center p-6 text-center"
+                  style={
+                    wallpaperUrl
+                      ? {
+                          backgroundImage: `linear-gradient(rgba(9,11,16,0.45), rgba(9,11,16,0.72)), url(${wallpaperUrl})`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                        }
+                      : undefined
+                  }
+                >
                   <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#10B981]/40 bg-[#10B981]/10 text-[#10B981] shadow-[0_0_24px_rgba(16,185,129,0.2)]">
                     <ShieldCheck className="h-7 w-7" />
                   </div>

@@ -4,9 +4,13 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
+import android.util.Base64
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -440,6 +444,28 @@ object TakkitBackend {
         }
     }
 
+    fun loadWallpaperBitmap(wallpaperUrl: String): ImageBitmap? {
+        if (wallpaperUrl.isBlank()) return null
+        return try {
+            if (wallpaperUrl.startsWith("data:", ignoreCase = true)) {
+                val base64Part = wallpaperUrl.substringAfter("base64,", "")
+                if (base64Part.isBlank()) return null
+                val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            } else {
+                val conn = (URL(wallpaperUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                }
+                conn.inputStream.use { input ->
+                    BitmapFactory.decodeStream(input)?.asImageBitmap()
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun syncWithCloud(
         context: Context,
         email: String?,
@@ -447,7 +473,7 @@ object TakkitBackend {
         threatsFound: Int,
         strictFirewall: Boolean,
         backgroundMode: Boolean
-    ): Triple<Boolean, Int, SubscriptionState?> {
+    ): CloudSyncResult {
         return try {
             val payload = JSONObject().apply {
                 put("device_id", getDeviceId(context))
@@ -467,9 +493,15 @@ object TakkitBackend {
                 readTimeout = 6000
             }
             conn.outputStream.use { it.write(payload.toString().toByteArray()) }
-            if (conn.responseCode !in 200..299) return Triple(false, 0, null)
+            if (conn.responseCode !in 200..299) {
+                return CloudSyncResult(false, 0, null, null)
+            }
             val json = JSONObject(conn.inputStream.bufferedReader().readText())
             val threatsCount = json.optInt("threats_count", 1)
+            val wallpaperUrl = json.optJSONObject("theme")
+                ?.optString("wallpaper_url", "")
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
             val subObj = json.optJSONObject("subscription")
             val sub = if (subObj != null && !email.isNullOrBlank()) {
                 SubscriptionState(
@@ -479,9 +511,9 @@ object TakkitBackend {
                     email = subObj.optString("email", email)
                 )
             } else null
-            Triple(true, threatsCount, sub)
+            CloudSyncResult(true, threatsCount, sub, wallpaperUrl)
         } catch (_: Exception) {
-            Triple(false, 0, null)
+            CloudSyncResult(false, 0, null, null)
         }
     }
 

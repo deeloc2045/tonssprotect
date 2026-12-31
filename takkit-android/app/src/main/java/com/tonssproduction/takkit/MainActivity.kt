@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -123,6 +124,7 @@ fun TakkitMainScreen() {
     var signatureCount by remember { mutableIntStateOf(1) }
     var storageStats by remember { mutableStateOf(TakkitBackend.getStorageStats(context)) }
     var toolsMessage by remember { mutableStateOf<String?>(null) }
+    var wallpaperBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
     // VPN WireGuard
     var vpnConnected by remember { mutableStateOf(false) }
@@ -212,11 +214,15 @@ fun TakkitMainScreen() {
         }
 
         withContext(Dispatchers.IO) {
+            val cachedWp = prefs.getString("soc_wallpaper_url", "") ?: ""
+            if (cachedWp.isNotBlank()) {
+                wallpaperBitmap = TakkitBackend.loadWallpaperBitmap(cachedWp)
+            }
             vpnRegions = TakkitBackend.fetchVpnRegions()
             if (vpnRegions.isNotEmpty() && !vpnRegions.contains(selectedRegion)) {
                 selectedRegion = vpnRegions.first()
             }
-            val (ok, count, sub) = TakkitBackend.syncWithCloud(
+            val syncRes = TakkitBackend.syncWithCloud(
                 context = context,
                 email = savedEmail,
                 scannedCount = scannedCount,
@@ -224,14 +230,22 @@ fun TakkitMainScreen() {
                 strictFirewall = strictFirewall,
                 backgroundMode = backgroundProtection
             )
-            cloudSynced = ok
-            if (count > 0) signatureCount = count
-            if (sub != null) {
-                subscription = sub
+            cloudSynced = syncRes.ok
+            if (syncRes.threatsCount > 0) signatureCount = syncRes.threatsCount
+            if (syncRes.subscription != null) {
+                subscription = syncRes.subscription
                 prefs.edit()
-                    .putString("plan", sub.plan ?: "trial")
-                    .putInt("days_remaining", sub.daysRemaining)
+                    .putString("plan", syncRes.subscription.plan ?: "trial")
+                    .putInt("days_remaining", syncRes.subscription.daysRemaining)
                     .apply()
+            }
+            val wpUrl = syncRes.wallpaperUrl
+            if (!wpUrl.isNullOrBlank()) {
+                prefs.edit().putString("soc_wallpaper_url", wpUrl).apply()
+                wallpaperBitmap = TakkitBackend.loadWallpaperBitmap(wpUrl)
+            } else if (syncRes.ok) {
+                prefs.edit().remove("soc_wallpaper_url").apply()
+                wallpaperBitmap = null
             }
         }
     }
@@ -315,6 +329,19 @@ fun TakkitMainScreen() {
                 )
                 .padding(innerPadding)
         ) {
+            wallpaperBitmap?.let { bmp ->
+                Image(
+                    bitmap = bmp,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(TakkitColors.BgCanvas.copy(alpha = 0.74f))
+                )
+            }
             when (activeTab) {
                 TakkitNavTab.ACCUEIL -> AccueilScreen(
                     isProtected = alerts.isEmpty(),
@@ -487,7 +514,7 @@ fun TakkitMainScreen() {
                     onCheckUpdates = {
                         scope.launch {
                             toolsMessage = "Vérification en cours..."
-                            val (ok, count, _) = withContext(Dispatchers.IO) {
+                            val syncRes = withContext(Dispatchers.IO) {
                                 TakkitBackend.syncWithCloud(
                                     context,
                                     savedEmail,
@@ -497,9 +524,9 @@ fun TakkitMainScreen() {
                                     backgroundProtection
                                 )
                             }
-                            cloudSynced = ok
-                            if (count > 0) signatureCount = count
-                            toolsMessage = if (ok) {
+                            cloudSynced = syncRes.ok
+                            if (syncRes.threatsCount > 0) signatureCount = syncRes.threatsCount
+                            toolsMessage = if (syncRes.ok) {
                                 "Base virus à jour ($signatureCount signatures) · Takkit v1.0.0"
                             } else {
                                 "Impossible de joindre TonssProtect Cloud."

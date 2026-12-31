@@ -2087,7 +2087,18 @@ export default function App() {
   ];
 
   return (
-    <div className="glass-canvas flex h-screen w-screen flex-col overflow-hidden text-[#F8FAFC] md:flex-row">
+    <div
+      className="glass-canvas flex h-screen w-screen flex-col overflow-hidden text-[#F8FAFC] md:flex-row"
+      style={
+        eventTheme.wallpaper_url
+          ? {
+              backgroundImage: `linear-gradient(rgba(11,13,18,0.72), rgba(11,13,18,0.88)), url(${eventTheme.wallpaper_url})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }
+          : undefined
+      }
+    >
       {/* Barre supérieure mobile (APK / petits écrans) */}
       <header className="glass-panel flex items-center justify-between border-b border-white/[0.08] px-4 py-3 md:hidden">
         <div className="flex items-center gap-2.5">

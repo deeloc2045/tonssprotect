@@ -88,6 +88,13 @@ data class VpnNodeConfig(
     val dns: String
 )
 
+data class CloudSyncResult(
+    val ok: Boolean,
+    val threatsCount: Int,
+    val subscription: SubscriptionState?,
+    val wallpaperUrl: String?
+)
+
 val DEFAULT_VPN_REGIONS = listOf(
     "France — Paris",
     "Suisse — Zurich",
