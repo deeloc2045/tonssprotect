@@ -2,6 +2,8 @@ package com.tonssproduction.takkit
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.net.VpnService
@@ -30,9 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -563,13 +566,7 @@ private fun AccueilScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.mipmap.ic_launcher),
-                        contentDescription = "Logo Takkit",
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                    )
+                    TakkitAppLogo(modifier = Modifier.size(40.dp))
                     Column {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1454,6 +1451,45 @@ private fun CompteScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TakkitAppLogo(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val logoBitmap: ImageBitmap? = remember(context) {
+        runCatching {
+            val drawable = context.packageManager.getApplicationIcon(context.packageName)
+            val w = drawable.intrinsicWidth.coerceAtLeast(96)
+            val h = drawable.intrinsicHeight.coerceAtLeast(96)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = AndroidCanvas(bmp)
+            drawable.setBounds(0, 0, w, h)
+            drawable.draw(canvas)
+            bmp.asImageBitmap()
+        }.getOrNull()
+    }
+
+    if (logoBitmap != null) {
+        Image(
+            bitmap = logoBitmap,
+            contentDescription = "Logo Takkit",
+            modifier = modifier.clip(RoundedCornerShape(10.dp))
+        )
+    } else {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(TakkitColors.AccentRed)
+        ) {
+            Text(
+                text = "T",
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 20.sp
+            )
         }
     }
 }

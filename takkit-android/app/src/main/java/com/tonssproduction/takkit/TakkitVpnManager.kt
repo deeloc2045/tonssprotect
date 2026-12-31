@@ -13,7 +13,8 @@ class TakkitVpnManager(
     context: Context,
     private val onStateChanged: (Boolean) -> Unit
 ) {
-    private val backend = GoBackend(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val backend: GoBackend by lazy { GoBackend(appContext) }
 
     private val tunnel = object : Tunnel {
         override fun getName(): String = "TakkitVPN"
