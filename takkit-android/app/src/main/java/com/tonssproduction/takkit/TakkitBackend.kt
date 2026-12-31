@@ -241,6 +241,51 @@ object TakkitBackend {
             .edit().remove(entry.quarantinePath).apply()
     }
 
+    private fun findCleanableTargets(context: Context): List<File> {
+        val targets = mutableListOf<File>()
+
+        context.cacheDir.listFiles()?.forEach { targets.add(it) }
+        context.externalCacheDir?.listFiles()?.forEach { targets.add(it) }
+
+        val ext = Environment.getExternalStorageDirectory()
+        val thumbDirs = listOf(
+            File(ext, "DCIM/.thumbnails"),
+            File(ext, "Pictures/.thumbnails"),
+            File(ext, "Movies/.thumbnails")
+        )
+        for (td in thumbDirs) {
+            if (td.exists() && td.isDirectory) {
+                td.listFiles()?.forEach { targets.add(it) }
+            }
+        }
+
+        val scanRoots = listOf(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+            File(ext, "Android/media/com.whatsapp/WhatsApp/Media"),
+            File(ext, "Telegram")
+        ).filter { it.exists() && it.isDirectory }
+
+        val junkExts = setOf("tmp", "temp", "log", "bak", "cache", "part", "crdownload", "exo")
+        val junkNames = setOf("thumbs.db", ".ds_store", "desktop.ini")
+        var scanned = 0
+
+        for (root in scanRoots) {
+            val walk = root.walkTopDown().maxDepth(3).filter { it.isFile }
+            for (f in walk) {
+                if (scanned >= 800) break
+                scanned++
+                val extLower = f.extension.lowercase()
+                val nameLower = f.name.lowercase()
+                if (junkExts.contains(extLower) || junkNames.contains(nameLower)) {
+                    targets.add(f)
+                }
+            }
+        }
+
+        return targets.distinctBy { it.absolutePath }
+    }
+
     fun getStorageStats(context: Context): StorageStats {
         val stat = StatFs(Environment.getDataDirectory().path)
         val total = stat.totalBytes
@@ -251,21 +296,55 @@ object TakkitBackend {
         val mem = ActivityManager.MemoryInfo()
         am.getMemoryInfo(mem)
 
-        val cacheBytes = dirSize(context.cacheDir) + (context.externalCacheDir?.let { dirSize(it) } ?: 0L)
+        val cleanables = findCleanableTargets(context)
+        var cleanableBytes = 0L
+        var cleanableCount = 0
+        for (f in cleanables) {
+            if (f.isDirectory) {
+                cleanableBytes += dirSize(f)
+                cleanableCount += f.walkTopDown().filter { it.isFile }.count().coerceAtLeast(1)
+            } else if (f.exists()) {
+                cleanableBytes += f.length()
+                cleanableCount++
+            }
+        }
+
         return StorageStats(
             totalHuman = formatBytes(total),
             freeHuman = formatBytes(free),
             usedFraction = usedFraction,
             ramFreeHuman = formatBytes(mem.availMem),
-            cacheHuman = formatBytes(cacheBytes)
+            cacheHuman = formatBytes(cleanableBytes),
+            cleanableCount = cleanableCount
         )
     }
 
-    fun clearCache(context: Context): Int {
-        var count = 0
-        context.cacheDir.listFiles()?.forEach { if (it.deleteRecursively()) count++ }
-        context.externalCacheDir?.listFiles()?.forEach { if (it.deleteRecursively()) count++ }
-        return count
+    fun clearCache(context: Context): Pair<Int, String> {
+        val cleanables = findCleanableTargets(context)
+        var deletedCount = 0
+        var freedBytes = 0L
+
+        for (f in cleanables) {
+            if (!f.exists()) continue
+            val size = if (f.isDirectory) dirSize(f) else f.length()
+            val filesInTarget = if (f.isDirectory) f.walkTopDown().filter { it.isFile }.count().coerceAtLeast(1) else 1
+            if (f.deleteRecursively()) {
+                deletedCount += filesInTarget
+                freedBytes += size
+            }
+        }
+
+        // Optimisation RAM légère en arrière-plan
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        am?.runningAppProcesses?.forEach { proc ->
+            if (proc.processName != context.packageName &&
+                proc.importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
+            ) {
+                runCatching { am.killBackgroundProcesses(proc.processName) }
+            }
+        }
+
+        return deletedCount to formatBytes(freedBytes)
     }
 
     fun checkLinkSafety(rawUrl: String): Pair<Boolean, String> {

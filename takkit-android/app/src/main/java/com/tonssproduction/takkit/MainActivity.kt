@@ -462,9 +462,19 @@ fun TakkitMainScreen() {
                     message = toolsMessage,
                     onCleanCache = {
                         scope.launch {
-                            val count = withContext(Dispatchers.IO) { TakkitBackend.clearCache(context) }
-                            storageStats = TakkitBackend.getStorageStats(context)
-                            toolsMessage = "$count élément(s) temporaire(s) nettoyé(s)."
+                            toolsMessage = "Nettoyage en cours..."
+                            val (count, freed) = withContext(Dispatchers.IO) { TakkitBackend.clearCache(context) }
+                            storageStats = withContext(Dispatchers.IO) { TakkitBackend.getStorageStats(context) }
+                            toolsMessage = if (count > 0) {
+                                "$count fichier(s) temporaire(s) nettoyé(s) · $freed libérés"
+                            } else {
+                                "Stockage propre et mémoire optimisée (aucun fichier temporaire restant)."
+                            }
+                        }
+                    },
+                    onOpenSystemStorage = {
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
                         }
                     },
                     onCheckUpdates = {
@@ -1381,6 +1391,7 @@ private fun OutilsScreen(
     cloudSynced: Boolean,
     message: String?,
     onCleanCache: () -> Unit,
+    onOpenSystemStorage: () -> Unit,
     onCheckUpdates: () -> Unit
 ) {
     LazyColumn(
@@ -1417,7 +1428,7 @@ private fun OutilsScreen(
                     fontSize = 12.sp
                 )
                 Text(
-                    text = "Cache temporaire Takkit : ${storageStats.cacheHuman}",
+                    text = "Fichiers temporaires & miniatures : ${storageStats.cacheHuman} (${storageStats.cleanableCount} élément(s))",
                     color = TakkitColors.TextMuted,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 2.dp)
@@ -1430,6 +1441,15 @@ private fun OutilsScreen(
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("Nettoyer le cache et fichiers temporaires", fontSize = 13.sp, maxLines = 1)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onOpenSystemStorage,
+                    border = BorderStroke(1.dp, TakkitColors.BorderSubtle),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Gérer le stockage système Android", color = TakkitColors.TextPrimary, fontSize = 12.sp, maxLines = 1)
                 }
             }
         }

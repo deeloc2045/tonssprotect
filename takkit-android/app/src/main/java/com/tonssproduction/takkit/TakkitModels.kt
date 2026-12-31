@@ -75,7 +75,8 @@ data class StorageStats(
     val freeHuman: String = "—",
     val usedFraction: Float = 0f,
     val ramFreeHuman: String = "—",
-    val cacheHuman: String = "0 Ko"
+    val cacheHuman: String = "0 Ko",
+    val cleanableCount: Int = 0
 )
 
 data class VpnNodeConfig(
