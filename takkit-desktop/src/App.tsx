@@ -804,8 +804,6 @@ export default function App() {
           if (data.wg_config) wgConfig = data.wg_config;
         }
       }
-      setVpnEnabled(nextEnabled);
-      localStorage.setItem('takkit_vpn_enabled', String(nextEnabled));
       const status = await invoke<{
         connected: boolean;
         tunnel_active: boolean;
@@ -821,8 +819,11 @@ export default function App() {
         killSwitch: vpnKillSwitch,
         wgConfig,
       });
+      const realConnected = Boolean(status.connected && status.tunnel_active);
+      setVpnEnabled(realConnected);
+      localStorage.setItem('takkit_vpn_enabled', String(realConnected));
       setVpnStatus(status);
-      if (soundEnabled) playChime('ok');
+      if (soundEnabled && (realConnected || !nextEnabled)) playChime('ok');
     } finally {
       setVpnLoading(false);
     }

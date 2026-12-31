@@ -1779,8 +1779,20 @@ set -e
 pkill -x boringtun-cli >/dev/null 2>&1 || true
 rm -f /tmp/takkit-vpn-iface /tmp/takkit-boringtun.log
 BEFORE_IF=$(ifconfig -l)
-nohup "{boringtun}" --foreground --disable-drop-privileges utun >/tmp/takkit-boringtun.log 2>&1 &
-BT_PID=$!
+BT_PID=$(python3 - <<PYEOF
+import subprocess
+with open("/tmp/takkit-boringtun.log", "wb") as logf:
+    p = subprocess.Popen(
+        ["{boringtun}", "--foreground", "--disable-drop-privileges", "utun"],
+        stdin=subprocess.DEVNULL,
+        stdout=logf,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+        close_fds=True,
+    )
+    print(p.pid)
+PYEOF
+)
 sleep 1
 if ! kill -0 "$BT_PID" >/dev/null 2>&1; then
   cat /tmp/takkit-boringtun.log >&2
