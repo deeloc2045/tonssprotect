@@ -1085,8 +1085,15 @@ async fn get_tray_system_stats() -> Result<TraySystemStats, String> {
             text.split(':')
                 .nth(1)
                 .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty() && !s.contains("not associated"))
-                .unwrap_or_else(|| "Wi-Fi".to_string())
+                .filter(|s| !s.is_empty() && !s.contains("not associated") && !s.contains("redacted"))
+                .unwrap_or_else(|| {
+                    let has_ip = Command::new("ifconfig")
+                        .arg("en0")
+                        .output()
+                        .map(|io| String::from_utf8_lossy(&io.stdout).contains("inet "))
+                        .unwrap_or(false);
+                    if has_ip { "Wi-Fi (Connecté)".to_string() } else { "Wi-Fi".to_string() }
+                })
         })
         .unwrap_or_else(|_| "Wi-Fi".to_string());
 
@@ -1752,6 +1759,18 @@ fn set_vpn_enabled(
                     let pub_key = extract_wg_field(&conf_text, "PublicKey");
                     let endpoint = extract_wg_field(&conf_text, "Endpoint");
                     let endpoint_host = endpoint.split(':').next().unwrap_or("").trim().to_string();
+                    let raw_dns = extract_wg_field(&conf_text, "DNS");
+                    let dns_servers: String = raw_dns
+                        .split(',')
+                        .map(|s| s.trim())
+                        .filter(|s| !s.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    let dns_cmd = if dns_servers.is_empty() {
+                        "1.1.1.1 9.9.9.9".to_string()
+                    } else {
+                        dns_servers
+                    };
 
                     let up_script_path = wg_dir.join("takkit-up.sh");
                     let script = format!(
@@ -1788,7 +1807,7 @@ if [ -z "$UTUN_IF" ]; then
   exit 1
 fi
 echo "$UTUN_IF" > /tmp/takkit-vpn-iface
-ifconfig "$UTUN_IF" inet "{ip}" "{ip}" netmask 255.255.255.255 up
+ifconfig "$UTUN_IF" inet "{ip}" "{ip}" netmask 255.255.255.255 mtu 1280 up
 if [ -n "{priv}" ] && [ -n "{pub}" ] && [ -n "{ep}" ] && [ -S "/var/run/wireguard/${{UTUN_IF}}.sock" ]; then
   python3 - <<PYEOF
 import base64, socket
@@ -1810,13 +1829,15 @@ if [ -n "{ep_host}" ] && [ -n "$GW" ]; then
 fi
 route -n add -net 0.0.0.0/1 -interface "$UTUN_IF" >/dev/null 2>&1 || true
 route -n add -net 128.0.0.0/1 -interface "$UTUN_IF" >/dev/null 2>&1 || true
+networksetup -setdnsservers "Wi-Fi" {dns_args} >/dev/null 2>&1 || true
 "#,
                         boringtun = boringtun_bin.to_string_lossy(),
                         ip = client_ip,
                         priv = priv_key,
                         pub = pub_key,
                         ep = endpoint,
-                        ep_host = endpoint_host
+                        ep_host = endpoint_host,
+                        dns_args = dns_cmd
                     );
                     let _ = fs::write(&up_script_path, script);
                     #[cfg(unix)]
@@ -1916,7 +1937,7 @@ route -n add -net 128.0.0.0/1 -interface "$UTUN_IF" >/dev/null 2>&1 || true
         } else {
             #[cfg(target_os = "macos")]
             {
-                let down_cmd = "do shell script \"pkill -x boringtun-cli >/dev/null 2>&1 || true; route -n delete -net 0.0.0.0/1 >/dev/null 2>&1 || true; route -n delete -net 128.0.0.0/1 >/dev/null 2>&1 || true; rm -f /tmp/takkit-vpn-iface\" with administrator privileges";
+                let down_cmd = "do shell script \"pkill -x boringtun-cli >/dev/null 2>&1 || true; route -n delete -net 0.0.0.0/1 >/dev/null 2>&1 || true; route -n delete -net 128.0.0.0/1 >/dev/null 2>&1 || true; networksetup -setdnsservers 'Wi-Fi' empty >/dev/null 2>&1 || true; rm -f /tmp/takkit-vpn-iface\" with administrator privileges";
                 let _ = Command::new("osascript").args(["-e", down_cmd]).output();
             }
         }
