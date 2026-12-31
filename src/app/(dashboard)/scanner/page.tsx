@@ -34,7 +34,7 @@ export default async function ScannerPage() {
       <Sidebar />
       <main className="flex-1 overflow-y-auto px-6 py-7 lg:px-10">
         <header className="mb-8 border-b border-[#232834] pb-6">
-          <p className="font-mono text-xs tracking-widest text-red-400 uppercase">
+          <p className="font-mono text-xs tracking-widest text-[#EAB308] uppercase">
             Audit de surface d’attaque
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">

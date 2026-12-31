@@ -152,12 +152,12 @@ export function ScannerClient({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Nom (optionnel)"
-            className="rounded-lg border border-[#232834] bg-[#07080a] px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 outline-none focus:border-red-500/60 md:col-span-3"
+            className="rounded-lg border border-[#232834] bg-[#07080a] px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 outline-none focus:border-[#EAB308]/60 md:col-span-3"
           />
           <select
             value={type}
             onChange={(e) => setType(e.target.value as 'web' | 'mobile_api' | 'vps_endpoint')}
-            className="rounded-lg border border-[#232834] bg-[#07080a] px-3 py-2.5 text-sm text-zinc-200 outline-none focus:border-red-500/60 md:col-span-2"
+            className="rounded-lg border border-[#232834] bg-[#07080a] px-3 py-2.5 text-sm text-zinc-200 outline-none focus:border-[#EAB308]/60 md:col-span-2"
           >
             <option value="web">Site Web</option>
             <option value="mobile_api">API Mobile</option>
@@ -166,7 +166,7 @@ export function ScannerClient({
           <button
             type="submit"
             disabled={scanning}
-            className="flex items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-500 disabled:opacity-60 md:col-span-2"
+            className="flex items-center justify-center gap-2 rounded-lg border border-[#EAB308]/40 bg-[#EAB308] px-4 py-2.5 text-xs font-semibold text-[#0B0D12] transition hover:bg-[#FACC15] disabled:opacity-60 md:col-span-2"
           >
             {scanning ? (
               <Loader2 className="h-4 w-4 animate-spin" />
