@@ -125,6 +125,10 @@ PersistentKeepalive = 25
         configured: true,
         region: server,
         endpoint,
+        public_key: publicKey,
+        private_key: privateKey,
+        client_address: clientAddress,
+        dns,
         wg_config: wgConfig,
       },
       { status: 200, headers: CORS_HEADERS }

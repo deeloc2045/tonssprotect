@@ -403,14 +403,36 @@ object TakkitBackend {
             if (!json.optBoolean("configured", false)) {
                 return Result.failure(Exception(json.optString("message", "Nœud VPN non configuré.")))
             }
+            val rawWg = json.optString("wg_config", "")
+            fun extractField(key: String): String {
+                for (line in rawWg.lines()) {
+                    val t = line.trim()
+                    val idx = t.indexOf('=')
+                    if (idx > 0 && t.substring(0, idx).trim().equals(key, ignoreCase = true)) {
+                        return t.substring(idx + 1).trim()
+                    }
+                }
+                return ""
+            }
+
+            val endpoint = json.optString("endpoint", "").ifBlank { extractField("Endpoint") }
+            val pubKey = json.optString("public_key", "").ifBlank { extractField("PublicKey") }
+            val privKey = json.optString("private_key", "").ifBlank { extractField("PrivateKey") }
+            val clientAddr = json.optString("client_address", "").ifBlank { extractField("Address") }.ifBlank { "10.8.0.2/32" }
+            val dns = json.optString("dns", "").ifBlank { extractField("DNS") }.ifBlank { "1.1.1.1, 9.9.9.9" }
+
+            if (endpoint.isBlank() || pubKey.isBlank() || privKey.isBlank()) {
+                return Result.failure(Exception("Clés WireGuard incomplètes pour ${region}."))
+            }
+
             Result.success(
                 VpnNodeConfig(
                     region = json.optString("region", region),
-                    endpoint = json.optString("endpoint", ""),
-                    publicKey = json.optString("public_key", ""),
-                    privateKey = json.optString("private_key", ""),
-                    clientAddress = json.optString("client_address", "10.8.0.2/32"),
-                    dns = json.optString("dns", "1.1.1.1, 9.9.9.9")
+                    endpoint = endpoint,
+                    publicKey = pubKey,
+                    privateKey = privKey,
+                    clientAddress = clientAddr,
+                    dns = dns
                 )
             )
         } catch (e: Exception) {
